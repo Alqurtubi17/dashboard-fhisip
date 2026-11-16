@@ -8,44 +8,91 @@ interface SendEmailParams {
 }
 
 function getMailTransporter() {
-  const host = process.env.SMTP_HOST || process.env.EMAIL_SERVER_HOST
-  const port = parseInt(process.env.SMTP_PORT || process.env.EMAIL_SERVER_PORT || '587', 10)
-  const user = process.env.SMTP_USER || process.env.EMAIL_SERVER_USER
-  const pass = process.env.SMTP_PASS || process.env.EMAIL_SERVER_PASSWORD
-  const secure = process.env.SMTP_SECURE === 'true' || port === 465
+  const user =
+    process.env.EMAIL_USER ||
+    process.env.GMAIL_USER ||
+    process.env.SMTP_USER ||
+    process.env.EMAIL_SERVER_USER
 
-  if (!host || !user || !pass) {
+  const pass =
+    process.env.EMAIL_PASS ||
+    process.env.GMAIL_PASS ||
+    process.env.GMAIL_APP_PASSWORD ||
+    process.env.SMTP_PASS ||
+    process.env.EMAIL_SERVER_PASSWORD
+
+  if (!user || !pass) {
     return null
   }
 
+  // Bersihkan spasi jika user memasukkan Google App Password dengan spasi (misal: "abcd efgh ijkl mnop")
+  const cleanPass = pass.replace(/\s+/g, '')
+
+  const host = process.env.SMTP_HOST || process.env.EMAIL_SERVER_HOST
+  const port = parseInt(process.env.SMTP_PORT || process.env.EMAIL_SERVER_PORT || '465', 10)
+
+  // Otomatis gunakan service Google / Gmail jika email menggunakan domain @gmail.com atau host smtp.gmail.com
+  const isGmail =
+    user.toLowerCase().includes('@gmail.com') ||
+    user.toLowerCase().includes('@googlemail.com') ||
+    (host && host.includes('gmail.com')) ||
+    !host
+
+  if (isGmail && !host) {
+    return nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user,
+        pass: cleanPass,
+      },
+    })
+  }
+
+  const secure = process.env.SMTP_SECURE === 'true' || port === 465
+
   return nodemailer.createTransport({
-    host,
-    port,
+    host: host || 'smtp.gmail.com',
+    port: port || 465,
     secure,
     auth: {
       user,
-      pass,
+      pass: cleanPass,
     },
   })
 }
 
 export async function sendEmail({ to, subject, html, text }: SendEmailParams) {
-  const from =
-    process.env.SMTP_FROM ||
-    process.env.EMAIL_FROM ||
-    '"Portal Mahasiswa FHISIP UT" <no-reply-fhisip@ut.ac.id>'
+  const user =
+    process.env.EMAIL_USER ||
+    process.env.GMAIL_USER ||
+    process.env.SMTP_USER ||
+    process.env.EMAIL_SERVER_USER
+
+  // Gunakan nama pengirim resmi FHISIP UT dengan email pengirim Google yang diautentikasi
+  let from = process.env.EMAIL_FROM || process.env.SMTP_FROM
+  if (!from) {
+    from = user
+      ? `"Portal Mahasiswa FHISIP UT" <${user}>`
+      : '"Portal Mahasiswa FHISIP UT" <no-reply-fhisip@ut.ac.id>'
+  } else if (user && !from.includes('<') && !from.includes('@')) {
+    // Jika EMAIL_FROM hanya berupa nama label (misal: "Portal Mahasiswa FHISIP UT")
+    from = `"${from}" <${user}>`
+  }
 
   const transporter = getMailTransporter()
 
   if (!transporter) {
-    // Mode Simulasi / Development ketika SMTP belum diset di .env
+    // Mode Simulasi / Development ketika kredensial EMAIL_USER & EMAIL_PASS belum diset di .env
     console.log('\n======================================================')
     console.log('📧 [SIMULASI EMAIL DISPATCH]')
     console.log(`Kepada   : ${to}`)
     console.log(`Subjek   : ${subject}`)
     console.log(`Waktu    : ${new Date().toLocaleString('id-ID')}`)
-    console.log('Catatan  : Kredensial SMTP belum diset di .env.')
+    console.log('Catatan  : EMAIL_USER dan EMAIL_PASS belum diset di .env.')
     console.log('           Email disimulasikan berhasil terkirim.')
+    console.log('           Untuk mengirim email nyata via Google:')
+    console.log('           Isi EMAIL_USER="alamat@gmail.com"')
+    console.log('           Isi EMAIL_PASS="16-karakter-app-password"')
     console.log('======================================================\n')
     return { success: true, simulated: true }
   }
@@ -246,3 +293,4 @@ export async function sendPasswordResetEmail(params: {
 
   return sendEmail({ to, subject, html })
 }
+
