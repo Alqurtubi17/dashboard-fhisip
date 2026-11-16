@@ -1,37 +1,45 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import React, { useState, useEffect, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import {
-  GraduationCap,
   Lock,
   User,
   ArrowRight,
   AlertCircle,
   Loader2,
-  ShieldCheck,
   CheckCircle2,
   Info,
   Eye,
   EyeOff,
+  UserPlus,
+  KeyRound,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
 
-export default function StudentLoginPage() {
+function StudentLoginContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+
   const [nim, setNim] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [unverifiedNim, setUnverifiedNim] = useState<string | null>(null)
+
+  const isVerifiedParam = searchParams.get('verified') === '1'
+  const isResetParam = searchParams.get('reset') === '1'
 
   useEffect(() => {
-    document.title = 'Login | Portal Mahasiswa FHISIP'
+    document.title = 'Login | Portal Mahasiswa FHISIP UT'
   }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    setUnverifiedNim(null)
 
     if (!nim.trim() || !password.trim()) {
       setErrorMessage('NIM dan Password wajib diisi.')
@@ -50,12 +58,15 @@ export default function StudentLoginPage() {
 
       if (!res.ok) {
         setErrorMessage(json.error || 'NIM atau password tidak sesuai. Silakan periksa kembali.')
+        if (json.needsVerification) {
+          setUnverifiedNim(json.nim || nim.trim())
+        }
         return
       }
 
       // Berhasil login
       router.push('/portal-mahasiswa/dashboard')
-    } catch (err: any) {
+    } catch {
       setErrorMessage('Terjadi gangguan jaringan server. Silakan coba sesaat lagi.')
     } finally {
       setLoading(false)
@@ -73,21 +84,50 @@ export default function StudentLoginPage() {
               <FhisipLogo className="w-16 h-16" variant="gold" />
             </div>
             <div>
-              <p className="text-md font-semibold text-slate-500 mt-2">
-                Portal Pengajuan Pengguguran Mata Kuliah
+              <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
+                Portal Mahasiswa FHISIP
+              </h1>
+              <p className="text-xs text-slate-500 mt-1">
+                Layanan Administrasi Akademik & Pengguguran Mata Kuliah
               </p>
             </div>
           </div>
 
           {/* Form */}
           <form onSubmit={handleLogin} className="space-y-4">
-            {errorMessage && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <span>{errorMessage}</span>
+            {isVerifiedParam && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5 animate-in fade-in">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Email Anda telah berhasil diverifikasi! Silakan masuk ke akun Anda.</span>
               </div>
             )}
 
+            {isResetParam && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5 animate-in fade-in">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Password berhasil diubah! Silakan masuk dengan password baru Anda.</span>
+              </div>
+            )}
+
+            {errorMessage && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex flex-col gap-2 animate-in fade-in">
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{errorMessage}</span>
+                </div>
+                {unverifiedNim && (
+                  <Link
+                    href={`/portal-mahasiswa/verifikasi?nim=${encodeURIComponent(unverifiedNim)}`}
+                    className="ml-6 inline-flex items-center gap-1 text-blue-700 font-bold hover:underline text-[11px]"
+                  >
+                    <span>Verifikasi Email Sekarang</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                )}
+              </div>
+            )}
+
+            {/* Input NIM */}
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                 Nomor Induk Mahasiswa (NIM)
@@ -98,7 +138,7 @@ export default function StudentLoginPage() {
                   type="text"
                   required
                   autoFocus
-                  placeholder="Contoh: 045130359"
+                  placeholder="Contoh: 048143543"
                   value={nim}
                   onChange={(e) => setNim(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs font-mono bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
@@ -106,10 +146,19 @@ export default function StudentLoginPage() {
               </div>
             </div>
 
+            {/* Input Password */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Password
+                </label>
+                <Link
+                  href="/portal-mahasiswa/lupa-password"
+                  className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 hover:underline"
+                >
+                  Lupa Password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -136,6 +185,7 @@ export default function StudentLoginPage() {
               </div>
             </div>
 
+            {/* Submit Button */}
             <button
               type="submit"
               disabled={loading}
@@ -152,16 +202,35 @@ export default function StudentLoginPage() {
             </button>
           </form>
 
+          {/* Registrasi Link */}
+          <div className="pt-2 border-t border-slate-100 text-center">
+            <p className="text-xs text-slate-600">
+              Belum memiliki akun mahasiswa?{' '}
+              <Link
+                href="/portal-mahasiswa/registrasi"
+                className="font-bold text-[#002B49] hover:text-blue-700 hover:underline"
+              >
+                Registrasi Akun Baru
+              </Link>
+            </p>
+          </div>
+
           {/* Guide Card */}
           <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-[11px] text-amber-900 space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold text-amber-800">
               <Info className="w-3.5 h-3.5" />
-              <span>Petunjuk Login Mahasiswa</span>
+              <span>Petunjuk Akses Mahasiswa</span>
             </div>
             <p className="text-slate-600 leading-relaxed">
-              Gunakan NIM resmi Universitas Terbuka. Untuk login pertama kali, gunakan password inisial{' '}
-              <code className="font-mono font-bold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">Ut@[NIM]</code>{' '}
-              (contoh untuk NIM 1234567890: <code className="font-mono font-bold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">Ut@1234567890</code>). Anda dapat mengubah password kapan saja di menu Profil.
+              Bagi mahasiswa baru, silakan lakukan{' '}
+              <Link href="/portal-mahasiswa/registrasi" className="font-bold text-amber-900 underline">
+                Registrasi
+              </Link>{' '}
+              dan verifikasi email terlebih dahulu. Jika lupa password, Anda dapat menggunakan menu{' '}
+              <Link href="/portal-mahasiswa/lupa-password" className="font-bold text-amber-900 underline">
+                Lupa Password
+              </Link>{' '}
+              untuk memulihkan akses menggunakan OTP email.
             </p>
           </div>
         </div>
@@ -170,3 +239,17 @@ export default function StudentLoginPage() {
   )
 }
 
+export default function StudentLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#002B49] flex items-center justify-center text-white text-xs">
+          <Loader2 className="w-6 h-6 animate-spin text-amber-400 mr-2" />
+          <span>Memuat halaman login...</span>
+        </div>
+      }
+    >
+      <StudentLoginContent />
+    </Suspense>
+  )
+}

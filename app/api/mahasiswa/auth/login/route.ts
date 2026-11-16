@@ -57,6 +57,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: INVALID_CREDENTIALS_MSG }, { status: 401 })
     }
 
+    // Cek status verifikasi email
+    if (student.isVerified === false) {
+      return NextResponse.json(
+        {
+          error:
+            'Akun Anda belum diverifikasi. Silakan lakukan verifikasi email terlebih dahulu.',
+          needsVerification: true,
+          nim: student.nim,
+          email: student.email,
+        },
+        { status: 403 }
+      )
+    }
+
     // Update lastLoginAt
     await prisma.mahasiswa.update({
       where: { nim: cleanNim },

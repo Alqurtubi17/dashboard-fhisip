@@ -180,6 +180,8 @@ model Mahasiswa {
   email                String?
   password             String?                // Hashed password bcryptjs
   kurikulum            String?                @default("2024")
+  isVerified           Boolean                @default(true)
+  emailVerifiedAt      DateTime?
   lastLoginAt          DateTime?
   syncedAt             DateTime               @default(now())
   createdAt            DateTime               @default(now())
@@ -191,6 +193,24 @@ model Mahasiswa {
   @@index([semester])
   @@index([name])
   @@map("mahasiswa")
+}
+
+model StudentAuthToken {
+  id        String    @id @default(cuid())
+  nim       String
+  email     String
+  token     String    @unique
+  otp       String
+  type      String    // "EMAIL_VERIFICATION" | "PASSWORD_RESET"
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([nim])
+  @@index([token])
+  @@index([otp])
+  @@index([type])
+  @@map("student_auth_tokens")
 }
 
 enum MataKuliahKategori {
