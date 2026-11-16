@@ -145,10 +145,14 @@ export async function middleware(req: NextRequest) {
       return addSecurityHeaders(res)
     }
 
-    // 4. Public Student Endpoints (Login page, Auth API, and Load Balancer telemetry)
+    // 4. Public Student Endpoints (Login, Registrasi, Verifikasi, Lupa Password, Auth APIs, dan Load Balancer telemetry)
     const isPublicStudentPath =
       pathname === '/portal-mahasiswa/login' ||
-      pathname === '/api/mahasiswa/auth/login' ||
+      pathname === '/portal-mahasiswa/registrasi' ||
+      pathname === '/portal-mahasiswa/verifikasi' ||
+      pathname === '/portal-mahasiswa/lupa-password' ||
+      pathname === '/portal-mahasiswa/reset-password' ||
+      pathname.startsWith('/api/mahasiswa/auth') ||
       pathname === '/api/mahasiswa/load-balancer'
 
     if (isPublicStudentPath) {

@@ -33,7 +33,15 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
 
-  const isLoginPage = pathname === '/portal-mahasiswa/login'
+  const PUBLIC_STUDENT_PATHS = [
+    '/portal-mahasiswa/login',
+    '/portal-mahasiswa/registrasi',
+    '/portal-mahasiswa/verifikasi',
+    '/portal-mahasiswa/lupa-password',
+    '/portal-mahasiswa/reset-password',
+  ]
+
+  const isPublicPage = PUBLIC_STUDENT_PATHS.includes(pathname)
 
   // Set webpage title dynamically based on active page
   useEffect(() => {
@@ -43,6 +51,10 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
       '/portal-mahasiswa/riwayat': 'Riwayat Pengajuan | Portal Mahasiswa FHISIP',
       '/portal-mahasiswa/profil': 'Profil Mahasiswa | Portal Mahasiswa FHISIP',
       '/portal-mahasiswa/login': 'Login | Portal Mahasiswa FHISIP',
+      '/portal-mahasiswa/registrasi': 'Registrasi Akun | Portal Mahasiswa FHISIP',
+      '/portal-mahasiswa/verifikasi': 'Verifikasi Email | Portal Mahasiswa FHISIP',
+      '/portal-mahasiswa/lupa-password': 'Lupa Password | Portal Mahasiswa FHISIP',
+      '/portal-mahasiswa/reset-password': 'Atur Ulang Password | Portal Mahasiswa FHISIP',
     }
 
     if (pathname.startsWith('/portal-mahasiswa/pengguguran/')) {
@@ -53,7 +65,7 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
   }, [pathname])
 
   useEffect(() => {
-    if (isLoginPage) return
+    if (isPublicPage) return
 
     fetch('/api/mahasiswa/me')
       .then((res) => {
@@ -71,7 +83,7 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
       .catch(() => {
         router.replace('/portal-mahasiswa/login')
       })
-  }, [pathname, isLoginPage, router])
+  }, [pathname, isPublicPage, router])
 
   const handleLogout = async () => {
     try {
@@ -85,8 +97,8 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
     }
   }
 
-  // Jika di halaman login mahasiswa, render polos tanpa student header
-  if (isLoginPage) {
+  // Jika di halaman auth publik mahasiswa, render polos tanpa student dashboard header
+  if (isPublicPage) {
     return <>{children}</>
   }
 
