@@ -41,13 +41,18 @@ export async function GET(req: NextRequest) {
     const prodi = searchParams.get('prodi')?.trim() || ''
     const status = searchParams.get('status')?.trim() || ''
     const periodeId = searchParams.get('periodeId')?.trim() || ''
+    const tab = searchParams.get('tab')?.trim() || ''
+    const isArchivedParam = searchParams.get('isArchived')?.trim()
+    const isArchiveView = tab === 'arsip' || isArchivedParam === 'true'
 
     // Role-based scoping
     const isSuperAdmin = user.role.slug === 'superadmin'
     const isAkademik = user.role.slug === 'akademik'
     const isKaprodi = user.role.slug === 'kaprodi'
 
-    const where: any = {}
+    const where: any = {
+      isArchived: isArchiveView,
+    }
 
     // If Kaprodi is tied to a specific prodiCode and no specific filter passed, default to their prodi
     if (isKaprodi && user.prodiCode) {
@@ -84,7 +89,13 @@ export async function GET(req: NextRequest) {
       ]
     }
 
-    const [total, items, statsRaw, activePeriode] = await Promise.all([
+    const scopingFilter: any = {
+      ...(isKaprodi && user.prodiCode ? { prodiCode: user.prodiCode } : {}),
+      ...(!isSuperAdmin && !isAkademik && !isKaprodi ? { pengajuId: user.id } : {}),
+      ...(periodeId && periodeId !== 'ALL' ? { periodeId } : {}),
+    }
+
+    const [total, items, statsRaw, arsipCount, activePeriode] = await Promise.all([
       prisma.pengajuanPengguguran.count({ where }),
       prisma.pengajuanPengguguran.findMany({
         where,
@@ -100,15 +111,21 @@ export async function GET(req: NextRequest) {
         skip: (page - 1) * limit,
         take: limit,
       }),
-      // Stats count grouped by status under same scoping (without status filter)
+      // Stats count grouped by status for active items
       prisma.pengajuanPengguguran.groupBy({
         by: ['status'],
         where: {
-          ...(isKaprodi && user.prodiCode ? { prodiCode: user.prodiCode } : {}),
-          ...(!isSuperAdmin && !isAkademik && !isKaprodi ? { pengajuId: user.id } : {}),
-          ...(periodeId && periodeId !== 'ALL' ? { periodeId } : {}),
+          ...scopingFilter,
+          isArchived: false,
         },
         _count: { _all: true },
+      }),
+      // Count total archived items
+      prisma.pengajuanPengguguran.count({
+        where: {
+          ...scopingFilter,
+          isArchived: true,
+        },
       }),
       prisma.periodePengguguran.findFirst({
         where: { isActive: true },
@@ -136,6 +153,7 @@ export async function GET(req: NextRequest) {
       disetujuiProdi: statsMap.DISETUJUI_PRODI,
       disetujuiAkademik: statsMap.DISETUJUI_AKADEMIK,
       ditolak: statsMap.DITOLAK_PRODI + statsMap.DITOLAK_AKADEMIK,
+      arsip: arsipCount,
     }
 
     const activeTimeline = activePeriode ? evaluatePeriodTimeline(activePeriode) : null
@@ -342,4 +360,182 @@ export async function POST(req: NextRequest) {
     )
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await getCurrentUser(req)
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const isSuperAdmin = user.role.slug === 'superadmin'
+    const isAkademik = user.role.slug === 'akademik'
+    const isKaprodi = user.role.slug === 'kaprodi'
+
+    if (!isSuperAdmin && !isAkademik && !isKaprodi) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const body = await req.json().catch(() => ({}))
+    const { action, ids, periodeId } = body
+
+    if (action === 'archive-all-finished') {
+      const whereCondition: any = {
+        status: { in: ['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'] },
+        isArchived: false,
+      }
+      if (isKaprodi && user.prodiCode) {
+        whereCondition.prodiCode = user.prodiCode
+      }
+      if (periodeId && periodeId !== 'ALL') {
+        whereCondition.periodeId = periodeId
+      }
+
+      const targets = await prisma.pengajuanPengguguran.findMany({
+        where: whereCondition,
+        select: { id: true, status: true, nomorPengajuan: true },
+      })
+
+      if (targets.length === 0) {
+        return NextResponse.json({
+          success: true,
+          count: 0,
+          message: 'Tidak ada pengajuan selesai atau ditolak yang perlu diarsipkan saat ini.',
+        })
+      }
+
+      const now = new Date()
+      await prisma.$transaction([
+        prisma.pengajuanPengguguran.updateMany({
+          where: { id: { in: targets.map((t) => t.id) } },
+          data: {
+            isArchived: true,
+            archivedAt: now,
+            archivedById: user.id,
+            archivedByName: user.name,
+          },
+        }),
+        prisma.riwayatPengguguran.createMany({
+          data: targets.map((t) => ({
+            pengajuanId: t.id,
+            statusAwal: t.status,
+            statusAkhir: t.status,
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: user.role.slug,
+            action: 'ARSIPKAN',
+            catatan: 'Pengajuan dipindahkan ke arsip secara kolektif oleh admin',
+            createdAt: now,
+          })),
+        }),
+      ])
+
+      await createAuditLog(
+        `Mengarsipkan ${targets.length} Pengajuan Pengguguran yang telah selesai/ditolak`,
+        req
+      )
+
+      return NextResponse.json({
+        success: true,
+        count: targets.length,
+        message: `${targets.length} pengajuan berhasil dipindahkan ke menu Arsip. Log riwayat mahasiswa tetap tersimpan aman.`,
+      })
+    }
+
+    if (action === 'archive-selected' && Array.isArray(ids) && ids.length > 0) {
+      const now = new Date()
+      const targets = await prisma.pengajuanPengguguran.findMany({
+        where: {
+          id: { in: ids },
+          status: { in: ['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'] },
+          isArchived: false,
+        },
+        select: { id: true, status: true },
+      })
+
+      if (targets.length === 0) {
+        return NextResponse.json(
+          { error: 'Tidak ada pengajuan berstatus selesai atau ditolak yang valid untuk diarsipkan.' },
+          { status: 400 }
+        )
+      }
+
+      await prisma.$transaction([
+        prisma.pengajuanPengguguran.updateMany({
+          where: { id: { in: targets.map((t) => t.id) } },
+          data: {
+            isArchived: true,
+            archivedAt: now,
+            archivedById: user.id,
+            archivedByName: user.name,
+          },
+        }),
+        prisma.riwayatPengguguran.createMany({
+          data: targets.map((t) => ({
+            pengajuanId: t.id,
+            statusAwal: t.status,
+            statusAkhir: t.status,
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: user.role.slug,
+            action: 'ARSIPKAN',
+            catatan: 'Pengajuan dipindahkan ke arsip oleh admin',
+            createdAt: now,
+          })),
+        }),
+      ])
+
+      return NextResponse.json({
+        success: true,
+        count: targets.length,
+        message: `${targets.length} pengajuan berhasil dipindahkan ke menu Arsip.`,
+      })
+    }
+
+    if (action === 'restore-selected' && Array.isArray(ids) && ids.length > 0) {
+      const now = new Date()
+      const targets = await prisma.pengajuanPengguguran.findMany({
+        where: { id: { in: ids }, isArchived: true },
+        select: { id: true, status: true },
+      })
+
+      await prisma.$transaction([
+        prisma.pengajuanPengguguran.updateMany({
+          where: { id: { in: targets.map((t) => t.id) } },
+          data: {
+            isArchived: false,
+            archivedAt: null,
+            archivedById: null,
+            archivedByName: null,
+          },
+        }),
+        prisma.riwayatPengguguran.createMany({
+          data: targets.map((t) => ({
+            pengajuanId: t.id,
+            statusAwal: t.status,
+            statusAkhir: t.status,
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: user.role.slug,
+            action: 'PULIHKAN',
+            catatan: 'Pengajuan dipulihkan dari arsip ke daftar aktif admin',
+            createdAt: now,
+          })),
+        }),
+      ])
+
+      return NextResponse.json({
+        success: true,
+        count: targets.length,
+        message: `${targets.length} pengajuan berhasil dipulihkan ke daftar aktif.`,
+      })
+    }
+
+    return NextResponse.json({ error: 'Aksi batch arsip tidak dikenali' }, { status: 400 })
+  } catch (error: any) {
+    console.error('Error handling batch archive:', error)
+    return NextResponse.json({ error: error?.message || 'Gagal memproses pengarsipan' }, { status: 500 })
+  }
+}
+
 

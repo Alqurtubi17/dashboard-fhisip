@@ -27,6 +27,10 @@ import {
   ChevronRight,
   ArrowUpRight,
   LayoutGrid,
+  Archive,
+  FolderArchive,
+  ArchiveRestore,
+  RotateCcw,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
 import {
@@ -67,6 +71,10 @@ type PengajuanItem = {
   keputusanAkademikName?: string | null
   keputusanAkademikAt?: string | null
   catatanAkademik?: string | null
+  isArchived?: boolean
+  archivedAt?: string | null
+  archivedById?: string | null
+  archivedByName?: string | null
   createdAt: string
   updatedAt: string
   riwayat?: any[]
@@ -116,8 +124,8 @@ type MataKuliahItem = {
 export default function PengguguranMataKuliahPage() {
   const [mounted, setMounted] = useState(false)
 
-  // Navigation tabs: 'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'periode-master'
-  const [activeTab, setActiveTab] = useState<'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'periode-master'>('semua')
+  // Navigation tabs: 'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'arsip' | 'periode-master'
+  const [activeTab, setActiveTab] = useState<'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'arsip' | 'periode-master'>('semua')
 
   // Data states
   const [items, setItems] = useState<PengajuanItem[]>([])
@@ -127,6 +135,7 @@ export default function PengguguranMataKuliahPage() {
     disetujuiProdi: 0,
     disetujuiAkademik: 0,
     ditolak: 0,
+    arsip: 0,
   })
   const [activePeriode, setActivePeriode] = useState<PeriodeInfo | null>(null)
   const [allPeriodes, setAllPeriodes] = useState<PeriodeInfo[]>([])
@@ -172,6 +181,21 @@ export default function PengguguranMataKuliahPage() {
     period: null,
     newEnd: '',
     reason: '',
+    submitting: false,
+  })
+
+  // Archive / Restore Modal state
+  const [archiveModal, setArchiveModal] = useState<{
+    open: boolean
+    item: PengajuanItem | null
+    isBatchAll: boolean
+    isRestore?: boolean
+    submitting: boolean
+  }>({
+    open: false,
+    item: null,
+    isBatchAll: false,
+    isRestore: false,
     submitting: false,
   })
 
@@ -225,7 +249,7 @@ export default function PengguguranMataKuliahPage() {
 
   // Lock body scroll when any modal is open
   const isAnyModalOpen =
-    showCreateModal || showDetailModal || showActionModal || showPeriodeModal || extendModal.open
+    showCreateModal || showDetailModal || showActionModal || showPeriodeModal || extendModal.open || archiveModal.open
 
   useEffect(() => {
     if (isAnyModalOpen) {
@@ -246,6 +270,9 @@ export default function PengguguranMataKuliahPage() {
         else if (showDetailModal) setShowDetailModal(false)
         else if (showActionModal && !actionSubmitting) setShowActionModal(false)
         else if (showPeriodeModal) setShowPeriodeModal(false)
+        else if (archiveModal.open && !archiveModal.submitting) {
+          setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+        }
         else if (extendModal.open && !extendModal.submitting) {
           setExtendModal({ open: false, period: null, newEnd: '', reason: '', submitting: false })
         }
@@ -253,7 +280,7 @@ export default function PengguguranMataKuliahPage() {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [showCreateModal, showDetailModal, showActionModal, showPeriodeModal, extendModal, formSubmitting, actionSubmitting])
+  }, [showCreateModal, showDetailModal, showActionModal, showPeriodeModal, extendModal, archiveModal, formSubmitting, actionSubmitting])
 
   // Fetch data
   const fetchData = async () => {
@@ -266,6 +293,7 @@ export default function PengguguranMataKuliahPage() {
         prodi: selectedProdi,
         status: selectedStatus,
         periodeId: selectedPeriodeId,
+        tab: activeTab,
       })
 
       const res = await fetch(`/api/akademik/pengguguran?${params.toString()}`)
@@ -284,6 +312,11 @@ export default function PengguguranMataKuliahPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleTabChange = (newTab: 'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'arsip' | 'periode-master') => {
+    setActiveTab(newTab)
+    setPage(1)
   }
 
   // Load periodes list
@@ -319,7 +352,7 @@ export default function PengguguranMataKuliahPage() {
 
   useEffect(() => {
     fetchData()
-  }, [page, pageSize, searchQuery, selectedProdi, selectedStatus, selectedPeriodeId])
+  }, [page, pageSize, searchQuery, selectedProdi, selectedStatus, selectedPeriodeId, activeTab])
 
   useEffect(() => {
     fetchPeriodes()
@@ -514,6 +547,84 @@ export default function PengguguranMataKuliahPage() {
     } catch {
       setSelectedItem(item)
       setShowDetailModal(true)
+    }
+  }
+
+  // Handlers Arsip & Pulihkan
+  const handleArchiveConfirm = (item: PengajuanItem) => {
+    setArchiveModal({
+      open: true,
+      item,
+      isBatchAll: false,
+      isRestore: false,
+      submitting: false,
+    })
+  }
+
+  const handleRestoreConfirm = (item: PengajuanItem) => {
+    setArchiveModal({
+      open: true,
+      item,
+      isBatchAll: false,
+      isRestore: true,
+      submitting: false,
+    })
+  }
+
+  const handleArchiveAllConfirm = () => {
+    setArchiveModal({
+      open: true,
+      item: null,
+      isBatchAll: true,
+      isRestore: false,
+      submitting: false,
+    })
+  }
+
+  const handleArchiveSubmit = async () => {
+    try {
+      setArchiveModal((prev) => ({ ...prev, submitting: true }))
+      if (archiveModal.isBatchAll) {
+        const res = await fetch('/api/akademik/pengguguran', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'archive-all-finished',
+            periodeId: selectedPeriodeId,
+          }),
+        })
+        const json = await res.json()
+        if (json.success) {
+          showToast(json.message || 'Pengajuan selesai/ditolak berhasil dipindahkan ke menu Arsip.', 'success')
+          setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+          fetchData()
+        } else {
+          showToast(json.error || 'Gagal memindahkan ke arsip', 'error')
+        }
+      } else if (archiveModal.item) {
+        const action = archiveModal.isRestore ? 'restore' : 'archive'
+        const res = await fetch(`/api/akademik/pengguguran/${archiveModal.item.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action }),
+        })
+        const json = await res.json()
+        if (json.success) {
+          showToast(
+            json.message ||
+              (archiveModal.isRestore ? 'Pengajuan berhasil dipulihkan ke daftar aktif' : 'Pengajuan berhasil dipindahkan ke Arsip'),
+            'success'
+          )
+          setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+          fetchData()
+        } else {
+          showToast(json.error || 'Gagal mengubah status arsip', 'error')
+        }
+      }
+    } catch {
+      showToast('Terjadi kesalahan koneksi saat memproses arsip.', 'error')
+    } finally {
+      setArchiveModal((prev) => ({ ...prev, submitting: false }))
     }
   }
 
@@ -799,17 +910,18 @@ export default function PengguguranMataKuliahPage() {
       )}
 
       {/* 3. Summary Metric Cards (Aksen border atas elegan & konsisten) */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
-          { label: 'Total Pengajuan', val: summary.total, icon: Layers, borderColor: 'border-t-slate-700', iconBg: 'bg-slate-100 text-slate-700' },
+          { label: 'Total Aktif', val: summary.total, icon: Layers, borderColor: 'border-t-slate-700', iconBg: 'bg-slate-100 text-slate-700' },
           { label: 'Menunggu Prodi', val: summary.menungguProdi, icon: Clock, borderColor: 'border-t-amber-500', iconBg: 'bg-amber-50 text-amber-700' },
           { label: 'Disetujui Prodi', val: summary.disetujuiProdi, icon: CheckCircle2, borderColor: 'border-t-blue-600', iconBg: 'bg-blue-50 text-blue-700' },
           { label: 'Disetujui Akhir', val: summary.disetujuiAkademik, icon: ShieldCheck, borderColor: 'border-t-emerald-600', iconBg: 'bg-emerald-50 text-emerald-700' },
           { label: 'Ditolak', val: summary.ditolak, icon: XCircle, borderColor: 'border-t-rose-500', iconBg: 'bg-rose-50 text-rose-700' },
+          { label: 'Diarsipkan', val: summary.arsip, icon: Archive, borderColor: 'border-t-slate-400', iconBg: 'bg-slate-100 text-slate-600' },
         ].map((s) => (
           <div
             key={s.label}
-            className={`bg-white p-4 rounded-xl border border-slate-200/90 border-t-2 ${s.borderColor} shadow-2xs hover:shadow-xs transition`}
+            className={`bg-white p-3.5 rounded-xl border border-slate-200/90 border-t-2 ${s.borderColor} shadow-2xs hover:shadow-xs transition`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">{s.label}</span>
@@ -825,7 +937,7 @@ export default function PengguguranMataKuliahPage() {
       {/* 4. Nav Tabs (Desain satu sistem bar yang rapi dan seragam) */}
       <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl">
         <button
-          onClick={() => setActiveTab('semua')}
+          onClick={() => handleTabChange('semua')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
             activeTab === 'semua'
               ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
@@ -841,7 +953,7 @@ export default function PengguguranMataKuliahPage() {
 
         {canVerifyProdi && (
           <button
-            onClick={() => setActiveTab('verifikasi-prodi')}
+            onClick={() => handleTabChange('verifikasi-prodi')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
               activeTab === 'verifikasi-prodi'
                 ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
@@ -858,7 +970,7 @@ export default function PengguguranMataKuliahPage() {
 
         {canDecideAkademik && (
           <button
-            onClick={() => setActiveTab('keputusan-akademik')}
+            onClick={() => handleTabChange('keputusan-akademik')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
               activeTab === 'keputusan-akademik'
                 ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
@@ -873,9 +985,24 @@ export default function PengguguranMataKuliahPage() {
           </button>
         )}
 
+        <button
+          onClick={() => handleTabChange('arsip')}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+            activeTab === 'arsip'
+              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+          }`}
+        >
+          <Archive className="w-3.5 h-3.5 text-slate-500" />
+          <span>Arsip Pengajuan</span>
+          <span className="px-1.5 py-0.2 rounded-md bg-slate-100 text-[10px] font-bold text-slate-700">
+            {summary.arsip}
+          </span>
+        </button>
+
         {canManagePeriode && (
           <button
-            onClick={() => setActiveTab('periode-master')}
+            onClick={() => handleTabChange('periode-master')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
               activeTab === 'periode-master'
                 ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
@@ -943,13 +1070,25 @@ export default function PengguguranMataKuliahPage() {
               </select>
             </div>
 
-            <button
-              onClick={() => fetchData()}
-              className="self-end sm:self-auto p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
-              title="Refresh Data"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
+            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+              {summary.disetujuiAkademik + summary.ditolak > 0 && (
+                <button
+                  onClick={handleArchiveAllConfirm}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/70 text-amber-900 text-xs font-semibold transition shadow-2xs"
+                  title="Pindahkan pengajuan yang sudah selesai atau ditolak ke menu Arsip"
+                >
+                  <FolderArchive className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Pindahkan Selesai/Ditolak ke Arsip ({summary.disetujuiAkademik + summary.ditolak})</span>
+                </button>
+              )}
+              <button
+                onClick={() => fetchData()}
+                className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
+                title="Refresh Data"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
           </div>
 
           {/* Table */}
@@ -1026,13 +1165,25 @@ export default function PengguguranMataKuliahPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center">
-                          <button
-                            onClick={() => openDetailModal(item)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-slate-500" />
-                            <span>Detail</span>
-                          </button>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              onClick={() => openDetailModal(item)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Detail</span>
+                            </button>
+                            {['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'].includes(item.status) && (
+                              <button
+                                onClick={() => handleArchiveConfirm(item)}
+                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-amber-800 hover:bg-amber-50 hover:border-amber-200 text-xs font-semibold transition"
+                                title="Pindahkan ke Arsip agar antrean aktif rapi (Data mahasiswa tetap tersimpan)"
+                              >
+                                <Archive className="w-3.5 h-3.5" />
+                                <span>Arsipkan</span>
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     )
@@ -1226,6 +1377,188 @@ export default function PengguguranMataKuliahPage() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab: Arsip Pengajuan */}
+      {activeTab === 'arsip' && (
+        <div className="space-y-4">
+          <div className="bg-slate-100/90 border border-slate-200/90 text-slate-800 rounded-2xl p-4 flex items-start gap-3 shadow-2xs">
+            <Archive className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <p className="font-bold text-sm text-slate-900">Arsip Pengajuan Pengguguran Mata Kuliah</p>
+              <p className="mt-0.5 text-slate-600">
+                Menampung seluruh pengajuan yang telah selesai diproses (Disetujui Akhir) atau Ditolak, yang telah dipindahkan dari antrean aktif admin agar tampilan kerja tetap fokus dan rapi.
+                <span className="font-semibold text-slate-900 ml-1">
+                  Catatan riwayat di Portal Mahasiswa tetap tersimpan utuh dan tidak terhapus.
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
+            {/* Filters Bar */}
+            <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row items-center justify-between gap-3 bg-slate-50/50">
+              <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Cari arsip NIM, Nama, Kode MK, No Pengajuan..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value)
+                      setPage(1)
+                    }}
+                    className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 bg-white rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 focus:border-ut-navy"
+                  />
+                </div>
+
+                {/* Filter Prodi */}
+                <select
+                  value={selectedProdi}
+                  onChange={(e) => {
+                    setSelectedProdi(e.target.value)
+                    setPage(1)
+                  }}
+                  className="px-3 py-1.5 text-xs border border-slate-200 bg-white rounded-xl font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-ut-navy/20 focus:border-ut-navy"
+                >
+                  <option value="ALL">Semua Program Studi</option>
+                  {PRODI_OPTIONS.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+
+                {/* Filter Status */}
+                <select
+                  value={selectedStatus}
+                  onChange={(e) => {
+                    setSelectedStatus(e.target.value)
+                    setPage(1)
+                  }}
+                  className="px-3 py-1.5 text-xs border border-slate-200 bg-white rounded-xl font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-ut-navy/20 focus:border-ut-navy"
+                >
+                  <option value="ALL">Semua Status Arsip</option>
+                  <option value="DISETUJUI_AKADEMIK">Disetujui Akademik (Selesai)</option>
+                  <option value="DITOLAK_PRODI">Ditolak Prodi</option>
+                  <option value="DITOLAK_AKADEMIK">Ditolak Akademik</option>
+                </select>
+              </div>
+
+              <button
+                onClick={() => fetchData()}
+                className="self-end sm:self-auto p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
+                title="Refresh Data Arsip"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+
+            {/* Table Arsip */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left min-w-[850px]">
+                <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3">No. Pengajuan</th>
+                    <th className="px-4 py-3">Mahasiswa</th>
+                    <th className="px-4 py-3">Program Studi</th>
+                    <th className="px-4 py-3">Mata Kuliah</th>
+                    <th className="px-4 py-3">Status Keputusan</th>
+                    <th className="px-4 py-3">Informasi Arsip</th>
+                    <th className="px-4 py-3 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-12 text-slate-400">
+                        <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-ut-navy" />
+                        <span>Memuat data arsip pengajuan...</span>
+                      </td>
+                    </tr>
+                  ) : items.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-12 text-slate-400">
+                        <Archive className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                        <p className="font-semibold text-slate-600">Belum ada pengajuan di dalam arsip</p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Pengajuan yang sudah berstatus selesai atau ditolak dapat dipindahkan ke menu ini agar daftar aktif lebih rapi.
+                        </p>
+                      </td>
+                    </tr>
+                  ) : (
+                    items.map((item) => {
+                      const st = STATUS_MAP[item.status] || {
+                        label: item.status,
+                        badgeBg: 'bg-slate-50 text-slate-700 border-slate-200',
+                      }
+
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                          <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
+                            <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="font-bold text-slate-800">{item.prodiCode}</span>
+                            <span className="text-[11px] text-slate-500 block truncate max-w-[140px]">
+                              {getProdiNameByCode(item.prodiCode)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
+                            <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{item.namaMatkul}</div>
+                            <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${st.badgeBg}`}>
+                              {st.label}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">
+                            <div>Diarsipkan: {formatWIBDate(item.archivedAt || item.updatedAt)}</div>
+                            {item.archivedByName && (
+                              <div className="text-[11px] text-slate-400">Oleh: {item.archivedByName}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => openDetailModal(item)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-slate-500" />
+                                <span>Detail</span>
+                              </button>
+                              <button
+                                onClick={() => handleRestoreConfirm(item)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition"
+                                title="Pulihkan kembali ke daftar pengajuan aktif"
+                              >
+                                <ArchiveRestore className="w-3.5 h-3.5" />
+                                <span>Pulihkan</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              currentPage={page}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
           </div>
         </div>
       )}
@@ -1768,6 +2101,25 @@ export default function PengguguranMataKuliahPage() {
             </div>
 
             <div className="p-6 space-y-6 overflow-y-auto">
+              {/* Status Arsip Banner */}
+              {selectedItem.isArchived && (
+                <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs flex items-center justify-between shadow-2xs">
+                  <div className="flex items-center gap-2.5">
+                    <Archive className="w-4 h-4 text-slate-600 shrink-0" />
+                    <div>
+                      <span className="font-bold text-slate-900">Pengajuan Ini Berada di Menu Arsip</span>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Diarsipkan pada {formatWIBDate(selectedItem.archivedAt || selectedItem.updatedAt)}
+                        {selectedItem.archivedByName ? ` oleh ${selectedItem.archivedByName}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md bg-white border border-slate-300 text-[10px] font-bold text-slate-700 shrink-0">
+                    Diarsipkan
+                  </span>
+                </div>
+              )}
+
               {/* Visual Progress Stepper */}
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                 <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
@@ -2360,6 +2712,149 @@ export default function PengguguranMataKuliahPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 6: Konfirmasi Arsip & Pulihkan (createPortal document.body) */}
+      {mounted && archiveModal.open && createPortal(
+        <div
+          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!archiveModal.submitting) {
+              setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+            }
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 my-auto animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`p-2 rounded-xl ${
+                    archiveModal.isRestore
+                      ? 'bg-blue-50 text-blue-700'
+                      : 'bg-amber-50 text-amber-700'
+                  }`}
+                >
+                  {archiveModal.isRestore ? (
+                    <ArchiveRestore className="w-5 h-5" />
+                  ) : (
+                    <Archive className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">
+                    {archiveModal.isRestore
+                      ? 'Pulihkan Pengajuan ke Daftar Aktif'
+                      : archiveModal.isBatchAll
+                      ? 'Pindahkan Semua Selesai/Ditolak ke Arsip'
+                      : 'Pindahkan Pengajuan ke Menu Arsip'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {archiveModal.isRestore
+                      ? 'Kembalikan pengajuan ke antrean aktif'
+                      : 'Pisahkan dari antrean kerja aktif admin'}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() =>
+                  setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+                }
+                disabled={archiveModal.submitting}
+                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs text-slate-600">
+              {archiveModal.isRestore && archiveModal.item && (
+                <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200 text-blue-900 space-y-1">
+                  <div className="font-bold font-mono text-xs">{archiveModal.item.nomorPengajuan}</div>
+                  <div className="font-semibold">{cleanStudentName(archiveModal.item.namaMahasiswa)} (NIM: {archiveModal.item.nim})</div>
+                  <div className="text-[11px] text-blue-700">
+                    Mata Kuliah: {archiveModal.item.kodeMatkul} - {archiveModal.item.namaMatkul}
+                  </div>
+                </div>
+              )}
+
+              {!archiveModal.isRestore && !archiveModal.isBatchAll && archiveModal.item && (
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 space-y-1">
+                  <div className="font-bold font-mono text-xs text-ut-navy">{archiveModal.item.nomorPengajuan}</div>
+                  <div className="font-semibold">{cleanStudentName(archiveModal.item.namaMahasiswa)} (NIM: {archiveModal.item.nim})</div>
+                  <div className="text-[11px] text-slate-600">
+                    Mata Kuliah: {archiveModal.item.kodeMatkul} - {archiveModal.item.namaMatkul}
+                  </div>
+                </div>
+              )}
+
+              {archiveModal.isBatchAll && (
+                <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 space-y-1">
+                  <p className="font-semibold">
+                    Aksi ini akan memindahkan seluruh pengajuan yang berstatus <strong>Disetujui Akhir (Selesai)</strong> maupun <strong>Ditolak</strong> ke menu Arsip.
+                  </p>
+                  <p className="text-[11px] text-amber-800">
+                    Total pengajuan yang akan diarsipkan: <strong>{summary.disetujuiAkademik + summary.ditolak} pengajuan</strong>.
+                  </p>
+                </div>
+              )}
+
+              <p className="leading-relaxed text-slate-600">
+                {archiveModal.isRestore ? (
+                  'Pengajuan ini akan dikembalikan ke daftar antrean aktif admin sesuai status terakhirnya.'
+                ) : (
+                  <>
+                    Pengajuan akan dipindahkan ke tab <strong>Arsip Pengajuan</strong> agar tidak bercampur dengan pengajuan yang masih dalam proses verifikasi.
+                  </>
+                )}
+              </p>
+
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Data Mahasiswa Aman:</strong> Log riwayat pengajuan di Portal Mahasiswa tetap tersimpan utuh dan dapat dilihat oleh mahasiswa kapan saja.
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 p-4 bg-slate-50 border-t border-slate-100 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() =>
+                  setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+                }
+                disabled={archiveModal.submitting}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-200 transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleArchiveSubmit}
+                disabled={archiveModal.submitting}
+                className={`px-4 py-2 rounded-xl text-white shadow-xs flex items-center gap-1.5 transition ${
+                  archiveModal.isRestore
+                    ? 'bg-blue-600 hover:bg-blue-700'
+                    : 'bg-amber-600 hover:bg-amber-700'
+                }`}
+              >
+                {archiveModal.submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {archiveModal.isRestore
+                    ? 'Ya, Pulihkan ke Aktif'
+                    : archiveModal.isBatchAll
+                    ? 'Ya, Pindahkan Semua'
+                    : 'Ya, Pindahkan ke Arsip'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>,
         document.body

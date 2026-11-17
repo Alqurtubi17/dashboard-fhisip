@@ -74,3 +74,174 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
+export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    const user = await getCurrentUser(req)
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const isSuperAdmin = user.role.slug === 'superadmin'
+    const isAkademik = user.role.slug === 'akademik'
+    const isKaprodi = user.role.slug === 'kaprodi'
+
+    if (!isSuperAdmin && !isAkademik && !isKaprodi) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const { id } = params
+    const body = await req.json().catch(() => ({}))
+    const action = body.action || 'archive' // 'archive' | 'restore'
+
+    const pengajuan = await prisma.pengajuanPengguguran.findUnique({
+      where: { id },
+    })
+
+    if (!pengajuan) {
+      return NextResponse.json({ error: 'Pengajuan tidak ditemukan' }, { status: 404 })
+    }
+
+    if (action === 'archive') {
+      const isFinishedOrRejected =
+        ['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'].includes(pengajuan.status) || isSuperAdmin
+
+      if (!isFinishedOrRejected) {
+        return NextResponse.json(
+          {
+            error:
+              'Hanya pengajuan yang sudah berstatus selesai disetujui atau ditolak yang dapat dipindahkan ke arsip.',
+          },
+          { status: 400 }
+        )
+      }
+
+      await prisma.$transaction([
+        prisma.pengajuanPengguguran.update({
+          where: { id },
+          data: {
+            isArchived: true,
+            archivedAt: new Date(),
+            archivedById: user.id,
+            archivedByName: user.name,
+          },
+        }),
+        prisma.riwayatPengguguran.create({
+          data: {
+            pengajuanId: id,
+            statusAwal: pengajuan.status,
+            statusAkhir: pengajuan.status,
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: user.role.slug,
+            action: 'ARSIPKAN',
+            catatan: body.notes || 'Pengajuan dipindahkan ke menu Arsip oleh admin',
+          },
+        }),
+      ])
+
+      return NextResponse.json({
+        success: true,
+        message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dipindahkan ke menu Arsip. Riwayat mahasiswa tetap tersimpan aman.`,
+      })
+    }
+
+    if (action === 'restore') {
+      await prisma.$transaction([
+        prisma.pengajuanPengguguran.update({
+          where: { id },
+          data: {
+            isArchived: false,
+            archivedAt: null,
+            archivedById: null,
+            archivedByName: null,
+          },
+        }),
+        prisma.riwayatPengguguran.create({
+          data: {
+            pengajuanId: id,
+            statusAwal: pengajuan.status,
+            statusAkhir: pengajuan.status,
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: user.role.slug,
+            action: 'PULIHKAN',
+            catatan: body.notes || 'Pengajuan dipulihkan dari arsip ke daftar aktif admin',
+          },
+        }),
+      ])
+
+      return NextResponse.json({
+        success: true,
+        message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dipulihkan ke daftar aktif.`,
+      })
+    }
+
+    return NextResponse.json({ error: 'Aksi tidak valid' }, { status: 400 })
+  } catch (error: any) {
+    console.error('Error modifying archive status:', error)
+    return NextResponse.json({ error: error?.message || 'Gagal mengubah status arsip' }, { status: 500 })
+  }
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+  // Soft delete alias: memindahkan ke Arsip tanpa merusak data mahasiswa
+  try {
+    const user = await getCurrentUser(req)
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const { id } = params
+    const pengajuan = await prisma.pengajuanPengguguran.findUnique({ where: { id } })
+    if (!pengajuan) {
+      return NextResponse.json({ error: 'Pengajuan tidak ditemukan' }, { status: 404 })
+    }
+
+    const isFinishedOrRejected =
+      ['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'].includes(pengajuan.status) || user.role.slug === 'superadmin'
+
+    if (!isFinishedOrRejected) {
+      return NextResponse.json(
+        {
+          error:
+            'Hanya pengajuan yang sudah berstatus selesai atau ditolak yang dapat dihapus/diarsipkan dari daftar aktif.',
+        },
+        { status: 400 }
+      )
+    }
+
+    await prisma.$transaction([
+      prisma.pengajuanPengguguran.update({
+        where: { id },
+        data: {
+          isArchived: true,
+          archivedAt: new Date(),
+          archivedById: user.id,
+          archivedByName: user.name,
+        },
+      }),
+      prisma.riwayatPengguguran.create({
+        data: {
+          pengajuanId: id,
+          statusAwal: pengajuan.status,
+          statusAkhir: pengajuan.status,
+          actorId: user.id,
+          actorName: user.name,
+          actorRole: user.role.slug,
+          action: 'ARSIPKAN',
+          catatan: 'Pengajuan dihapus dari tampilan aktif admin dan dipindahkan ke Arsip',
+        },
+      }),
+    ])
+
+    return NextResponse.json({
+      success: true,
+      message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dipindahkan ke menu Arsip. Riwayat di portal mahasiswa tetap aman.`,
+    })
+  } catch (error: any) {
+    console.error('Error in DELETE archive:', error)
+    return NextResponse.json({ error: error?.message || 'Gagal mengarsipkan pengajuan' }, { status: 500 })
+  }
+}
+
+

@@ -321,6 +321,12 @@ model PengajuanPengguguran {
   keputusanAkademikAt   DateTime?
   catatanAkademik       String?             @db.Text
   
+  // Pengarsipan (Admin)
+  isArchived            Boolean             @default(false)
+  archivedAt            DateTime?
+  archivedById          String?
+  archivedByName        String?
+  
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
 
@@ -331,6 +337,7 @@ model PengajuanPengguguran {
   @@index([nim])
   @@index([periodeId])
   @@index([mataKuliahId])
+  @@index([isArchived])
   @@map("pengajuan_pengguguran")
 }
 
