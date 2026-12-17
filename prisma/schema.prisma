@@ -227,22 +227,35 @@ enum StatusPengguguran {
 }
 
 model MataKuliah {
-  id          String             @id @default(cuid())
-  kodeMatkul  String             @unique
-  namaMatkul  String
-  sks         Int                @default(3)
-  prodiCode   String
-  prodiName   String
-  kategori    MataKuliahKategori @default(NON_INTI)
-  isActive    Boolean            @default(true)
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  id             String                @id @default(cuid())
+  kodeMatkul     String                @unique
+  namaMatkul     String
+  sks            Int                   @default(3)
+  prodiCode      String
+  prodiName      String
+  kategori       MataKuliahKategori    @default(NON_INTI)
+  canDrop        Boolean               @default(true) // Kebijakan prodi: false jika Non-Inti tidak bisa dibebaskan
+  isActive       Boolean               @default(true)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
 
-  pengajuan   PengajuanPengguguran[]
+  pengajuan      PengajuanPengguguran[]
+  pengajuanItems PengajuanMatkulItem[]
 
   @@index([prodiCode])
   @@index([kategori])
   @@map("mata_kuliah")
+}
+
+model ProdiPolicy {
+  prodiCode String   @id
+  prodiName String
+  minSks    Int      @default(144)
+  minIpk    Float    @default(3.0)
+  maxSemIpk Int      @default(7)
+  updatedAt DateTime @updatedAt
+
+  @@map("prodi_policies")
 }
 
 model PeriodePengguguran {
@@ -301,10 +314,15 @@ model PengajuanPengguguran {
   kategoriMatkul        MataKuliahKategori  @default(NON_INTI)
   kurikulum             String?             @default("2024")
   
-  // Alasan, Lampiran, & Status
+  // Alasan, Lampiran, TTD, Surat, & Status
   alasan                String              @db.Text
-  lampiranUrl           String?
+  lampiranUrl           String?             @db.Text
   lampiranNama          String?
+  signatureData         String?             @db.Text
+  suratPermohonanUrl    String?             @db.Text
+  suratPermohonanNama   String?
+  totalSksDitempuh      Int?
+  ipkSaatPengajuan      String?
   status                StatusPengguguran   @default(MENUNGGU_VERIFIKASI_PRODI)
   
   // Verifikasi Prodi
@@ -330,6 +348,7 @@ model PengajuanPengguguran {
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
 
+  items                 PengajuanMatkulItem[]
   riwayat               RiwayatPengguguran[]
 
   @@index([prodiCode])
@@ -339,6 +358,37 @@ model PengajuanPengguguran {
   @@index([mataKuliahId])
   @@index([isArchived])
   @@map("pengajuan_pengguguran")
+}
+
+model PengajuanMatkulItem {
+  id                    String               @id @default(cuid())
+  pengajuanId           String
+  pengajuan             PengajuanPengguguran @relation(fields: [pengajuanId], references: [id], onDelete: Cascade)
+  mataKuliahId          String
+  mataKuliah            MataKuliah           @relation(fields: [mataKuliahId], references: [id])
+  kodeMatkul            String
+  namaMatkul            String
+  sks                   Int                  @default(3)
+  kategoriMatkul        MataKuliahKategori   @default(NON_INTI)
+  status                StatusPengguguran    @default(MENUNGGU_VERIFIKASI_PRODI)
+
+  verifikatorProdiId    String?
+  verifikatorProdiName  String?
+  verifikasiProdiAt     DateTime?
+  catatanProdi          String?              @db.Text
+
+  keputusanAkademikId   String?
+  keputusanAkademikName String?
+  keputusanAkademikAt   DateTime?
+  catatanAkademik       String?              @db.Text
+
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  @@index([pengajuanId])
+  @@index([mataKuliahId])
+  @@index([status])
+  @@map("pengajuan_matkul_items")
 }
 
 model RiwayatPengguguran {

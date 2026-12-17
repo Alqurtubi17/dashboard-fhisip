@@ -28,6 +28,7 @@ const FHISIP_PRODI_OPTIONS = [
   { code: 'FSIP', name: 'S1 Ilmu Perpustakaan' },
   { code: 'FSSO', name: 'S1 Sosiologi' },
   { code: 'FSSI', name: 'S1 Sastra Inggris' },
+  { code: 'FSPE', name: 'S1 Ilmu Pemerintahan' },
 ]
 
 export default function StudentRegisterPage() {
@@ -41,6 +42,7 @@ export default function StudentRegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [isNotFhisipAlert, setIsNotFhisipAlert] = useState(false)
 
   useEffect(() => {
     document.title = 'Registrasi Akun | Portal Mahasiswa FHISIP UT'
@@ -49,6 +51,7 @@ export default function StudentRegisterPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    setIsNotFhisipAlert(false)
 
     if (!nim.trim() || !email.trim() || !password.trim()) {
       setErrorMessage('NIM, Email, dan Password wajib diisi.')
@@ -83,6 +86,7 @@ export default function StudentRegisterPage() {
 
       if (!res.ok) {
         setErrorMessage(json.error || 'Gagal melakukan registrasi. Silakan periksa kembali data Anda.')
+        setIsNotFhisipAlert(Boolean(json.notFhisip))
         return
       }
 
@@ -122,9 +126,24 @@ export default function StudentRegisterPage() {
           {/* Form */}
           <form onSubmit={handleRegister} className="space-y-4">
             {errorMessage && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <span>{errorMessage}</span>
+              <div
+                className={`p-3.5 rounded-2xl border text-xs flex items-start gap-2.5 animate-in fade-in ${
+                  isNotFhisipAlert
+                    ? 'bg-amber-50 border-amber-300 text-amber-950'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}
+              >
+                <AlertCircle
+                  className={`w-4 h-4 shrink-0 mt-0.5 ${
+                    isNotFhisipAlert ? 'text-amber-600' : 'text-rose-600'
+                  }`}
+                />
+                <div>
+                  {isNotFhisipAlert && (
+                    <div className="font-bold text-amber-900 mb-0.5">Pengajuan Khusus Mahasiswa FHISIP</div>
+                  )}
+                  <span>{errorMessage}</span>
+                </div>
               </div>
             )}
 
@@ -192,7 +211,7 @@ export default function StudentRegisterPage() {
                 <input
                   type="email"
                   required
-                  placeholder="nama@ecampus.ut.ac.id atau email pribadi"
+                  placeholder="nim@ecampus.ut.ac.id atau email pribadi"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"

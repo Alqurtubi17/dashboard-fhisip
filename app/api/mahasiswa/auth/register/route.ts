@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { sendVerificationEmail } from '@/lib/mail'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
+import { fetchUtApi } from '@/lib/ut-api-client'
 
 export async function POST(req: NextRequest) {
   try {
@@ -65,6 +66,45 @@ export async function POST(req: NextRequest) {
     const existingStudent = await prisma.mahasiswa.findUnique({
       where: { nim: cleanNim },
     })
+
+    // Validasi FHISIP: Jika NIM terdeteksi di database lokal bukan prodi FHISIP, tolak registrasi
+    if (existingStudent) {
+      const detectedProdi =
+        resolveProdiInfo(existingStudent.prodiCode) || resolveProdiInfo(existingStudent.prodi)
+      if ((existingStudent.prodiCode || existingStudent.prodi) && !detectedProdi) {
+        return NextResponse.json(
+          {
+            error:
+              'Pengajuan khusus mahasiswa FHISIP. NIM Anda terdeteksi bukan berasal dari Program Studi di FHISIP Universitas Terbuka.',
+            notFhisip: true,
+          },
+          { status: 403 }
+        )
+      }
+    } else {
+      // Cek ke API SRS UT (LKAM) jika NIM belum ada di DB lokal untuk mendeteksi prodi aslinya
+      try {
+        const lkamRes = await fetchUtApi('UO_Z4X_MS_ZDE', { nim: cleanNim })
+        const header = lkamRes.data?.data?.[0]?.header
+        const rawProdi =
+          header?.kode_program_studi ||
+          header?.nama_program_studi ||
+          header?.prodi ||
+          header?.namaprodi
+        if (rawProdi && !resolveProdiInfo(String(rawProdi))) {
+          return NextResponse.json(
+            {
+              error:
+                'Pengajuan khusus mahasiswa FHISIP. NIM Anda terdeteksi bukan berasal dari Program Studi di FHISIP Universitas Terbuka.',
+              notFhisip: true,
+            },
+            { status: 403 }
+          )
+        }
+      } catch {
+        // Jika SRS tidak dapat dijangkau saat registrasi, lanjutkan dengan pilihan prodi FHISIP
+      }
+    }
 
     const hashedPassword = await bcrypt.hash(cleanPassword, 10)
 

@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
-import { isGeneralUniversityCourse } from '@/lib/prodi-codes'
+import { isGeneralUniversityCourse, resolveProdiInfo } from '@/lib/prodi-codes'
+import { ensureProdiPolicies } from '@/app/api/akademik/pengguguran/prodi-policy/route'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,6 +51,7 @@ export async function GET(req: NextRequest) {
         include: {
           periode: { select: { id: true, semester: true, tahunAkademik: true, nama: true } },
           mataKuliah: { select: { id: true, kodeMatkul: true, namaMatkul: true, sks: true, kategori: true } },
+          items: { orderBy: { kodeMatkul: 'asc' } },
           riwayat: { orderBy: { createdAt: 'desc' }, take: 1 },
         },
         orderBy: { createdAt: 'desc' },
@@ -86,7 +88,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 })
     }
 
-    const { kodeMatkul, courses, kodeMatkulList, alasan, lampiranUrl, lampiranNama } = body
+    const {
+      kodeMatkul,
+      courses,
+      kodeMatkulList,
+      alasan,
+      lampiranUrl,
+      lampiranNama,
+      signatureData,
+      suratPermohonanUrl,
+      suratPermohonanNama,
+      totalSksDitempuh,
+      ipkSaatPengajuan,
+    } = body
 
     // Mendukung pengajuan satu atau banyak mata kuliah sekaligus
     type CourseInput = {
@@ -116,6 +130,30 @@ export async function POST(req: NextRequest) {
 
     if (alasan.trim().length < 10) {
       return NextResponse.json({ error: 'Alasan pengguguran minimal 10 karakter' }, { status: 400 })
+    }
+
+    if (!signatureData || String(signatureData).trim().length < 20) {
+      return NextResponse.json(
+        { error: 'Tanda tangan digital mahasiswa wajib dibubuhkan sebelum mengajukan permohonan.' },
+        { status: 400 }
+      )
+    }
+
+    // Validasi Ketentuan IPK & Semester Prodi
+    const prodiInfo = resolveProdiInfo(student.prodiCode) || resolveProdiInfo(student.prodi)
+    const officialProdiCode = prodiInfo?.officialCode || student.prodiCode || 'FSIH'
+    const policies = await ensureProdiPolicies()
+    const policy = policies.find((p) => p.prodiCode === officialProdiCode)
+    const numericIpk = parseFloat(String(ipkSaatPengajuan ?? student.ipk ?? '0').replace(',', '.')) || 0
+    const numericSemester = Number(student.semester) || 1
+
+    if (policy && numericSemester > policy.maxSemIpk && numericIpk < policy.minIpk) {
+      return NextResponse.json(
+        {
+          error: `Pengajuan pengguguran tidak dapat dilakukan karena IPK Anda (${numericIpk.toFixed(2)}) berada di bawah batas kelulusan (${policy.minIpk.toFixed(2)}) pada semester di atas ${policy.maxSemIpk}.`,
+        },
+        { status: 400 }
+      )
     }
 
     // 1. Validasi Periode Aktif
@@ -192,7 +230,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `Mata kuliah ${course.kodeMatkul} sedang tidak aktif.` }, { status: 400 })
       }
 
-      // Validasi Utama: Kategori Inti vs Non-Inti
+      // Validasi Utama: Kategori Inti vs Non-Inti & Kebijakan Prodi (canDrop)
       if (course.kategori === 'INTI') {
         return NextResponse.json(
           {
@@ -202,20 +240,45 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      // Pencegahan Pengajuan Ganda
-      const existingActive = await prisma.pengajuanPengguguran.findFirst({
-        where: {
-          nim: student.nim,
-          mataKuliahId: course.id,
-          periodeId: activePeriode.id,
-          status: { in: ['MENUNGGU_VERIFIKASI_PRODI', 'DISETUJUI_PRODI', 'DISETUJUI_AKADEMIK'] },
-        },
-      })
-
-      if (existingActive) {
+      if (course.canDrop === false) {
         return NextResponse.json(
           {
-            error: `Anda sudah memiliki pengajuan aktif (${existingActive.nomorPengajuan}) untuk mata kuliah ${course.kodeMatkul} pada periode ini.`,
+            error: `Mata kuliah ${course.kodeMatkul} - ${course.namaMatkul} tidak dapat dibebaskan berdasarkan kebijakan Program Studi.`,
+          },
+          { status: 400 }
+        )
+      }
+
+      // Pencegahan Pengajuan Ganda (cek baik di PengajuanMatkulItem maupun PengajuanPengguguran)
+      const existingItem = await prisma.pengajuanMatkulItem.findFirst({
+        where: {
+          mataKuliahId: course.id,
+          status: { in: ['MENUNGGU_VERIFIKASI_PRODI', 'DISETUJUI_PRODI', 'DISETUJUI_AKADEMIK'] },
+          pengajuan: {
+            nim: student.nim,
+            periodeId: activePeriode.id,
+          },
+        },
+        include: { pengajuan: { select: { nomorPengajuan: true } } },
+      })
+
+      const existingLegacy = !existingItem
+        ? await prisma.pengajuanPengguguran.findFirst({
+            where: {
+              nim: student.nim,
+              mataKuliahId: course.id,
+              periodeId: activePeriode.id,
+              status: { in: ['MENUNGGU_VERIFIKASI_PRODI', 'DISETUJUI_PRODI', 'DISETUJUI_AKADEMIK'] },
+              items: { none: {} },
+            },
+          })
+        : null
+
+      if (existingItem || existingLegacy) {
+        const noPengajuan = existingItem?.pengajuan.nomorPengajuan || existingLegacy?.nomorPengajuan
+        return NextResponse.json(
+          {
+            error: `Anda sudah memiliki pengajuan aktif (${noPengajuan}) untuk mata kuliah ${course.kodeMatkul} pada periode ini.`,
           },
           { status: 400 }
         )
@@ -228,8 +291,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tidak ada mata kuliah valid yang dipilih untuk diajukan.' }, { status: 400 })
     }
 
-    // 3. Simpan Transaksional Batch dengan penomoran aman (anti-bentrok jika ada arsip dihapus permanen)
-    const createdList = await prisma.$transaction(async (tx) => {
+    // 3. Simpan 1 Pengajuan Induk per NIM berisi N item Mata Kuliah
+    const createdSubmission = await prisma.$transaction(async (tx) => {
       const latestRecord = await tx.pengajuanPengguguran.findFirst({
         where: { periodeId: activePeriode.id },
         orderBy: { nomorPengajuan: 'desc' },
@@ -243,64 +306,87 @@ export async function POST(req: NextRequest) {
         if (!isNaN(parsedNum)) maxSerial = parsedNum
       }
 
-      const results = []
-      for (let i = 0; i < validatedCourses.length; i++) {
-        const course = validatedCourses[i]
-        const serial = String(maxSerial + 1 + i).padStart(4, '0')
-        const nomorPengajuan = `PG-${activePeriode.semester}-${serial}`
+      const serial = String(maxSerial + 1).padStart(4, '0')
+      const nomorPengajuan = `PG-${activePeriode.semester}-${serial}`
+      const firstCourse = validatedCourses[0]
+      const totalSksSelected = validatedCourses.reduce((sum, c) => sum + (c.sks || 0), 0)
+      const summaryKode =
+        validatedCourses.length === 1
+          ? firstCourse.kodeMatkul
+          : `${firstCourse.kodeMatkul} (+${validatedCourses.length - 1} MK)`
+      const summaryNama =
+        validatedCourses.length === 1
+          ? firstCourse.namaMatkul
+          : validatedCourses.map((c) => `${c.kodeMatkul} - ${c.namaMatkul}`).join(', ')
 
-        const created = await tx.pengajuanPengguguran.create({
-          data: {
-            nomorPengajuan,
-            periodeId: activePeriode.id,
-            pengajuId: null, // Diajukan mandiri oleh mahasiswa
-            nim: student.nim,
-            namaMahasiswa: student.name,
-            prodiCode: course.prodiCode || student.prodiCode || 'HKUM',
-            prodiName: course.prodiName || student.prodi,
-            mataKuliahId: course.id,
-            kodeMatkul: course.kodeMatkul,
-            namaMatkul: course.namaMatkul,
-            sks: course.sks,
-            kategoriMatkul: course.kategori,
-            kurikulum: student.kurikulum || '2024',
-            alasan: alasan.trim(),
-            lampiranUrl: lampiranUrl || null,
-            lampiranNama: lampiranNama || null,
-            status: 'MENUNGGU_VERIFIKASI_PRODI',
+      const created = await tx.pengajuanPengguguran.create({
+        data: {
+          nomorPengajuan,
+          periodeId: activePeriode.id,
+          pengajuId: null, // Diajukan mandiri oleh mahasiswa
+          nim: student.nim,
+          namaMahasiswa: student.name,
+          prodiCode: officialProdiCode,
+          prodiName: prodiInfo?.name || student.prodi,
+          mataKuliahId: firstCourse.id,
+          kodeMatkul: summaryKode,
+          namaMatkul: summaryNama,
+          sks: totalSksSelected,
+          kategoriMatkul: firstCourse.kategori,
+          kurikulum: student.kurikulum || '2024',
+          alasan: alasan.trim(),
+          lampiranUrl: lampiranUrl || null,
+          lampiranNama: lampiranNama || null,
+          signatureData: String(signatureData),
+          suratPermohonanUrl: suratPermohonanUrl || null,
+          suratPermohonanNama: suratPermohonanNama || null,
+          totalSksDitempuh: typeof totalSksDitempuh === 'number' ? totalSksDitempuh : null,
+          ipkSaatPengajuan: ipkSaatPengajuan ? String(ipkSaatPengajuan) : student.ipk,
+          status: 'MENUNGGU_VERIFIKASI_PRODI',
+          items: {
+            create: validatedCourses.map((course) => ({
+              mataKuliahId: course.id,
+              kodeMatkul: course.kodeMatkul,
+              namaMatkul: course.namaMatkul,
+              sks: course.sks,
+              kategoriMatkul: course.kategori,
+              status: 'MENUNGGU_VERIFIKASI_PRODI',
+            })),
           },
-        })
+        },
+        include: {
+          items: { orderBy: { kodeMatkul: 'asc' } },
+        },
+      })
 
-        await tx.riwayatPengguguran.create({
-          data: {
-            pengajuanId: created.id,
-            statusAwal: null,
-            statusAkhir: 'MENUNGGU_VERIFIKASI_PRODI',
-            actorId: student.nim,
-            actorName: student.name,
-            actorRole: 'Mahasiswa',
-            catatan: `Pengajuan pengguguran untuk ${course.kodeMatkul} diajukan mandiri melalui Portal Mahasiswa.`,
-            action: 'SUBMIT',
-          },
-        })
+      await tx.riwayatPengguguran.create({
+        data: {
+          pengajuanId: created.id,
+          statusAwal: null,
+          statusAkhir: 'MENUNGGU_VERIFIKASI_PRODI',
+          actorId: student.nim,
+          actorName: student.name,
+          actorRole: 'Mahasiswa',
+          catatan: `Pengajuan pengguguran (${validatedCourses.map((c) => c.kodeMatkul).join(', ')}) diajukan mandiri melalui Portal Mahasiswa.`,
+          action: 'SUBMIT',
+        },
+      })
 
-        results.push(created)
-      }
-      return results
+      return created
     })
 
     const codesStr = validatedCourses.map((c) => c.kodeMatkul).join(', ')
     await createAuditLog(
-      `Mahasiswa ${student.nim} mengajukan pengguguran ${createdList.length} MK: ${codesStr}`,
+      `Mahasiswa ${student.nim} mengajukan pengguguran (${createdSubmission.nomorPengajuan}) ${validatedCourses.length} MK: ${codesStr}`,
       req
     )
 
     return NextResponse.json(
       {
         success: true,
-        message: `Pengajuan pengguguran untuk ${createdList.length} mata kuliah berhasil dikirim ke Program Studi.`,
-        count: createdList.length,
-        data: createdList,
+        message: `Pengajuan ${createdSubmission.nomorPengajuan} untuk ${validatedCourses.length} mata kuliah berhasil dikirim ke Program Studi.`,
+        count: validatedCourses.length,
+        data: createdSubmission,
       },
       { status: 201 }
     )

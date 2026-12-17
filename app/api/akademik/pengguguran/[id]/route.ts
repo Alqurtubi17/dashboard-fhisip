@@ -40,6 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         pengaju: { select: { id: true, name: true, email: true } },
         verifikatorProdi: { select: { id: true, name: true, email: true } },
         keputusanAkademikUser: { select: { id: true, name: true, email: true } },
+        items: { orderBy: { kodeMatkul: 'asc' } },
         riwayat: {
           orderBy: { createdAt: 'asc' },
         },

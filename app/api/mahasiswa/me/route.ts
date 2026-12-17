@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
+import { ensureProdiPolicies } from '@/app/api/akademik/pengguguran/prodi-policy/route'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,6 +66,15 @@ export async function GET(req: NextRequest) {
     const prodiInfo = resolveProdiInfo(student.prodiCode) || resolveProdiInfo(student.prodi)
     const officialProdiCode = prodiInfo?.officialCode || student.prodiCode || 'FSIH'
 
+    const policies = await ensureProdiPolicies()
+    const prodiPolicy = policies.find((p) => p.prodiCode === officialProdiCode) || {
+      prodiCode: officialProdiCode,
+      prodiName: prodiInfo?.name || student.prodi,
+      minSks: 144,
+      minIpk: 3.0,
+      maxSemIpk: 7,
+    }
+
     return NextResponse.json({
       success: true,
       student: {
@@ -80,6 +90,7 @@ export async function GET(req: NextRequest) {
         phone: student.phone,
         lastLoginAt: student.lastLoginAt,
       },
+      prodiPolicy,
       stats,
       activePeriode: activePeriode
         ? {

@@ -136,7 +136,7 @@ export default function StudentRiwayatPage() {
                   <th className="px-4 py-3.5">Periode Akademik</th>
                   <th className="px-4 py-3.5">Tanggal Pengajuan</th>
                   <th className="px-4 py-3.5">Status Saat Ini</th>
-                  <th className="px-4 py-3.5 text-center">Aksi</th>
+                  <th className="px-4 py-3.5">Keterangan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -145,14 +145,55 @@ export default function StudentRiwayatPage() {
                     label: item.status,
                     badgeBg: 'bg-slate-50 text-slate-700',
                   }
+                  const subItems: any[] = Array.isArray(item.items) && item.items.length > 0 ? item.items : []
+                  const rejectedItems = subItems.filter(
+                    (it) => it.status === 'DITOLAK_PRODI' || it.status === 'DITOLAK_AKADEMIK'
+                  )
+                  const isParentRejected = item.status === 'DITOLAK_PRODI' || item.status === 'DITOLAK_AKADEMIK'
+                  const hasRejection = rejectedItems.length > 0 || isParentRejected
+
+                  const rejectionNotes =
+                    rejectedItems.length > 0
+                      ? rejectedItems
+                          .map((it) => `${it.kodeMatkul}: ${it.catatanAkademik || it.catatanProdi || 'Ditolak'}`)
+                          .join(' • ')
+                      : item.status === 'DITOLAK_AKADEMIK'
+                      ? item.catatanAkademik || 'Ditolak Bagian Akademik'
+                      : item.status === 'DITOLAK_PRODI'
+                      ? item.catatanProdi || 'Ditolak Program Studi'
+                      : ''
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                      <td className="px-4 py-3.5 font-mono font-bold text-slate-800">{item.nomorPengajuan}</td>
                       <td className="px-4 py-3.5">
-                        <div className="font-bold text-slate-800">{item.kodeMatkul}</div>
-                        <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{item.namaMatkul}</div>
-                        <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
+                        <Link
+                          href={`/portal-mahasiswa/pengguguran/${item.id}`}
+                          className="font-mono font-bold text-blue-700 hover:underline block"
+                        >
+                          {item.nomorPengajuan}
+                        </Link>
+                        {item.suratPermohonanUrl && (
+                          <span className="text-[10px] text-emerald-700 font-semibold">Surat Terunggah</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {subItems.length > 0 ? (
+                          <div className="space-y-1">
+                            {subItems.map((it) => (
+                              <div key={it.id} className="flex items-center gap-1.5">
+                                <span className="font-mono font-bold text-slate-800">{it.kodeMatkul}</span>
+                                <span className="text-[11px] text-slate-600 truncate max-w-[160px]">{it.namaMatkul}</span>
+                                <span className="text-[10px] text-slate-400">({it.sks} SKS)</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="font-bold text-slate-800">{item.kodeMatkul}</div>
+                            <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{item.namaMatkul}</div>
+                            <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
+                          </>
+                        )}
                       </td>
                       <td className="px-4 py-3.5 text-slate-600">
                         {item.periode?.nama || item.periodeId}
@@ -163,14 +204,30 @@ export default function StudentRiwayatPage() {
                           {st.label}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-center">
-                        <Link
-                          href={`/portal-mahasiswa/pengguguran/${item.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Pantau Progres</span>
-                        </Link>
+                      <td className="px-4 py-3.5 max-w-xs">
+                        {hasRejection ? (
+                          <div className="space-y-1">
+                            <p className="text-[11px] text-rose-700 font-semibold leading-snug">
+                              Ditolak: {rejectionNotes}
+                            </p>
+                            <Link
+                              href={`/portal-mahasiswa/pengguguran/${item.id}`}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline"
+                            >
+                              <span>Ajukan Kembali &rarr;</span>
+                            </Link>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-3">
+                            <span className="text-slate-400 font-semibold">-</span>
+                            <Link
+                              href={`/portal-mahasiswa/pengguguran/${item.id}`}
+                              className="text-[11px] text-blue-700 hover:underline font-medium"
+                            >
+                              Detail
+                            </Link>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )

@@ -20,31 +20,44 @@ import {
   Building2,
   FileCheck2,
   Paperclip,
+  FileText,
+  Upload,
+  Award,
+  BookOpen,
 } from 'lucide-react'
 import { AcademicCourse } from '@/lib/academic-api'
 import { formatWIBDateShort, cleanStudentName } from '@/lib/pengguguran-utils'
 import { Pagination } from '@/components/ui/pagination'
+import { SignaturePad } from '@/components/pengguguran/signature-pad'
+import { SuratTemplateModal } from '@/components/pengguguran/surat-template-modal'
 
 export default function StudentPengguguranPage() {
   const router = useRouter()
-  const [courses, setCourses] = useState<(AcademicCourse & { alreadyApplied?: boolean; existingSubmissionNumber?: string; existingSubmissionStatus?: string })[]>([])
+  const [courses, setCourses] = useState<(AcademicCourse & { alreadyApplied?: boolean; policyBlocked?: boolean; existingSubmissionNumber?: string; existingSubmissionStatus?: string })[]>([])
   const [apiMeta, setApiMeta] = useState<{ source?: string; apiConfigured?: boolean; message?: string }>({})
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'INTI' | 'NON_INTI'>('ALL')
   const [activePeriode, setActivePeriode] = useState<any>(null)
   const [student, setStudent] = useState<any>(null)
+  const [prodiPolicy, setProdiPolicy] = useState<{ prodiCode: string; prodiName: string; minSks: number; minIpk: number; maxSemIpk: number } | null>(null)
+  const [totalSksDitempuh, setTotalSksDitempuh] = useState<number>(0)
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
-  // Modal pengajuan
+  // Modal pengajuan & TTD & Surat
   const [selectedCourses, setSelectedCourses] = useState<AcademicCourse[]>([])
   const [showApplyModal, setShowApplyModal] = useState(false)
   const [alasan, setAlasan] = useState('')
   const [lampiranNama, setLampiranNama] = useState('')
   const [lampiranUrl, setLampiranUrl] = useState('')
+  const [signatureData, setSignatureData] = useState<string | null>(null)
+  const [suratPermohonanUrl, setSuratPermohonanUrl] = useState('')
+  const [suratPermohonanNama, setSuratPermohonanNama] = useState('')
+  const [showTemplateModal, setShowTemplateModal] = useState(false)
+  const [showLessSksConfirm, setShowLessSksConfirm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [pageNotice, setPageNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
@@ -93,6 +106,9 @@ export default function StudentPengguguranPage() {
 
       if (courseRes.success && Array.isArray(courseRes.data)) {
         setCourses(courseRes.data)
+        if (typeof courseRes.totalSksDitempuh === 'number') {
+          setTotalSksDitempuh(courseRes.totalSksDitempuh)
+        }
         setApiMeta({
           source: courseRes.source,
           apiConfigured: courseRes.apiConfigured,
@@ -103,6 +119,9 @@ export default function StudentPengguguranPage() {
       if (meRes.success) {
         setStudent(meRes.student)
         setActivePeriode(meRes.activePeriode)
+        if (meRes.prodiPolicy) {
+          setProdiPolicy(meRes.prodiPolicy)
+        }
       }
     } catch (err: any) {
       console.error('Failed to load courses:', err)
@@ -137,9 +156,24 @@ export default function StudentPengguguranPage() {
 
   const isPengajuanOpen = Boolean(activePeriode?.timeline?.isPengajuanOpen)
 
-  // Eligible courses for application (non-inti and not already applied)
+  const numericIpk = useMemo(() => {
+    return parseFloat(String(student?.ipk || '0').replace(',', '.')) || 0
+  }, [student])
+
+  const numericSemester = useMemo(() => {
+    return Number(student?.semester) || 1
+  }, [student])
+
+  const isBlockedByIpkSemester = useMemo(() => {
+    if (!prodiPolicy) return false
+    return numericSemester > prodiPolicy.maxSemIpk && numericIpk < prodiPolicy.minIpk
+  }, [prodiPolicy, numericSemester, numericIpk])
+
+  const canSubmitNew = isPengajuanOpen && !isBlockedByIpkSemester
+
+  // Eligible courses for application (non-inti, not policy-blocked, and not already applied)
   const eligibleCourses = useMemo(() => {
-    return filteredCourses.filter((c) => c.kategori_mk !== 'INTI' && !c.alreadyApplied)
+    return filteredCourses.filter((c) => c.kategori_mk !== 'INTI' && !c.policyBlocked && c.canDrop !== false && !c.alreadyApplied)
   }, [filteredCourses])
 
   const isAllEligibleSelected = useMemo(() => {
@@ -148,7 +182,7 @@ export default function StudentPengguguranPage() {
   }, [eligibleCourses, selectedCourses])
 
   const toggleCourseSelection = (course: AcademicCourse) => {
-    if (course.kategori_mk === 'INTI' || (course as any).alreadyApplied || !isPengajuanOpen) return
+    if (course.kategori_mk === 'INTI' || (course as any).policyBlocked || course.canDrop === false || (course as any).alreadyApplied || !canSubmitNew) return
     setSelectedCourses((prev) => {
       const exists = prev.some((c) => c.kode_mk === course.kode_mk)
       if (exists) {
@@ -179,21 +213,38 @@ export default function StudentPengguguranPage() {
   }, [selectedCourses])
 
   // Open apply dialog for single course
-  const handleOpenApplySingle = (course: AcademicCourse) => {
-    if (course.kategori_mk === 'INTI') {
-      showNotice('Mata kuliah ini termasuk kategori Mata Kuliah Inti dan tidak dapat diajukan untuk pengguguran.', 'error')
+  const handleOpenApplySingle = (course: AcademicCourse & { policyBlocked?: boolean }) => {
+    if (isBlockedByIpkSemester) {
+      showNotice(
+        `Pengajuan tidak dapat dilakukan karena IPK Anda (${numericIpk.toFixed(2)}) di bawah batas (${prodiPolicy?.minIpk.toFixed(2)}) pada semester di atas ${prodiPolicy?.maxSemIpk}.`,
+        'error'
+      )
+      return
+    }
+    if (course.kategori_mk === 'INTI' || course.policyBlocked || course.canDrop === false) {
+      showNotice(course.dropIneligibleReason || 'Mata kuliah ini tidak dapat diajukan untuk pengguguran.', 'error')
       return
     }
     setSelectedCourses([course])
     setAlasan('')
     setLampiranNama('')
     setLampiranUrl('')
+    setSignatureData(null)
+    setSuratPermohonanUrl('')
+    setSuratPermohonanNama('')
     setSubmitError(null)
     setShowApplyModal(true)
   }
 
   // Open apply dialog for currently selected batch
   const handleOpenApplyBatch = () => {
+    if (isBlockedByIpkSemester) {
+      showNotice(
+        `Pengajuan tidak dapat dilakukan karena IPK Anda (${numericIpk.toFixed(2)}) di bawah batas (${prodiPolicy?.minIpk.toFixed(2)}) pada semester di atas ${prodiPolicy?.maxSemIpk}.`,
+        'error'
+      )
+      return
+    }
     if (selectedCourses.length === 0) {
       showNotice('Pilih minimal 1 mata kuliah non-inti untuk diajukan.', 'error')
       return
@@ -201,8 +252,77 @@ export default function StudentPengguguranPage() {
     setAlasan('')
     setLampiranNama('')
     setLampiranUrl('')
+    setSignatureData(null)
+    setSuratPermohonanUrl('')
+    setSuratPermohonanNama('')
     setSubmitError(null)
     setShowApplyModal(true)
+  }
+
+  const handleFileUploadSurat = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      setSubmitError('Ukuran file surat maksimal 2 MB.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setSuratPermohonanUrl(String(reader.result || ''))
+      setSuratPermohonanNama(file.name)
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const executeSubmitPengajuan = async () => {
+    try {
+      setSubmitting(true)
+      const res = await fetch('/api/mahasiswa/pengguguran', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courses: selectedCourses.map((c) => ({
+            kode_mk: c.kode_mk,
+            nama_mk: c.nama_mk,
+            sks: c.sks,
+          })),
+          alasan: alasan.trim(),
+          lampiranNama: lampiranNama.trim() || undefined,
+          lampiranUrl: lampiranUrl.trim() || undefined,
+          signatureData,
+          suratPermohonanUrl: suratPermohonanUrl || undefined,
+          suratPermohonanNama: suratPermohonanNama || undefined,
+          totalSksDitempuh,
+          ipkSaatPengajuan: student?.ipk,
+        }),
+      })
+
+      const json = await res.json()
+
+      if (!res.ok) {
+        setSubmitError(json.error || 'Gagal mengirim pengajuan.')
+        return
+      }
+
+      // Berhasil
+      const submittedCount = selectedCourses.length
+      setShowLessSksConfirm(false)
+      setShowApplyModal(false)
+      setSelectedCourses([])
+      showNotice(
+        submittedCount === 1
+          ? `Pengajuan pengguguran berhasil dikirim ke Program Studi.`
+          : `Pengajuan pengguguran untuk ${submittedCount} mata kuliah berhasil dikirim ke Program Studi.`,
+        'success'
+      )
+      setTimeout(() => {
+        router.push('/portal-mahasiswa/riwayat')
+      }, 900)
+    } catch (err: any) {
+      setSubmitError(err?.message || 'Terjadi kesalahan sistem saat mengirim pengajuan.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   // Handle submit form
@@ -220,48 +340,18 @@ export default function StudentPengguguranPage() {
       return
     }
 
-    try {
-      setSubmitting(true)
-      const res = await fetch('/api/mahasiswa/pengguguran', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          courses: selectedCourses.map((c) => ({
-            kode_mk: c.kode_mk,
-            nama_mk: c.nama_mk,
-            sks: c.sks,
-          })),
-          alasan: alasan.trim(),
-          lampiranNama: lampiranNama.trim() || undefined,
-          lampiranUrl: lampiranUrl.trim() || undefined,
-        }),
-      })
-
-      const json = await res.json()
-
-      if (!res.ok) {
-        setSubmitError(json.error || 'Gagal mengirim pengajuan.')
-        return
-      }
-
-      // Berhasil
-      const submittedCount = selectedCourses.length
-      setShowApplyModal(false)
-      setSelectedCourses([])
-      showNotice(
-        submittedCount === 1
-          ? `Pengajuan pengguguran berhasil dikirim ke Program Studi.`
-          : `Pengajuan pengguguran untuk ${submittedCount} mata kuliah berhasil dikirim ke Program Studi.`,
-        'success'
-      )
-      setTimeout(() => {
-        router.push('/portal-mahasiswa/riwayat')
-      }, 900)
-    } catch (err: any) {
-      setSubmitError(err?.message || 'Terjadi kesalahan sistem saat mengirim pengajuan.')
-    } finally {
-      setSubmitting(false)
+    if (!signatureData) {
+      setSubmitError('Silakan bubuhkan tanda tangan digital Anda terlebih dahulu.')
+      return
     }
+
+    const remainingSks = Math.max(0, totalSksDitempuh - totalSelectedSks)
+    if (prodiPolicy && (totalSksDitempuh < prodiPolicy.minSks || remainingSks < prodiPolicy.minSks)) {
+      setShowLessSksConfirm(true)
+      return
+    }
+
+    await executeSubmitPengajuan()
   }
 
   return (
@@ -312,6 +402,71 @@ export default function StudentPengguguranPage() {
           </div>
         </div>
       </div>
+
+      {/* Ringkasan SKS, IPK, Semester & Ketentuan Prodi */}
+      {!loading && student && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5 text-blue-600" /> SKS Ditempuh
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-1">{totalSksDitempuh} SKS</div>
+            {prodiPolicy && (
+              <div className={`text-[11px] mt-0.5 font-medium ${totalSksDitempuh < prodiPolicy.minSks ? 'text-amber-700' : 'text-emerald-700'}`}>
+                Ketentuan Prodi: min. {prodiPolicy.minSks} SKS
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5 text-emerald-600" /> IPK Terakhir
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-1">{numericIpk.toFixed(2)}</div>
+            {prodiPolicy && (
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Batas IPK: {prodiPolicy.minIpk.toFixed(2)}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Semester</div>
+            <div className="text-xl font-black text-slate-900 mt-1">Semester {numericSemester}</div>
+            {prodiPolicy && (
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Batas semester IPK: s/d {prodiPolicy.maxSemIpk}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kelayakan</div>
+            <div className={`text-sm font-bold mt-1.5 ${isBlockedByIpkSemester ? 'text-rose-700' : 'text-emerald-700'}`}>
+              {isBlockedByIpkSemester ? 'Tidak Memenuhi Syarat' : 'Dapat Mengajukan'}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {isBlockedByIpkSemester ? `IPK < ${prodiPolicy?.minIpk.toFixed(2)} & Sem > ${prodiPolicy?.maxSemIpk}` : 'Sesuai ketentuan prodi'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Alert Blokir IPK < Batas & Semester > 7 */}
+      {!loading && isBlockedByIpkSemester && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-3 shadow-sm">
+          <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-sm">Pengajuan Pengguguran Tidak Dapat Dilakukan</p>
+            <p className="mt-0.5 text-rose-800">
+              IPK Anda saat ini (<strong>{numericIpk.toFixed(2)}</strong>) berada di bawah batas kelulusan (
+              <strong>{prodiPolicy?.minIpk.toFixed(2)}</strong>) dan Anda berada pada semester di atas{' '}
+              <strong>{prodiPolicy?.maxSemIpk}</strong> (Semester {numericSemester}). Sesuai ketentuan Program Studi,
+              pengguguran mata kuliah tidak dapat diajukan.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Timeline Status Alert */}
       {!loading && !isPengajuanOpen && (
@@ -407,8 +562,10 @@ export default function StudentPengguguranPage() {
               <tbody className="divide-y divide-slate-100">
                 {paginatedCourses.map((c) => {
                   const isInti = c.kategori_mk === 'INTI'
+                  const isPolicyBlocked = Boolean(c.policyBlocked) || (c.kategori_mk !== 'INTI' && c.canDrop === false)
+                  const isLocked = isInti || isPolicyBlocked
                   const isSelected = selectedCourses.some((sc) => sc.kode_mk === c.kode_mk)
-                  const canSelect = !isInti && !c.alreadyApplied && isPengajuanOpen
+                  const canSelect = !isLocked && !c.alreadyApplied && canSubmitNew
 
                   return (
                     <tr
@@ -427,8 +584,10 @@ export default function StudentPengguguranPage() {
                               ? 'Mata kuliah ini sudah diajukan'
                               : isInti
                               ? 'Mata kuliah inti tidak dapat digugurkan'
-                              : !isPengajuanOpen
-                              ? 'Periode pengajuan sedang ditutup'
+                              : isPolicyBlocked
+                              ? 'Tidak dapat dibebaskan sesuai kebijakan prodi'
+                              : !canSubmitNew
+                              ? 'Pengajuan saat ini tidak tersedia'
                               : 'Pilih mata kuliah ini'
                           }
                         />
@@ -495,6 +654,11 @@ export default function StudentPengguguranPage() {
                             <XCircle className="w-3.5 h-3.5" />
                             <span>Tidak Dapat Digugurkan (Mata Kuliah Inti)</span>
                           </div>
+                        ) : isPolicyBlocked ? (
+                          <div className="text-[11px] text-amber-700 font-semibold flex items-center gap-1">
+                            <AlertCircle className="w-3.5 h-3.5" />
+                            <span>Kebijakan Prodi (Tidak Bisa Dibebaskan)</span>
+                          </div>
                         ) : (
                           <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -510,20 +674,20 @@ export default function StudentPengguguranPage() {
                           >
                             <span>Lihat Status</span>
                           </Link>
-                        ) : isInti ? (
+                        ) : isLocked ? (
                           <button
                             disabled
                             className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold cursor-not-allowed"
-                            title="Mata kuliah inti tidak dapat digugurkan"
+                            title={c.dropIneligibleReason || 'Mata kuliah ini tidak dapat digugurkan'}
                           >
                             Terkunci
                           </button>
                         ) : (
                           <button
                             onClick={() => handleOpenApplySingle(c)}
-                            disabled={!isPengajuanOpen}
+                            disabled={!canSubmitNew}
                             className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm transition-all ${
-                              isPengajuanOpen
+                              canSubmitNew
                                 ? 'bg-[#002B49] hover:bg-[#003B64] text-white active:scale-95'
                                 : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                             }`}
@@ -579,9 +743,9 @@ export default function StudentPengguguranPage() {
             <button
               type="button"
               onClick={handleOpenApplyBatch}
-              disabled={!isPengajuanOpen}
+              disabled={!canSubmitNew}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm ${
-                isPengajuanOpen
+                canSubmitNew
                   ? 'bg-blue-600 hover:bg-blue-500 text-white active:scale-95'
                   : 'bg-slate-700 text-slate-400 cursor-not-allowed'
               }`}
@@ -603,7 +767,7 @@ export default function StudentPengguguranPage() {
           }}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 my-auto animate-in fade-in zoom-in-95"
+            className="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
@@ -626,7 +790,7 @@ export default function StudentPengguguranPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmitPengajuan} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleSubmitPengajuan} className="p-6 space-y-4 text-xs overflow-y-auto">
               {submitError && (
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -711,6 +875,42 @@ export default function StudentPengguguranPage() {
                 />
               </div>
 
+              {/* Tanda Tangan Digital */}
+              <SignaturePad value={signatureData} onChange={setSignatureData} />
+
+              {/* Template Surat & Upload Surat */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-slate-800 text-xs">Template &amp; Unggah Surat Permohonan</div>
+                    <div className="text-[11px] text-slate-500">
+                      Pratinjau / cetak surat bertanda tangan, lalu unggah file surat (PDF/Gambar) jika sudah siap.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowTemplateModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Lihat Template Surat</span>
+                  </button>
+                </div>
+
+                <div>
+                  <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer font-semibold transition">
+                    <Upload className="w-3.5 h-3.5 text-slate-500" />
+                    <span>{suratPermohonanNama ? `Terpilih: ${suratPermohonanNama}` : 'Unggah Surat Permohonan (PDF / Gambar, Maks 2MB)'}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,image/*"
+                      onChange={handleFileUploadSurat}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
               {/* Lampiran Pendukung (Opsional) */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
@@ -751,6 +951,75 @@ export default function StudentPengguguranPage() {
             </form>
           </div>
         </div>,
+        document.body
+      )}
+      {/* MODAL KONFIRMASI KURANG SKS (IYA / TIDAK) */}
+      {mounted && showLessSksConfirm && createPortal(
+        <div
+          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/70 backdrop-blur-sm flex items-center justify-center z-[9999999] p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-2xl bg-amber-50 text-amber-600 shrink-0">
+                <AlertCircle className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">Peringatan Ketentuan SKS Prodi</h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Total SKS Anda saat ini (<strong>{totalSksDitempuh} SKS</strong>) atau sisa SKS setelah pengguguran (
+                  <strong>{Math.max(0, totalSksDitempuh - totalSelectedSks)} SKS</strong>) kurang dari ketentuan minimal Program Studi{' '}
+                  <strong>{prodiPolicy?.prodiName}</strong> (<strong>{prodiPolicy?.minSks} SKS</strong>).
+                </p>
+                <p className="text-xs font-semibold text-slate-800 mt-2">
+                  Apakah Anda tetap ingin melanjutkan pengajuan pengguguran ini?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setShowLessSksConfirm(false)}
+                disabled={submitting}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100"
+              >
+                Tidak, Batal
+              </button>
+              <button
+                type="button"
+                onClick={executeSubmitPengajuan}
+                disabled={submitting}
+                className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1.5"
+              >
+                {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Iya, Tetap Ajukan</span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL TEMPLATE SURAT */}
+      {mounted && showTemplateModal && student && createPortal(
+        <SuratTemplateModal
+          open={showTemplateModal}
+          onClose={() => setShowTemplateModal(false)}
+          studentName={student.name}
+          nim={student.nim}
+          prodiName={student.prodi}
+          semester={student.semester}
+          ipk={student.ipk}
+          totalSksDitempuh={totalSksDitempuh}
+          alasan={alasan || '-'}
+          courses={selectedCourses.map((c) => ({
+            kodeMatkul: c.kode_mk,
+            namaMatkul: c.nama_mk,
+            sks: c.sks,
+          }))}
+          signatureData={signatureData}
+        />,
         document.body
       )}
     </div>

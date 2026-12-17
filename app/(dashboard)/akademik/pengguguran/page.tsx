@@ -76,9 +76,23 @@ type PengajuanItem = {
   archivedAt?: string | null
   archivedById?: string | null
   archivedByName?: string | null
+  signatureData?: string | null
+  suratPermohonanUrl?: string | null
+  suratPermohonanNama?: string | null
+  totalSksDitempuh?: number | null
+  ipkSaatPengajuan?: string | null
+  items?: any[]
   createdAt: string
   updatedAt: string
   riwayat?: any[]
+}
+
+type ProdiPolicyItem = {
+  prodiCode: string
+  prodiName: string
+  minSks: number
+  minIpk: number
+  maxSemIpk: number
 }
 
 type PeriodeInfo = {
@@ -169,6 +183,10 @@ export default function PengguguranMataKuliahPage() {
   const [actionDecision, setActionDecision] = useState<'SETUJU' | 'TOLAK'>('SETUJU')
   const [actionNotes, setActionNotes] = useState('')
   const [actionSubmitting, setActionSubmitting] = useState(false)
+  const [itemDecisions, setItemDecisions] = useState<Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }>>({})
+  const [editingPeriodeId, setEditingPeriodeId] = useState<string | null>(null)
+  const [prodiPolicies, setProdiPolicies] = useState<ProdiPolicyItem[]>([])
+  const [savingPolicyCode, setSavingPolicyCode] = useState<string | null>(null)
 
   // Extend Period Modal
   const [extendModal, setExtendModal] = useState<{
@@ -359,6 +377,40 @@ export default function PengguguranMataKuliahPage() {
     }
   }
 
+  const fetchProdiPolicies = async () => {
+    try {
+      const res = await fetch('/api/akademik/pengguguran/prodi-policy')
+      const json = await res.json()
+      if (json.success) {
+        setProdiPolicies(json.data)
+      }
+    } catch (err) {
+      console.error('Failed to load prodi policies:', err)
+    }
+  }
+
+  const handleSaveProdiPolicy = async (policy: ProdiPolicyItem) => {
+    try {
+      setSavingPolicyCode(policy.prodiCode)
+      const res = await fetch('/api/akademik/pengguguran/prodi-policy', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(policy),
+      })
+      const json = await res.json()
+      if (json.success) {
+        showToast(json.message || 'Ketentuan prodi berhasil diperbarui.', 'success')
+        fetchProdiPolicies()
+      } else {
+        showToast(json.error || 'Gagal memperbarui ketentuan prodi.', 'error')
+      }
+    } catch {
+      showToast('Gagal menghubungi server.', 'error')
+    } finally {
+      setSavingPolicyCode(null)
+    }
+  }
+
   // Load courses for form
   const fetchCourses = async (prodi?: string, search?: string) => {
     try {
@@ -384,6 +436,7 @@ export default function PengguguranMataKuliahPage() {
   useEffect(() => {
     fetchPeriodes()
     fetchCourses()
+    fetchProdiPolicies()
   }, [])
 
   // Auto-lookup Mahasiswa saat NIM diketik
@@ -503,12 +556,20 @@ export default function PengguguranMataKuliahPage() {
     }
   }
 
-  // Open Action Modal (Prodi or Akademik approval/rejection)
+  // Open Action Modal (Prodi or Akademik approval/rejection — mendukung per-MK!)
   const openActionDialog = (item: PengajuanItem, type: 'PRODI' | 'AKADEMIK', defaultDecision: 'SETUJU' | 'TOLAK') => {
     setSelectedItem(item)
     setActionType(type)
     setActionDecision(defaultDecision)
     setActionNotes('')
+
+    const targetStatus = type === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
+    const subItems = Array.isArray(item.items) ? item.items.filter((it) => it.status === targetStatus) : []
+    const initDec: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
+    for (const it of subItems) {
+      initDec[it.id] = { keputusan: defaultDecision, catatan: '' }
+    }
+    setItemDecisions(initDec)
     setShowActionModal(true)
   }
 
@@ -516,7 +577,19 @@ export default function PengguguranMataKuliahPage() {
   const handleActionSubmit = async () => {
     if (!selectedItem) return
 
-    if (actionDecision === 'TOLAK' && !actionNotes.trim()) {
+    const targetStatus = actionType === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
+    const subItems = Array.isArray(selectedItem.items) ? selectedItem.items.filter((it) => it.status === targetStatus) : []
+    const hasSubItems = subItems.length > 0
+
+    if (hasSubItems) {
+      for (const it of subItems) {
+        const dec = itemDecisions[it.id]
+        if (dec?.keputusan === 'TOLAK' && (!dec.catatan || dec.catatan.trim().length < 5)) {
+          showToast(`Alasan penolakan untuk ${it.kodeMatkul} wajib diisi (minimal 5 karakter).`, 'error')
+          return
+        }
+      }
+    } else if (actionDecision === 'TOLAK' && !actionNotes.trim()) {
       showToast('Alasan penolakan wajib dicantumkan.', 'error')
       return
     }
@@ -528,13 +601,24 @@ export default function PengguguranMataKuliahPage() {
           ? `/api/akademik/pengguguran/${selectedItem.id}/verifikasi-prodi`
           : `/api/akademik/pengguguran/${selectedItem.id}/keputusan-akademik`
 
+      const payload = hasSubItems
+        ? {
+            itemDecisions: subItems.map((it) => ({
+              itemId: it.id,
+              keputusan: itemDecisions[it.id]?.keputusan || actionDecision,
+              catatan: itemDecisions[it.id]?.catatan?.trim() || undefined,
+            })),
+            catatan: actionNotes.trim() || undefined,
+          }
+        : {
+            keputusan: actionDecision,
+            catatan: actionNotes.trim(),
+          }
+
       const res = await fetch(endpoint, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          keputusan: actionDecision,
-          catatan: actionNotes.trim(),
-        }),
+        body: JSON.stringify(payload),
       })
 
       const json = await res.json()
@@ -547,8 +631,8 @@ export default function PengguguranMataKuliahPage() {
       setSelectedItem(null)
       showToast(
         actionType === 'PRODI'
-          ? `Verifikasi Program Studi berhasil disimpan: ${actionDecision === 'SETUJU' ? 'Disetujui' : 'Ditolak'}.`
-          : `Keputusan Akademik berhasil disimpan: ${actionDecision === 'SETUJU' ? 'Disetujui Akhir' : 'Ditolak'}.`,
+          ? 'Verifikasi Program Studi berhasil disimpan.'
+          : 'Keputusan Akademik berhasil disimpan.',
         'success'
       )
       fetchData()
@@ -820,6 +904,32 @@ export default function PengguguranMataKuliahPage() {
         fetchCourses()
       } else {
         showToast(json.error || 'Gagal mengubah kategori', 'error')
+      }
+    } catch {
+      showToast('Gagal menghubungi server.', 'error')
+    }
+  }
+
+  // Toggle Non-Inti canDrop Policy (Kebijakan Prodi)
+  const handleToggleCanDrop = async (course: MataKuliahItem) => {
+    const nextCanDrop = course.canDrop === false ? true : false
+    try {
+      const res = await fetch('/api/akademik/pengguguran/mata-kuliah', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: course.id, canDrop: nextCanDrop }),
+      })
+      const json = await res.json()
+      if (json.success) {
+        showToast(
+          nextCanDrop
+            ? `Mata kuliah ${course.kodeMatkul} kini dapat diajukan untuk pengguguran.`
+            : `Mata kuliah ${course.kodeMatkul} ditandai tidak dapat dibebaskan (Kebijakan Prodi).`,
+          'success'
+        )
+        fetchCourses()
+      } else {
+        showToast(json.error || 'Gagal mengubah kebijakan mata kuliah', 'error')
       }
     } catch {
       showToast('Gagal menghubungi server.', 'error')
@@ -1244,6 +1354,23 @@ export default function PengguguranMataKuliahPage() {
                 <option value="DISETUJUI_AKADEMIK">Disetujui Akademik (Selesai)</option>
                 <option value="DITOLAK_PRODI">Ditolak Prodi</option>
                 <option value="DITOLAK_AKADEMIK">Ditolak Akademik</option>
+              </select>
+
+              {/* Filter Periode */}
+              <select
+                value={selectedPeriodeId}
+                onChange={(e) => {
+                  setSelectedPeriodeId(e.target.value)
+                  setPage(1)
+                }}
+                className="px-3 py-1.5 text-xs border border-slate-200 bg-white rounded-xl font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-ut-navy/20 focus:border-ut-navy"
+              >
+                <option value="ALL">Semua Periode</option>
+                {allPeriodes.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama} {p.isActive ? '(Aktif)' : ''}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -2016,6 +2143,7 @@ export default function PengguguranMataKuliahPage() {
               {currentUserRole === 'superadmin' && (
                 <button
                   onClick={() => {
+                    setEditingPeriodeId(null)
                     setPeriodeForm({
                       nama: `Periode Pengguguran Semester 2026.2`,
                       tahunAkademik: '2026/2027 Genap',
@@ -2080,24 +2208,162 @@ export default function PengguguranMataKuliahPage() {
                       </td>
                       <td className="px-4 py-3 text-center">
                         {currentUserRole === 'superadmin' && (
-                          <button
-                            onClick={() => {
-                              const defaultDate = p.pengajuanEnd
-                                ? new Date(p.pengajuanEnd).toISOString().slice(0, 16)
-                                : '2026-12-31T23:59'
-                              setExtendModal({
-                                open: true,
-                                period: p,
-                                newEnd: defaultDate,
-                                reason: '',
-                                submitting: false,
-                              })
-                            }}
-                            className="px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
-                          >
-                            Perpanjang
-                          </button>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                const toLocalInput = (val?: string | null) =>
+                                  val ? new Date(new Date(val).getTime() + 7 * 3600 * 1000).toISOString().slice(0, 16) : ''
+                                setEditingPeriodeId(p.id)
+                                setPeriodeForm({
+                                  nama: p.nama,
+                                  tahunAkademik: p.tahunAkademik,
+                                  semester: p.semester,
+                                  pengajuanStart: toLocalInput(p.pengajuanStart),
+                                  pengajuanEnd: toLocalInput(p.pengajuanEnd),
+                                  verifikasiProdiStart: toLocalInput(p.verifikasiProdiStart),
+                                  verifikasiProdiEnd: toLocalInput(p.verifikasiProdiEnd),
+                                  keputusanAkademikStart: toLocalInput(p.keputusanAkademikStart),
+                                  keputusanAkademikEnd: toLocalInput(p.keputusanAkademikEnd),
+                                  pengumumanDate: toLocalInput(p.pengumumanDate),
+                                  keterangan: p.keterangan || '',
+                                  isActive: p.isActive,
+                                })
+                                setShowPeriodeModal(true)
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition"
+                            >
+                              Edit Tanggal
+                            </button>
+                            {!p.isActive && (
+                              <button
+                                onClick={async () => {
+                                  const res = await fetch(`/api/akademik/pengguguran/periode/${p.id}`, {
+                                    method: 'PATCH',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ isActive: true }),
+                                  })
+                                  if (res.ok) {
+                                    showToast(`Periode "${p.nama}" diaktifkan.`, 'success')
+                                    fetchPeriodes()
+                                    fetchData()
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition"
+                              >
+                                Aktifkan
+                              </button>
+                            )}
+                            <button
+                              onClick={() => {
+                                const defaultDate = p.pengajuanEnd
+                                  ? new Date(p.pengajuanEnd).toISOString().slice(0, 16)
+                                  : '2026-12-31T23:59'
+                                setExtendModal({
+                                  open: true,
+                                  period: p,
+                                  newEnd: defaultDate,
+                                  reason: '',
+                                  submitting: false,
+                                })
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
+                            >
+                              Perpanjang
+                            </button>
+                          </div>
                         )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Section 1.5: Ketentuan SKS & Batas IPK per Program Studi */}
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base">Ketentuan Minimal SKS &amp; Batas IPK per Program Studi</h3>
+              <p className="text-xs text-slate-500">
+                Atur syarat minimal SKS tempuh dan batas kelulusan IPK (default 3.00) untuk masing-masing Program Studi.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left min-w-[650px]">
+                <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-2.5">Program Studi</th>
+                    <th className="px-4 py-2.5">Minimal SKS</th>
+                    <th className="px-4 py-2.5">Batas IPK</th>
+                    <th className="px-4 py-2.5">Batas Semester (IPK)</th>
+                    <th className="px-4 py-2.5 text-center">Simpan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {prodiPolicies.map((pol) => (
+                    <tr key={pol.prodiCode} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-2.5 font-bold text-slate-800">
+                        {pol.prodiName} <span className="font-mono text-slate-400">({pol.prodiCode})</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <input
+                          type="number"
+                          min={1}
+                          max={200}
+                          value={pol.minSks}
+                          onChange={(e) =>
+                            setProdiPolicies((prev) =>
+                              prev.map((x) =>
+                                x.prodiCode === pol.prodiCode ? { ...x, minSks: parseInt(e.target.value, 10) || 0 } : x
+                              )
+                            )
+                          }
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                        />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <input
+                          type="number"
+                          step="0.05"
+                          min={0}
+                          max={4}
+                          value={pol.minIpk}
+                          onChange={(e) =>
+                            setProdiPolicies((prev) =>
+                              prev.map((x) =>
+                                x.prodiCode === pol.prodiCode ? { ...x, minIpk: parseFloat(e.target.value) || 0 } : x
+                              )
+                            )
+                          }
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                        />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <input
+                          type="number"
+                          min={1}
+                          max={14}
+                          value={pol.maxSemIpk}
+                          onChange={(e) =>
+                            setProdiPolicies((prev) =>
+                              prev.map((x) =>
+                                x.prodiCode === pol.prodiCode ? { ...x, maxSemIpk: parseInt(e.target.value, 10) || 7 } : x
+                              )
+                            )
+                          }
+                          className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                        />
+                      </td>
+                      <td className="px-4 py-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleSaveProdiPolicy(pol)}
+                          disabled={savingPolicyCode === pol.prodiCode}
+                          className="px-3 py-1.5 rounded-lg bg-ut-navy hover:bg-ut-navy/90 text-white text-[11px] font-semibold transition inline-flex items-center gap-1"
+                        >
+                          {savingPolicyCode === pol.prodiCode && <Loader2 className="w-3 h-3 animate-spin" />}
+                          <span>Simpan</span>
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -2154,6 +2420,10 @@ export default function PengguguranMataKuliahPage() {
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 inline-block">
                             Inti (Wajib / Tidak Dapat Digugurkan)
                           </span>
+                        ) : mk.canDrop === false ? (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 inline-block">
+                            Non-Inti (Tidak Bisa Dibebaskan - Kebijakan Prodi)
+                          </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-block">
                             Non-Inti (Dapat Diajukan)
@@ -2162,12 +2432,26 @@ export default function PengguguranMataKuliahPage() {
                       </td>
                       {canManagePeriode && (
                         <td className="px-4 py-2.5 text-center">
-                          <button
-                            onClick={() => handleToggleKategori(mk)}
-                            className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-[11px] font-semibold transition"
-                          >
-                            Ubah ke {mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}
-                          </button>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              onClick={() => handleToggleKategori(mk)}
+                              className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-[11px] font-semibold transition"
+                            >
+                              Ubah ke {mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}
+                            </button>
+                            {mk.kategori === 'NON_INTI' && (
+                              <button
+                                onClick={() => handleToggleCanDrop(mk)}
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition ${
+                                  mk.canDrop === false
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                }`}
+                              >
+                                {mk.canDrop === false ? 'Izinkan Bebas' : 'Kunci Kebijakan'}
+                              </button>
+                            )}
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -2667,6 +2951,61 @@ export default function PengguguranMataKuliahPage() {
                 </div>
               </div>
 
+              {/* Rincian Per Mata Kuliah (Multi-MK) */}
+              {Array.isArray(selectedItem.items) && selectedItem.items.length > 0 && (
+                <div className="space-y-2">
+                  <p className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
+                    Daftar Mata Kuliah Yang Diajukan ({selectedItem.items.length} MK)
+                  </p>
+                  <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-xs">
+                    {selectedItem.items.map((it: any) => {
+                      const itSt = STATUS_MAP[it.status] || { label: it.status, badgeBg: 'bg-slate-50 text-slate-700' }
+                      return (
+                        <div key={it.id} className="p-3 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">
+                              <span className="font-mono">{it.kodeMatkul}</span> &ndash; {it.namaMatkul} ({it.sks} SKS)
+                            </div>
+                            {(it.catatanProdi || it.catatanAkademik) && (
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                Catatan: {it.catatanAkademik || it.catatanProdi}
+                              </div>
+                            )}
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 ${itSt.badgeBg}`}>
+                            {itSt.label}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* TTD & Surat Permohonan Mahasiswa */}
+              {(selectedItem.signatureData || selectedItem.suratPermohonanUrl) && (
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex flex-wrap items-center justify-between gap-4">
+                  {selectedItem.signatureData && (
+                    <div>
+                      <span className="font-bold text-slate-700 block mb-1">Tanda Tangan Digital Mahasiswa:</span>
+                      <img src={selectedItem.signatureData} alt="TTD Mahasiswa" className="h-14 bg-white border border-slate-200 rounded-lg p-1 object-contain" />
+                    </div>
+                  )}
+                  {selectedItem.suratPermohonanUrl && (
+                    <div>
+                      <span className="font-bold text-slate-700 block mb-1">Surat Permohonan Terunggah:</span>
+                      <a
+                        href={selectedItem.suratPermohonanUrl}
+                        download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                      >
+                        <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat Permohonan'})</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Data Detail Cards */}
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div className="p-4 rounded-xl border border-slate-200 space-y-2">
@@ -2707,6 +3046,61 @@ export default function PengguguranMataKuliahPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Rincian Per Mata Kuliah (Multi-MK) */}
+              {Array.isArray(selectedItem.items) && selectedItem.items.length > 0 && (
+                <div className="space-y-2">
+                  <p className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
+                    Daftar Mata Kuliah Yang Diajukan ({selectedItem.items.length} MK)
+                  </p>
+                  <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-xs">
+                    {selectedItem.items.map((it: any) => {
+                      const itSt = STATUS_MAP[it.status] || { label: it.status, badgeBg: 'bg-slate-50 text-slate-700' }
+                      return (
+                        <div key={it.id} className="p-3 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">
+                              <span className="font-mono">{it.kodeMatkul}</span> &ndash; {it.namaMatkul} ({it.sks} SKS)
+                            </div>
+                            {(it.catatanProdi || it.catatanAkademik) && (
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                Catatan: {it.catatanAkademik || it.catatanProdi}
+                              </div>
+                            )}
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 ${itSt.badgeBg}`}>
+                            {itSt.label}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* TTD & Surat Permohonan Mahasiswa */}
+              {(selectedItem.signatureData || selectedItem.suratPermohonanUrl) && (
+                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex flex-wrap items-center justify-between gap-4">
+                  {selectedItem.signatureData && (
+                    <div>
+                      <span className="font-bold text-slate-700 block mb-1">Tanda Tangan Digital Mahasiswa:</span>
+                      <img src={selectedItem.signatureData} alt="TTD Mahasiswa" className="h-14 bg-white border border-slate-200 rounded-lg p-1 object-contain" />
+                    </div>
+                  )}
+                  {selectedItem.suratPermohonanUrl && (
+                    <div>
+                      <span className="font-bold text-slate-700 block mb-1">Surat Permohonan Terunggah:</span>
+                      <a
+                        href={selectedItem.suratPermohonanUrl}
+                        download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                      >
+                        <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat Permohonan'})</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Alasan Pengguguran */}
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
@@ -2795,10 +3189,10 @@ export default function PengguguranMataKuliahPage() {
           }}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 my-auto animate-in zoom-in-95 duration-150"
+            className="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 my-auto max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
               <h3 className="font-bold text-slate-900 text-base">
                 {actionType === 'PRODI' ? 'Verifikasi Program Studi' : 'Keputusan Bagian Akademik'}
               </h3>
@@ -2810,58 +3204,161 @@ export default function PengguguranMataKuliahPage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs">
+            <div className="p-5 space-y-4 text-xs overflow-y-auto">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                 <div className="font-bold text-slate-900 text-sm">{cleanStudentName(selectedItem.namaMahasiswa)}</div>
                 <div className="text-slate-600">NIM: {selectedItem.nim} &bull; {selectedItem.prodiCode}</div>
                 <div className="text-slate-700 font-medium">
-                  {selectedItem.kodeMatkul} &ndash; {selectedItem.namaMatkul} ({selectedItem.sks} SKS)
+                  No. Pengajuan: <span className="font-mono font-bold">{selectedItem.nomorPengajuan}</span>
                 </div>
               </div>
 
-              {/* Pilihan Keputusan */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1.5">Tindakan Keputusan *</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setActionDecision('SETUJU')}
-                    className={`p-3 rounded-xl border flex items-center justify-center gap-2 font-bold transition ${
-                      actionDecision === 'SETUJU'
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Check className="w-4 h-4 text-emerald-600" />
-                    <span>Setujui</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActionDecision('TOLAK')}
-                    className={`p-3 rounded-xl border flex items-center justify-center gap-2 font-bold transition ${
-                      actionDecision === 'TOLAK'
-                        ? 'bg-rose-50 border-rose-500 text-rose-800 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <X className="w-4 h-4 text-rose-600" />
-                    <span>Tolak</span>
-                  </button>
-                </div>
-              </div>
+              {(() => {
+                const targetStatus = actionType === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
+                const subItems = Array.isArray(selectedItem.items)
+                  ? selectedItem.items.filter((it) => it.status === targetStatus)
+                  : []
 
-              {/* Catatan / Alasan */}
+                if (subItems.length > 0) {
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <label className="font-semibold text-slate-700">Keputusan Per Mata Kuliah ({subItems.length} MK) *</label>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
+                              for (const it of subItems) next[it.id] = { keputusan: 'SETUJU', catatan: itemDecisions[it.id]?.catatan || '' }
+                              setItemDecisions(next)
+                            }}
+                            className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100"
+                          >
+                            Setujui Semua
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
+                              for (const it of subItems) next[it.id] = { keputusan: 'TOLAK', catatan: itemDecisions[it.id]?.catatan || '' }
+                              setItemDecisions(next)
+                            }}
+                            className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-100"
+                          >
+                            Tolak Semua
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        {subItems.map((it: any) => {
+                          const dec = itemDecisions[it.id] || { keputusan: actionDecision, catatan: '' }
+                          return (
+                            <div key={it.id} className="p-3 rounded-xl border border-slate-200 bg-white space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <div>
+                                  <span className="font-mono font-bold text-slate-900">{it.kodeMatkul}</span> &ndash;{' '}
+                                  <span className="font-semibold text-slate-700">{it.namaMatkul}</span>{' '}
+                                  <span className="text-slate-400">({it.sks} SKS)</span>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setItemDecisions((prev) => ({
+                                        ...prev,
+                                        [it.id]: { ...dec, keputusan: 'SETUJU' },
+                                      }))
+                                    }
+                                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${
+                                      dec.keputusan === 'SETUJU'
+                                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    Setujui
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setItemDecisions((prev) => ({
+                                        ...prev,
+                                        [it.id]: { ...dec, keputusan: 'TOLAK' },
+                                      }))
+                                    }
+                                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${
+                                      dec.keputusan === 'TOLAK'
+                                        ? 'bg-rose-600 border-rose-600 text-white'
+                                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    Tolak
+                                  </button>
+                                </div>
+                              </div>
+                              {dec.keputusan === 'TOLAK' && (
+                                <input
+                                  type="text"
+                                  placeholder={`Alasan penolakan untuk ${it.kodeMatkul} (wajib, min. 5 karakter)...`}
+                                  value={dec.catatan}
+                                  onChange={(e) =>
+                                    setItemDecisions((prev) => ({
+                                      ...prev,
+                                      [it.id]: { ...dec, catatan: e.target.value },
+                                    }))
+                                  }
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/40 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                                />
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                }
+
+                return (
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">Tindakan Keputusan *</label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setActionDecision('SETUJU')}
+                        className={`p-3 rounded-xl border flex items-center justify-center gap-2 font-bold transition ${
+                          actionDecision === 'SETUJU'
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <Check className="w-4 h-4 text-emerald-600" />
+                        <span>Setujui</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActionDecision('TOLAK')}
+                        className={`p-3 rounded-xl border flex items-center justify-center gap-2 font-bold transition ${
+                          actionDecision === 'TOLAK'
+                            ? 'bg-rose-50 border-rose-500 text-rose-800 shadow-xs'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <X className="w-4 h-4 text-rose-600" />
+                        <span>Tolak</span>
+                      </button>
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {/* Catatan / Alasan Umum */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Catatan / Keterangan {actionDecision === 'TOLAK' ? '(Wajib jika ditolak) *' : '(Opsional)'}
+                  Catatan Umum {(Array.isArray(selectedItem.items) && selectedItem.items.length > 0) || actionDecision !== 'TOLAK' ? '(Opsional)' : '(Wajib jika ditolak) *'}
                 </label>
                 <textarea
-                  rows={3}
-                  placeholder={
-                    actionDecision === 'TOLAK'
-                      ? 'Tuliskan alasan resmi penolakan untuk disampaikan ke mahasiswa...'
-                      : 'Tambahkan catatan jika diperlukan...'
-                  }
+                  rows={2}
+                  placeholder="Tambahkan catatan umum jika diperlukan..."
                   value={actionNotes}
                   onChange={(e) => setActionNotes(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
@@ -2908,7 +3405,9 @@ export default function PengguguranMataKuliahPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-              <h3 className="font-bold text-slate-900 text-base">Tambah Periode Pengguguran Baru</h3>
+              <h3 className="font-bold text-slate-900 text-base">
+                {editingPeriodeId ? 'Edit Jadwal & Detail Periode Pengguguran' : 'Tambah Periode Pengguguran Baru'}
+              </h3>
               <button
                 onClick={() => setShowPeriodeModal(false)}
                 className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
@@ -2921,19 +3420,27 @@ export default function PengguguranMataKuliahPage() {
               onSubmit={async (e) => {
                 e.preventDefault()
                 try {
-                  const res = await fetch('/api/akademik/pengguguran/periode', {
-                    method: 'POST',
+                  const url = editingPeriodeId
+                    ? `/api/akademik/pengguguran/periode/${editingPeriodeId}`
+                    : '/api/akademik/pengguguran/periode'
+                  const method = editingPeriodeId ? 'PATCH' : 'POST'
+                  const res = await fetch(url, {
+                    method,
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(periodeForm),
                   })
                   const json = await res.json()
                   if (json.success) {
-                    showToast('Periode baru berhasil dibuat dan disimpan.', 'success')
+                    showToast(
+                      editingPeriodeId ? 'Tanggal dan detail periode berhasil diperbarui.' : 'Periode baru berhasil dibuat dan disimpan.',
+                      'success'
+                    )
                     setShowPeriodeModal(false)
+                    setEditingPeriodeId(null)
                     fetchPeriodes()
                     fetchData()
                   } else {
-                    showToast(json.error || 'Gagal membuat periode.', 'error')
+                    showToast(json.error || 'Gagal menyimpan periode.', 'error')
                   }
                 } catch {
                   showToast('Gagal menghubungi server.', 'error')

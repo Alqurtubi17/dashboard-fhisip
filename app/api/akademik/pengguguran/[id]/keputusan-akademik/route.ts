@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
+import { computeParentStatus } from '@/lib/pengguguran-status'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -47,22 +48,38 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       return NextResponse.json({ error: 'Body permintaan tidak valid' }, { status: 400 })
     }
 
-    const { keputusan, catatan } = body // 'SETUJU' | 'TOLAK'
+    const { keputusan, catatan, itemDecisions } = body
 
-    if (!keputusan || !['SETUJU', 'TOLAK'].includes(keputusan)) {
-      return NextResponse.json({ error: 'Keputusan tidak valid (harus SETUJU atau TOLAK)' }, { status: 400 })
-    }
+    const hasItemDecisions = Array.isArray(itemDecisions) && itemDecisions.length > 0
 
-    if (keputusan === 'TOLAK' && (!catatan || catatan.trim().length < 5)) {
-      return NextResponse.json(
-        { error: 'Alasan penolakan dari bagian Akademik wajib dicantumkan (minimal 5 karakter).' },
-        { status: 400 }
-      )
+    if (!hasItemDecisions) {
+      if (!keputusan || !['SETUJU', 'TOLAK'].includes(keputusan)) {
+        return NextResponse.json({ error: 'Keputusan tidak valid (harus SETUJU atau TOLAK)' }, { status: 400 })
+      }
+
+      if (keputusan === 'TOLAK' && (!catatan || catatan.trim().length < 5)) {
+        return NextResponse.json(
+          { error: 'Alasan penolakan dari bagian Akademik wajib dicantumkan (minimal 5 karakter).' },
+          { status: 400 }
+        )
+      }
+    } else {
+      for (const dec of itemDecisions) {
+        if (!dec.itemId || !['SETUJU', 'TOLAK'].includes(dec.keputusan)) {
+          return NextResponse.json({ error: 'Format keputusan per mata kuliah tidak valid.' }, { status: 400 })
+        }
+        if (dec.keputusan === 'TOLAK' && (!dec.catatan || String(dec.catatan).trim().length < 5)) {
+          return NextResponse.json(
+            { error: 'Setiap mata kuliah yang ditolak wajib disertai alasan penolakan (minimal 5 karakter).' },
+            { status: 400 }
+          )
+        }
+      }
     }
 
     const pengajuan = await prisma.pengajuanPengguguran.findUnique({
       where: { id },
-      include: { periode: true },
+      include: { periode: true, items: true },
     })
 
     if (!pengajuan) {
@@ -92,10 +109,68 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     }
 
     const now = new Date()
-    const nextStatus = keputusan === 'SETUJU' ? 'DISETUJUI_AKADEMIK' : 'DITOLAK_AKADEMIK'
-    const actionName = keputusan === 'SETUJU' ? 'AKADEMIK_SETUJU' : 'AKADEMIK_TOLAK'
 
     const updated = await prisma.$transaction(async (tx) => {
+      if (pengajuan.items && pengajuan.items.length > 0) {
+        const decList: { itemId: string; keputusan: 'SETUJU' | 'TOLAK'; catatan?: string }[] = hasItemDecisions
+          ? itemDecisions
+          : pengajuan.items
+              .filter((it) => it.status === 'DISETUJUI_PRODI')
+              .map((it) => ({ itemId: it.id, keputusan, catatan }))
+
+        for (const dec of decList) {
+          const itemStatus = dec.keputusan === 'SETUJU' ? 'DISETUJUI_AKADEMIK' : 'DITOLAK_AKADEMIK'
+          await tx.pengajuanMatkulItem.updateMany({
+            where: { id: dec.itemId, pengajuanId: id, status: 'DISETUJUI_PRODI' },
+            data: {
+              status: itemStatus,
+              keputusanAkademikId: user.id,
+              keputusanAkademikName: user.name,
+              keputusanAkademikAt: now,
+              catatanAkademik: dec.catatan ? String(dec.catatan).trim() : null,
+            },
+          })
+        }
+
+        const refreshedItems = await tx.pengajuanMatkulItem.findMany({ where: { pengajuanId: id } })
+        const nextParentStatus = computeParentStatus(refreshedItems.map((i) => i.status))
+        const approvedCount = refreshedItems.filter((i) => i.status === 'DISETUJUI_AKADEMIK').length
+        const rejectedCount = refreshedItems.filter((i) => i.status === 'DITOLAK_AKADEMIK').length
+
+        const res = await tx.pengajuanPengguguran.update({
+          where: { id },
+          data: {
+            status: nextParentStatus,
+            keputusanAkademikId: user.id,
+            keputusanAkademikName: user.name,
+            keputusanAkademikAt: now,
+            catatanAkademik: catatan ? String(catatan).trim() : null,
+          },
+          include: { items: { orderBy: { kodeMatkul: 'asc' } } },
+        })
+
+        await tx.riwayatPengguguran.create({
+          data: {
+            pengajuanId: id,
+            statusAwal: 'DISETUJUI_PRODI',
+            statusAkhir: nextParentStatus,
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: user.role.name,
+            catatan:
+              catatan?.trim() ||
+              `Keputusan Akademik selesai (${approvedCount} MK disetujui akhir, ${rejectedCount} MK ditolak).`,
+            action: nextParentStatus === 'DITOLAK_AKADEMIK' ? 'AKADEMIK_TOLAK' : 'AKADEMIK_SETUJU',
+          },
+        })
+
+        return res
+      }
+
+      // Legacy single-course fallback
+      const nextStatus = keputusan === 'SETUJU' ? 'DISETUJUI_AKADEMIK' : 'DITOLAK_AKADEMIK'
+      const actionName = keputusan === 'SETUJU' ? 'AKADEMIK_SETUJU' : 'AKADEMIK_TOLAK'
+
       const res = await tx.pengajuanPengguguran.update({
         where: { id },
         data: {
@@ -128,7 +203,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     })
 
     await createAuditLog(
-      `Keputusan Akademik: ${pengajuan.nomorPengajuan} -> ${nextStatus} oleh ${user.name}`,
+      `Keputusan Akademik: ${pengajuan.nomorPengajuan} -> ${updated.status} oleh ${user.name}`,
       req
     )
 

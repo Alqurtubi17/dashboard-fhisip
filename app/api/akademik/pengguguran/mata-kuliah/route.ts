@@ -88,36 +88,53 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const user = await getCurrentUser(req)
-    if (!user || (user.role.slug !== 'superadmin' && user.role.slug !== 'akademik')) {
+    if (!user || !['superadmin', 'akademik', 'kaprodi'].includes(user.role.slug)) {
       return NextResponse.json(
-        { error: 'Forbidden: Hanya Administrator atau Akademik yang dapat mengubah kategori mata kuliah.' },
+        { error: 'Forbidden: Hanya Administrator, Akademik, atau Prodi yang dapat mengubah kebijakan mata kuliah.' },
         { status: 403 }
       )
     }
 
     const body = await req.json().catch(() => null)
-    if (!body || !body.id || !body.kategori || !['INTI', 'NON_INTI'].includes(body.kategori)) {
-      return NextResponse.json({ error: 'Data id dan kategori (INTI/NON_INTI) tidak valid' }, { status: 400 })
+    if (!body || !body.id) {
+      return NextResponse.json({ error: 'ID mata kuliah wajib disertakan' }, { status: 400 })
+    }
+
+    const updateData: Record<string, any> = {}
+    if (body.kategori && ['INTI', 'NON_INTI'].includes(body.kategori)) {
+      updateData.kategori = body.kategori
+      if (body.kategori === 'INTI') {
+        updateData.canDrop = false
+      } else if (body.canDrop === undefined) {
+        updateData.canDrop = true
+      }
+    }
+    if (typeof body.canDrop === 'boolean') {
+      updateData.canDrop = body.canDrop
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json({ error: 'Data pembaruan kategori atau kebijakan tidak valid' }, { status: 400 })
     }
 
     const updated = await prisma.mataKuliah.update({
       where: { id: body.id },
-      data: { kategori: body.kategori },
+      data: updateData,
     })
 
     await createAuditLog(
-      `Ubah Kategori MK: ${updated.kodeMatkul} ${updated.namaMatkul} -> ${updated.kategori} oleh ${user.name}`,
+      `Ubah Kebijakan MK: ${updated.kodeMatkul} -> Kategori=${updated.kategori}, DapatDibebaskan=${updated.canDrop} oleh ${user.name}`,
       req
     )
 
     return NextResponse.json({
       success: true,
-      message: `Kategori mata kuliah ${updated.kodeMatkul} berhasil diubah menjadi ${updated.kategori}.`,
+      message: `Kebijakan mata kuliah ${updated.kodeMatkul} berhasil diperbarui.`,
       data: updated,
     })
   } catch (error: any) {
     console.error('Error updating mata kuliah kategori:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal mengubah kategori mata kuliah' }, { status: 500 })
+    return NextResponse.json({ error: error?.message || 'Gagal mengubah kebijakan mata kuliah' }, { status: 500 })
   }
 }
 
