@@ -6,6 +6,7 @@ import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { isGeneralUniversityCourse, resolveProdiInfo } from '@/lib/prodi-codes'
 import { ensureProdiPolicies } from '@/app/api/akademik/pengguguran/prodi-policy/route'
+import { compressText } from '@/lib/db-compress'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,9 +61,14 @@ export async function GET(req: NextRequest) {
       }),
     ])
 
+    const lightItems = items.map(({ signatureData: _sig, suratPermohonanUrl: _url, ...rest }) => ({
+      ...rest,
+      hasSurat: Boolean(_url),
+    }))
+
     return NextResponse.json({
       success: true,
-      data: items,
+      data: lightItems,
       meta: {
         total,
         page,
@@ -337,8 +343,8 @@ export async function POST(req: NextRequest) {
           alasan: alasan.trim(),
           lampiranUrl: lampiranUrl || null,
           lampiranNama: lampiranNama || null,
-          signatureData: String(signatureData),
-          suratPermohonanUrl: suratPermohonanUrl || null,
+          signatureData: compressText(String(signatureData)),
+          suratPermohonanUrl: compressText(suratPermohonanUrl ? String(suratPermohonanUrl) : null),
           suratPermohonanNama: suratPermohonanNama || null,
           totalSksDitempuh: typeof totalSksDitempuh === 'number' ? totalSksDitempuh : null,
           ipkSaatPengajuan: ipkSaatPengajuan ? String(ipkSaatPengajuan) : student.ipk,

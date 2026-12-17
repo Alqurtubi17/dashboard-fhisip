@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { computeParentStatus } from '@/lib/pengguguran-status'
+import { compressText, decompressText } from '@/lib/db-compress'
 
 async function getAuthenticatedStudent(req: Request) {
   let nim = req.headers.get('x-student-nim')
@@ -54,7 +55,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     return NextResponse.json({
       success: true,
-      data: pengajuan,
+      data: {
+        ...pengajuan,
+        signatureData: decompressText(pengajuan.signatureData),
+        suratPermohonanUrl: decompressText(pengajuan.suratPermohonanUrl),
+      },
     })
   } catch (error) {
     console.error('Error fetching detail student pengajuan:', error)
@@ -96,9 +101,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       const updated = await prisma.pengajuanPengguguran.update({
         where: { id },
         data: {
-          suratPermohonanUrl: String(body.suratPermohonanUrl),
+          suratPermohonanUrl: compressText(String(body.suratPermohonanUrl)),
           suratPermohonanNama: body.suratPermohonanNama ? String(body.suratPermohonanNama) : 'surat-permohonan-ttd.pdf',
-          ...(body.signatureData ? { signatureData: String(body.signatureData) } : {}),
+          ...(body.signatureData ? { signatureData: compressText(String(body.signatureData)) } : {}),
         },
         include: {
           periode: true,
@@ -110,7 +115,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       return NextResponse.json({
         success: true,
         message: 'Surat permohonan bertanda tangan berhasil diunggah.',
-        data: updated,
+        data: {
+          ...updated,
+          signatureData: decompressText(updated.signatureData),
+          suratPermohonanUrl: decompressText(updated.suratPermohonanUrl),
+        },
       })
     }
 
@@ -163,10 +172,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
               status: nextParentStatus,
               isArchived: false,
               alasan: body.alasan?.trim() ? body.alasan.trim() : pengajuan.alasan,
-              signatureData: String(body.signatureData),
+              signatureData: compressText(String(body.signatureData)),
               ...(body.suratPermohonanUrl
                 ? {
-                    suratPermohonanUrl: String(body.suratPermohonanUrl),
+                    suratPermohonanUrl: compressText(String(body.suratPermohonanUrl)),
                     suratPermohonanNama: body.suratPermohonanNama || 'surat-permohonan-revisi.pdf',
                   }
                 : {}),
@@ -204,12 +213,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
               status: 'MENUNGGU_VERIFIKASI_PRODI',
               isArchived: false,
               alasan: body.alasan?.trim() ? body.alasan.trim() : pengajuan.alasan,
-              signatureData: String(body.signatureData),
+              signatureData: compressText(String(body.signatureData)),
               catatanProdi: null,
               catatanAkademik: null,
               ...(body.suratPermohonanUrl
                 ? {
-                    suratPermohonanUrl: String(body.suratPermohonanUrl),
+                    suratPermohonanUrl: compressText(String(body.suratPermohonanUrl)),
                     suratPermohonanNama: body.suratPermohonanNama || 'surat-permohonan-revisi.pdf',
                   }
                 : {}),

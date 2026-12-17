@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
+import { decompressText } from '@/lib/db-compress'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -67,7 +68,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     return NextResponse.json({
       success: true,
-      data: pengajuan,
+      data: {
+        ...pengajuan,
+        signatureData: decompressText(pengajuan.signatureData),
+        suratPermohonanUrl: decompressText(pengajuan.suratPermohonanUrl),
+      },
     })
   } catch (error) {
     console.error('Error fetching detail pengajuan:', error)

@@ -159,9 +159,15 @@ export async function GET(req: NextRequest) {
 
     const activeTimeline = activePeriode ? evaluatePeriodTimeline(activePeriode) : null
 
+    const lightItems = items.map(({ signatureData: _sig, suratPermohonanUrl: _url, ...rest }) => ({
+      ...rest,
+      hasSignature: Boolean(_sig),
+      hasSurat: Boolean(_url),
+    }))
+
     return NextResponse.json({
       success: true,
-      data: items,
+      data: lightItems,
       meta: {
         total,
         page,

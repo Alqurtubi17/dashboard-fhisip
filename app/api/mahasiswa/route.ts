@@ -3,6 +3,14 @@ import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
+// Cache statistik global 1 juta+ mahasiswa selama 5 menit agar tidak melakukan full-table scan berulang
+let globalStatsCache: {
+  timestamp: number
+  stats: any
+  lastSyncedAt: any
+} | null = null
+const STATS_CACHE_TTL_MS = 5 * 60 * 1000
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url)
@@ -146,58 +154,74 @@ export async function GET(req: Request) {
 
     const where: any = andConditions.length > 0 ? { AND: andConditions } : {}
 
-    // Query 1: Filtered page items & count for table
-    // Query 2: UNFILTERED overall stats for top cards (so cards remain STABLE!)
-    const [items, totalCount, globalStatusGroup, globalTotal, lastRecord] = await Promise.all([
-      (prisma as any).mahasiswa.findMany({
+    const now = Date.now()
+    const useCachedStats = Boolean(globalStatsCache && now - globalStatsCache.timestamp < STATS_CACHE_TTL_MS)
+
+    // Query 1: Filtered page items & count for table (tanpa mengambil kolom password)
+    const [items, totalCount] = await Promise.all([
+      prisma.mahasiswa.findMany({
         where,
+        select: {
+          nim: true,
+          name: true,
+          prodi: true,
+          prodiCode: true,
+          semester: true,
+          status: true,
+          ipk: true,
+          phone: true,
+          email: true,
+        },
         skip: (page - 1) * pageSize,
         take: pageSize,
         orderBy: { nim: 'asc' },
       }),
-      (prisma as any).mahasiswa.count({ where }),
-      (prisma as any).mahasiswa.groupBy({
-        by: ['status'],
-        _count: { nim: true },
-      }),
-      (prisma as any).mahasiswa.count(),
-      (prisma as any).mahasiswa.findFirst({
-        orderBy: { syncedAt: 'desc' },
-        select: { syncedAt: true },
-      }),
+      prisma.mahasiswa.count({ where }),
     ])
 
-    // Calculate STABLE global category breakdown counts
-    let countAktif = 0
-    let countNonAktif = 0
-    let countAlumni = 0
-    let countBelumReg = 0
-    let countDO = 0
-    let countAdm = 0
+    let stats = globalStatsCache?.stats
+    let lastSyncedAt = globalStatsCache?.lastSyncedAt || null
 
-    for (const g of globalStatusGroup) {
-      const s = String(g.status || '').trim()
-      const cnt = g._count.nim || 0
+    if (!useCachedStats) {
+      const [globalStatusGroup, globalTotal, lastRecord] = await Promise.all([
+        prisma.mahasiswa.groupBy({
+          by: ['status'],
+          _count: { nim: true },
+        }),
+        prisma.mahasiswa.count(),
+        prisma.mahasiswa.findFirst({
+          orderBy: { syncedAt: 'desc' },
+          select: { syncedAt: true },
+        }),
+      ])
 
-      if (s.toLowerCase() === 'aktif') {
-        countAktif += cnt
-      } else if (s.toLowerCase() === 'non-aktif') {
-        countNonAktif += cnt
-      } else if (['Alumni', 'alumni', 'Lulus'].includes(s)) {
-        countAlumni += cnt
-      } else if (s.toLowerCase().includes('belum pernah registrasi')) {
-        countBelumReg += cnt
-      } else if (['Drop Out', 'DO atas permintaan', 'Mengundurkan Diri', 'Meninggal'].includes(s)) {
-        countDO += cnt
-      } else {
-        countAdm += cnt
+      let countAktif = 0
+      let countNonAktif = 0
+      let countAlumni = 0
+      let countBelumReg = 0
+      let countDO = 0
+      let countAdm = 0
+
+      for (const g of globalStatusGroup) {
+        const s = String(g.status || '').trim()
+        const cnt = g._count.nim || 0
+
+        if (s.toLowerCase() === 'aktif') {
+          countAktif += cnt
+        } else if (s.toLowerCase() === 'non-aktif') {
+          countNonAktif += cnt
+        } else if (['Alumni', 'alumni', 'Lulus'].includes(s)) {
+          countAlumni += cnt
+        } else if (s.toLowerCase().includes('belum pernah registrasi')) {
+          countBelumReg += cnt
+        } else if (['Drop Out', 'DO atas permintaan', 'Mengundurkan Diri', 'Meninggal'].includes(s)) {
+          countDO += cnt
+        } else {
+          countAdm += cnt
+        }
       }
-    }
 
-    return NextResponse.json({
-      items,
-      totalCount,
-      stats: {
+      stats = {
         total: globalTotal,
         aktif: countAktif,
         nonAktif: countNonAktif,
@@ -205,11 +229,19 @@ export async function GET(req: Request) {
         belumReg: countBelumReg,
         do: countDO,
         adm: countAdm,
-      },
+      }
+      lastSyncedAt = lastRecord?.syncedAt || null
+      globalStatsCache = { timestamp: now, stats, lastSyncedAt }
+    }
+
+    return NextResponse.json({
+      items,
+      totalCount,
+      stats,
       page,
       pageSize,
       totalPages: Math.ceil(totalCount / pageSize) || 1,
-      lastSyncedAt: lastRecord?.syncedAt || null,
+      lastSyncedAt,
     })
   } catch (error: any) {
     console.error('Error fetching mahasiswa from DB:', error)

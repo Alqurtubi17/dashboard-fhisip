@@ -66,7 +66,8 @@ export function SignaturePad({ value, onChange, label = 'Tanda Tangan Digital Ma
     setIsDrawing(false)
     const canvas = canvasRef.current
     if (canvas && hasStroke) {
-      onChange(canvas.toDataURL('image/png'))
+      const webp = canvas.toDataURL('image/webp', 0.65)
+      onChange(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png'))
     }
   }
 
@@ -107,8 +108,8 @@ export function SignaturePad({ value, onChange, label = 'Tanda Tangan Digital Ma
       <div className="relative rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 overflow-hidden">
         <canvas
           ref={canvasRef}
-          width={520}
-          height={150}
+          width={360}
+          height={110}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -124,3 +125,4 @@ export function SignaturePad({ value, onChange, label = 'Tanda Tangan Digital Ma
     </div>
   )
 }
+
