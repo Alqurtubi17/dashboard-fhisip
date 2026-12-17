@@ -5,7 +5,7 @@ import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { isGeneralUniversityCourse, resolveProdiInfo } from '@/lib/prodi-codes'
-import { ensureProdiPolicies } from '@/app/api/akademik/pengguguran/prodi-policy/route'
+import { ensureProdiPolicies } from '@/lib/prodi-policy'
 import { compressText } from '@/lib/db-compress'
 
 export const dynamic = 'force-dynamic'

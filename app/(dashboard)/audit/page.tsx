@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Search, Monitor, User, Globe, Activity, RefreshCw, Trash2 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
+import { PageBanner } from '@/components/ui/page-banner'
 
 type AuditLogItem = {
   id: string
@@ -119,28 +120,30 @@ export default function AuditLogPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-800">Audit Log</h1>
-          <p className="text-slate-500 text-sm">Riwayat aktivitas dan sesi login dalam sistem</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold flex items-center gap-2">
-            <Activity className="w-4 h-4 text-emerald-600 animate-pulse" />
-            <span>Monitoring Aktif</span>
+      <PageBanner
+        title="Catatan Aktivitas"
+        description="Riwayat aktivitas pengguna dan sesi masuk pada sistem administrasi FHISIP Universitas Terbuka."
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchLogs}
+              disabled={loading}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-semibold transition"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <span>Muat Ulang</span>
+            </button>
+            <button
+              onClick={handleResetLogs}
+              disabled={loading}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-rose-500/90 hover:bg-rose-500 text-white text-xs font-semibold transition"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Bersihkan Catatan</span>
+            </button>
           </div>
-          <button onClick={fetchLogs} disabled={loading} className="btn-secondary flex items-center gap-2 text-sm">
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-          <button
-            onClick={handleResetLogs}
-            disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition text-sm font-semibold flex items-center gap-2"
-          >
-            <Trash2 className="w-4 h-4 text-rose-600" /> Reset Log
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="flex items-center gap-3">
         <div className="relative flex-1 max-w-sm">

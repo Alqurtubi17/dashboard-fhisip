@@ -22,6 +22,7 @@ import {
   Search,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
+import { PageBanner } from '@/components/ui/page-banner'
 import { useDebounce } from '@/hooks/useDebounce'
 
 type Provider = {
@@ -531,18 +532,20 @@ export default function ApiConfigsPage() {
         </div>
       )}
 
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-800">Integrasi API & Login Penyedia</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={loadData} disabled={loading} className="btn-secondary text-xs sm:text-sm">
+      <PageBanner
+        title="Pengaturan Layanan &amp; Koneksi Data"
+        description="Kelola koneksi layanan data akademik dan penyedia autentikasi eksternal FHISIP Universitas Terbuka."
+        actions={
+          <button
+            onClick={loadData}
+            disabled={loading}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-semibold transition"
+          >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <span>Muat Ulang</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Search & Tabs Header */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-b border-slate-200 pb-1">

@@ -31,6 +31,7 @@ import {
   BookOpen,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
+import { PageBanner } from '@/components/ui/page-banner'
 import { useDebounce } from '@/hooks/useDebounce'
 import { extractSemester } from '@/lib/mahasiswa-utils'
 
@@ -475,37 +476,26 @@ export default function MahasiswaPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header + Super Admin Sync Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/70">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Portal Data Mahasiswa
-          </h1>
-          <p className="text-slate-500 text-xs sm:text-sm flex flex-wrap items-center gap-2 mt-1">
-            <span>Sistem informasi dan monitoring akademik 9 Program Studi FHISIP Universitas Terbuka</span>
-            {lastSyncedAt && (
-              <span className="inline-flex items-center gap-1 text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-medium border border-slate-200">
-                <Database className="w-3 h-3 text-emerald-600" />
-                Terakhir disinkronkan: {new Date(lastSyncedAt).toLocaleString('id-ID')}
-              </span>
-            )}
-          </p>
-        </div>
-
-        {/* Super Admin Only Button */}
-        {isSuperAdmin && (
-          <button
-            onClick={() => {
-              setSyncResult(null)
-              setSyncModalOpen(true)
-            }}
-            className="self-start sm:self-auto flex items-center gap-2 px-4 py-2 bg-ut-navy text-white hover:bg-ut-navy/90 rounded-xl font-semibold text-xs transition-all duration-150 shadow-sm hover:shadow active:scale-[0.98] border border-white/10"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-amber-400" />
-            <span>Sinkronisasi Data SRS</span>
-          </button>
-        )}
-      </div>
+      <PageBanner
+        title="Data Mahasiswa FHISIP"
+        description={`Sistem informasi dan pemantauan akademik 9 Program Studi FHISIP Universitas Terbuka.${
+          lastSyncedAt ? ` Pembaruan terakhir: ${new Date(lastSyncedAt).toLocaleString('id-ID')}.` : ''
+        }`}
+        actions={
+          isSuperAdmin ? (
+            <button
+              onClick={() => {
+                setSyncResult(null)
+                setSyncModalOpen(true)
+              }}
+              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition-all duration-150 shadow-lg active:scale-[0.98]"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Perbarui Data Mahasiswa</span>
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* Database Empty Warning Banner for Super Admin */}
       {isSuperAdmin && totalCount === 0 && !loading && (

@@ -34,6 +34,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
+import { PageBanner } from '@/components/ui/page-banner'
 import {
   PRODI_OPTIONS,
   STATUS_MAP,
@@ -982,41 +983,30 @@ export default function PengguguranMataKuliahPage() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Page Header (Sesuai format resmi banner FHISIP UT gambar kedua) */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#001D33] via-[#002B49] to-[#005691] text-white p-6 sm:p-8 shadow-xl border border-white/10">
-        <div className="absolute -left-12 -bottom-12 w-48 h-48 bg-amber-400/20 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-3 max-w-3xl">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight flex items-center gap-3">
-              <LayoutGrid className="w-8 h-8 text-amber-400" />
-              Pengguguran Mata Kuliah FHISIP
-            </h1>
-            <p className="text-sm text-slate-200 leading-relaxed">
-              Layanan terpadu verifikasi dan penetapan permohonan pengguguran mata kuliah mahasiswa di lingkungan FHISIP Universitas Terbuka.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              onClick={() => {
-                setFormError(null)
-                setSelectedCourses([])
-                setStudentLookupResult(null)
-                setShowCreateModal(true)
-              }}
-              disabled={!activePeriode?.timeline.isPengajuanOpen}
-              className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-lg transition-all duration-150 ${
-                activePeriode?.timeline.isPengajuanOpen
-                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 active:scale-[0.98]'
-                  : 'bg-white/10 text-white/40 cursor-not-allowed border border-white/10'
-              }`}
-            >
-              <Plus className="w-4 h-4 font-bold" />
-              <span>Ajukan Pengguguran</span>
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* 1. Page Header Banner */}
+      <PageBanner
+        title="Pengguguran Mata Kuliah"
+        description="Layanan pengelolaan, verifikasi Program Studi, dan penetapan permohonan pengguguran mata kuliah mahasiswa FHISIP Universitas Terbuka."
+        actions={
+          <button
+            onClick={() => {
+              setFormError(null)
+              setSelectedCourses([])
+              setStudentLookupResult(null)
+              setShowCreateModal(true)
+            }}
+            disabled={!activePeriode?.timeline.isPengajuanOpen}
+            className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-lg transition-all duration-150 ${
+              activePeriode?.timeline.isPengajuanOpen
+                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 active:scale-[0.98]'
+                : 'bg-white/10 text-white/40 cursor-not-allowed border border-white/10'
+            }`}
+          >
+            <Plus className="w-4 h-4 font-bold" />
+            <span>Ajukan Pengguguran</span>
+          </button>
+        }
+      />
 
       {/* 2. Timeline Status Alert (Bebas flickering: skeleton loader saat loading, hanya render alert jika selesai dimuat) */}
       {loading ? (
@@ -1048,44 +1038,24 @@ export default function PengguguranMataKuliahPage() {
                 <CalendarClock className="w-5 h-5 text-ut-navy" />
               </div>
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold text-slate-900 text-sm sm:text-base">{activePeriode.nama}</h3>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    Periode Aktif
-                  </span>
-                </div>
+                <h3 className="font-bold text-slate-900 text-sm sm:text-base">{activePeriode.nama}</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Tahun Akademik {activePeriode.tahunAkademik} &bull; Semester {activePeriode.semester}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-500 font-medium">Status Tahapan:</span>
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold ${
-                  activePeriode.timeline.isPengajuanOpen
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                    : activePeriode.timeline.isVerifikasiProdiOpen
-                    ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                    : activePeriode.timeline.isKeputusanAkademikOpen
-                    ? 'bg-purple-50 text-purple-800 border border-purple-200'
-                    : 'bg-slate-100 text-slate-700 border border-slate-200'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
-                {activePeriode.timeline.isPengajuanOpen
-                  ? `Pengajuan Mahasiswa Buka (${activePeriode.timeline.daysRemainingPengajuan} hari lagi)`
-                  : activePeriode.timeline.isVerifikasiProdiOpen
-                  ? `Verifikasi Prodi Aktif (${activePeriode.timeline.daysRemainingVerifikasi} hari lagi)`
-                  : activePeriode.timeline.isKeputusanAkademikOpen
-                  ? `Keputusan Akademik Aktif (${activePeriode.timeline.daysRemainingAkademik} hari lagi)`
-                  : 'Periode Selesai/Ditutup'}
-              </span>
+            <div className="text-xs text-slate-600 font-medium">
+              {activePeriode.timeline.isPengajuanOpen
+                ? `Masa pengajuan mahasiswa sedang dibuka (${activePeriode.timeline.daysRemainingPengajuan} hari tersisa)`
+                : activePeriode.timeline.isVerifikasiProdiOpen
+                ? `Masa pemeriksaan Program Studi sedang berlangsung (${activePeriode.timeline.daysRemainingVerifikasi} hari tersisa)`
+                : activePeriode.timeline.isKeputusanAkademikOpen
+                ? `Masa penetapan Bagian Akademik sedang berlangsung (${activePeriode.timeline.daysRemainingAkademik} hari tersisa)`
+                : 'Periode pengajuan telah berakhir'}
             </div>
           </div>
 
-          {/* Stepper Timeline Visual (Tersusun rapi dengan hierarki seimbang, bukan kotak warna-warni acak) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <div
               className={`p-3 rounded-xl border transition ${
@@ -1095,17 +1065,8 @@ export default function PengguguranMataKuliahPage() {
               }`}
             >
               <div className="flex items-center justify-between font-bold text-slate-800">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 text-[10px] inline-flex items-center justify-center font-bold">1</span>
-                  Pembukaan Pengajuan
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    activePeriode.timeline.isPengajuanOpen
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
+                <span>1. Pembukaan Pengajuan</span>
+                <span className={`text-[11px] font-semibold ${activePeriode.timeline.isPengajuanOpen ? 'text-emerald-700' : 'text-slate-400'}`}>
                   {activePeriode.timeline.isPengajuanOpen ? 'Buka' : 'Tutup'}
                 </span>
               </div>
@@ -1122,18 +1083,9 @@ export default function PengguguranMataKuliahPage() {
               }`}
             >
               <div className="flex items-center justify-between font-bold text-slate-800">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 text-[10px] inline-flex items-center justify-center font-bold">2</span>
-                  Verifikasi Prodi
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    activePeriode.timeline.isVerifikasiProdiOpen
-                      ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {activePeriode.timeline.isVerifikasiProdiOpen ? 'Aktif' : 'Tutup'}
+                <span>2. Pemeriksaan Prodi</span>
+                <span className={`text-[11px] font-semibold ${activePeriode.timeline.isVerifikasiProdiOpen ? 'text-blue-700' : 'text-slate-400'}`}>
+                  {activePeriode.timeline.isVerifikasiProdiOpen ? 'Berjalan' : 'Tutup'}
                 </span>
               </div>
               <p className="mt-1.5 text-[11px] text-slate-500">
@@ -1149,18 +1101,9 @@ export default function PengguguranMataKuliahPage() {
               }`}
             >
               <div className="flex items-center justify-between font-bold text-slate-800">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 text-[10px] inline-flex items-center justify-center font-bold">3</span>
-                  Keputusan Akademik
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    activePeriode.timeline.isKeputusanAkademikOpen
-                      ? 'bg-purple-50 text-purple-800 border border-purple-200'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {activePeriode.timeline.isKeputusanAkademikOpen ? 'Aktif' : 'Tutup'}
+                <span>3. Keputusan Akademik</span>
+                <span className={`text-[11px] font-semibold ${activePeriode.timeline.isKeputusanAkademikOpen ? 'text-purple-700' : 'text-slate-400'}`}>
+                  {activePeriode.timeline.isKeputusanAkademikOpen ? 'Berjalan' : 'Tutup'}
                 </span>
               </div>
               <p className="mt-1.5 text-[11px] text-slate-500">
@@ -1170,13 +1113,8 @@ export default function PengguguranMataKuliahPage() {
 
             <div className="p-3 rounded-xl border bg-slate-50/50 border-slate-200 text-slate-600">
               <div className="flex items-center justify-between font-bold text-slate-800">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 text-[10px] inline-flex items-center justify-center font-bold">4</span>
-                  Pengumuman Hasil
-                </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">
-                  Jadwal
-                </span>
+                <span>4. Pengumuman Hasil</span>
+                <span className="text-[11px] font-semibold text-slate-500">Terjadwal</span>
               </div>
               <p className="mt-1.5 text-[11px] text-slate-500">
                 {formatWIBDateShort(activePeriode.pengumumanDate)}
@@ -1297,7 +1235,7 @@ export default function PengguguranMataKuliahPage() {
             }`}
           >
             <Calendar className="w-3.5 h-3.5 text-ut-navy" />
-            <span>Pengaturan Periode & Master MK</span>
+            <span>Pengaturan Jadwal &amp; Mata Kuliah</span>
           </button>
         )}
       </div>

@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Plus, Shield, Trash2, Pencil, KeySquare, X } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
+import { PageBanner } from '@/components/ui/page-banner'
 
 type Role = {
   id: string
@@ -108,16 +109,19 @@ export default function RolesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-800">Manajemen Role</h1>
-          <p className="text-slate-500 text-sm">Kelola peran pengguna dan hak akses sistem</p>
-        </div>
-        <button onClick={openCreate} className="btn-primary">
-          <Plus className="w-4 h-4 text-amber-400 stroke-[2.5]" />
-          <span>Tambah Role</span>
-        </button>
-      </div>
+      <PageBanner
+        title="Manajemen Peran &amp; Hak Akses"
+        description="Atur peran pengguna dan kewenangan masing-masing bagian di lingkungan FHISIP Universitas Terbuka."
+        actions={
+          <button
+            onClick={openCreate}
+            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>Tambah Peran</span>
+          </button>
+        }
+      />
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">

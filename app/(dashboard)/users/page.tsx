@@ -24,6 +24,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
+import { PageBanner } from '@/components/ui/page-banner'
 import { PRODI_OPTIONS } from '@/lib/pengguguran-utils'
 
 type RoleOption = {
@@ -331,23 +332,29 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-800">Manajemen User</h1>
-          <p className="text-slate-500 text-sm">Kelola akun pengguna sistem dan akun mahasiswa pada Portal Mahasiswa</p>
-        </div>
-        {activeTab === 'staff' ? (
-          <button onClick={openCreate} className="btn-primary">
-            <Plus className="w-4 h-4 text-amber-400 stroke-[2.5]" />
-            <span>Tambah User</span>
-          </button>
-        ) : (
-          <button onClick={openCreateStudent} className="btn-primary">
-            <Plus className="w-4 h-4 text-amber-400 stroke-[2.5]" />
-            <span>Tambah Akun Mahasiswa</span>
-          </button>
-        )}
-      </div>
+      <PageBanner
+        title="Manajemen Pengguna"
+        description="Kelola akun petugas fakultas, program studi, serta akun mahasiswa pada Portal Mahasiswa."
+        actions={
+          activeTab === 'staff' ? (
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Tambah Pengguna</span>
+            </button>
+          ) : (
+            <button
+              onClick={openCreateStudent}
+              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Tambah Akun Mahasiswa</span>
+            </button>
+          )
+        }
+      />
 
       {/* Tab Navigation */}
       <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl w-fit">

@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
-import { OFFICIAL_PRODI_LIST } from '@/lib/prodi-codes'
+import { ensureProdiPolicies } from '@/lib/prodi-policy'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,29 +25,6 @@ async function getCurrentUser(req: Request) {
   return prisma.user.findUnique({
     where: { id: userId },
     include: { role: true },
-  })
-}
-
-export async function ensureProdiPolicies() {
-  const existing = await prisma.prodiPolicy.findMany()
-  const existingMap = new Map(existing.map((p) => [p.prodiCode, p]))
-
-  const missing = OFFICIAL_PRODI_LIST.filter((p) => !existingMap.has(p.officialCode))
-  if (missing.length > 0) {
-    await prisma.prodiPolicy.createMany({
-      data: missing.map((p) => ({
-        prodiCode: p.officialCode,
-        prodiName: p.name,
-        minSks: 144,
-        minIpk: 3.0,
-        maxSemIpk: 7,
-      })),
-      skipDuplicates: true,
-    })
-  }
-
-  return prisma.prodiPolicy.findMany({
-    orderBy: { prodiCode: 'asc' },
   })
 }
 
@@ -118,3 +95,4 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: error?.message || 'Gagal memperbarui ketentuan prodi' }, { status: 500 })
   }
 }
+

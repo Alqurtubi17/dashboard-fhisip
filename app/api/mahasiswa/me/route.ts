@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
-import { ensureProdiPolicies } from '@/app/api/akademik/pengguguran/prodi-policy/route'
+import { ensureProdiPolicies } from '@/lib/prodi-policy'
 
 export const dynamic = 'force-dynamic'
 
