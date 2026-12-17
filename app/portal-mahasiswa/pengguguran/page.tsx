@@ -1009,6 +1009,7 @@ export default function StudentPengguguranPage() {
           studentName={student.name}
           nim={student.nim}
           prodiName={student.prodi}
+          masaRegistrasi={activePeriode?.semester}
           semester={student.semester}
           ipk={student.ipk}
           totalSksDitempuh={totalSksDitempuh}
@@ -1017,6 +1018,7 @@ export default function StudentPengguguranPage() {
             kodeMatkul: c.kode_mk,
             namaMatkul: c.nama_mk,
             sks: c.sks,
+            grade: c.grade,
           }))}
           signatureData={signatureData}
         />,

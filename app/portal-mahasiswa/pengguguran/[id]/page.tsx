@@ -549,6 +549,7 @@ export default function StudentPengguguranDetailPage() {
         studentName={item.namaMahasiswa}
         nim={item.nim}
         prodiName={item.prodiName}
+        masaRegistrasi={item.periode?.semester}
         ipk={item.ipkSaatPengajuan}
         totalSksDitempuh={item.totalSksDitempuh}
         alasan={item.alasan}

@@ -7,7 +7,8 @@ import { cleanStudentName } from '@/lib/pengguguran-utils'
 interface SuratCourseItem {
   kodeMatkul: string
   namaMatkul: string
-  sks: number
+  sks?: number
+  grade?: string
 }
 
 interface SuratTemplateModalProps {
@@ -17,10 +18,12 @@ interface SuratTemplateModalProps {
   studentName: string
   nim: string
   prodiName: string
+  utDaerah?: string
+  masaRegistrasi?: string
   semester?: number | string
   ipk?: string
   totalSksDitempuh?: number | null
-  alasan: string
+  alasan?: string
   courses: SuratCourseItem[]
   signatureData?: string | null
   tanggal?: string
@@ -33,10 +36,8 @@ export function SuratTemplateModal({
   studentName,
   nim,
   prodiName,
-  semester,
-  ipk,
-  totalSksDitempuh,
-  alasan,
+  utDaerah,
+  masaRegistrasi,
   courses,
   signatureData,
   tanggal,
@@ -51,85 +52,103 @@ export function SuratTemplateModal({
       year: 'numeric',
     })
 
-  const totalSks = courses.reduce((s, c) => s + (c.sks || 0), 0)
+  const displayCourses = courses.length > 0 ? courses : []
+  const minRows = Math.max(5, displayCourses.length)
 
   const handlePrint = () => {
     const printWindow = window.open('', '_blank', 'width=850,height=950')
     if (!printWindow) return
 
-    const rowsHtml = courses
-      .map(
-        (c, idx) => `
+    const rowsHtml = Array.from({ length: minRows })
+      .map((_, idx) => {
+        const c = displayCourses[idx]
+        return `
       <tr>
-        <td style="border:1px solid #333;padding:6px 8px;text-align:center;">${idx + 1}</td>
-        <td style="border:1px solid #333;padding:6px 8px;font-family:monospace;">${c.kodeMatkul}</td>
-        <td style="border:1px solid #333;padding:6px 8px;">${c.namaMatkul}</td>
-        <td style="border:1px solid #333;padding:6px 8px;text-align:center;">${c.sks}</td>
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;height:28px;">${c ? idx + 1 : '&nbsp;'}</td>
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;font-family:monospace;">${c ? c.kodeMatkul : '&nbsp;'}</td>
+        <td style="border:1px solid #000;padding:7px 8px;">${c ? c.namaMatkul : '&nbsp;'}</td>
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c ? c.grade || '-' : '&nbsp;'}</td>
       </tr>`
-      )
+      })
       .join('')
 
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Surat Permohonan Pengguguran Mata Kuliah - ${nim}</title>
+          <title>Formulir Pengguguran Mata Kuliah - ${nim}</title>
           <style>
-            body { font-family: "Times New Roman", serif; font-size: 12pt; color: #111; line-height: 1.5; margin: 36px 48px; }
-            .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
-            .header h2 { margin: 0; font-size: 14pt; text-transform: uppercase; }
-            .header p { margin: 2px 0 0; font-size: 10.5pt; }
-            .meta td { padding: 3px 8px 3px 0; vertical-align: top; }
-            table.mk { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 11pt; }
-            table.mk th { border: 1px solid #333; padding: 7px 8px; background: #f3f4f6; text-align: left; }
+            @page { size: A4; margin: 22mm 22mm 20mm 22mm; }
+            body { font-family: "Calibri", "Carlito", Arial, sans-serif; font-size: 11pt; color: #000; line-height: 1.5; margin: 0; padding: 24px 32px; }
+            .lampiran { font-weight: bold; font-size: 11pt; margin-bottom: 8px; }
+            .title { text-align: center; font-weight: bold; font-size: 12pt; text-transform: uppercase; margin: 6px 0 18px; letter-spacing: 0.3px; }
+            .kepada-table td { padding: 1px 0; vertical-align: top; }
+            .meta { margin: 12px 0 14px; border-collapse: collapse; }
+            .meta td { padding: 2.5px 8px 2.5px 0; vertical-align: top; }
+            table.mk { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 10.5pt; }
+            table.mk th { border: 1px solid #000; padding: 7px 8px; text-align: center; font-weight: bold; background: #fff; }
             .ttd-wrap { margin-top: 32px; display: flex; justify-content: flex-end; }
-            .ttd-box { width: 240px; text-align: center; }
-            .ttd-img { height: 75px; margin: 6px auto; display: block; object-fit: contain; }
+            .ttd-box { width: 240px; text-align: left; }
+            .ttd-img { height: 70px; margin: 6px 0; display: block; object-fit: contain; }
           </style>
         </head>
         <body>
-          <div class="header">
-            <h2>Surat Permohonan Pengguguran Mata Kuliah</h2>
-            <p>Fakultas Hukum, Ilmu Sosial, dan Ilmu Politik (FHISIP) &ndash; Universitas Terbuka</p>
-            ${nomorPengajuan ? `<p style="font-family:monospace;font-size:10pt;">Nomor: ${nomorPengajuan}</p>` : ''}
-          </div>
-          <p>Kepada Yth.<br/>Dekan / Ketua Program Studi ${prodiName}<br/>FHISIP Universitas Terbuka<br/>Di Tempat</p>
-          <p>Dengan hormat, saya yang bertanda tangan di bawah ini:</p>
+          <div class="lampiran">Lampiran 9</div>
+          <div class="title">FORMULIR PENGGUGURAN MATA KULIAH</div>
+          ${nomorPengajuan ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-top:-12px;margin-bottom:14px;font-family:monospace;">No. Pengajuan: ${nomorPengajuan}</div>` : ''}
+
+          <table class="kepada-table">
+            <tr><td colspan="2">Kepada</td></tr>
+            <tr>
+              <td style="width:48px;">Yth. :</td>
+              <td>
+                Dekan Fakultas Hukum, Ilmu Sosial, dan Ilmu Politik (FHISIP)<br/>
+                Universitas Terbuka<br/>
+                Jl. Cabe Raya, Pamulang<br/>
+                Tangerang Selatan 15418
+              </td>
+            </tr>
+          </table>
+
+          <p style="margin-top:18px;margin-bottom:8px;">Yang bertanda tangan di bawah ini:</p>
           <table class="meta">
-            <tr><td style="width:180px;">Nama Lengkap</td><td>: <strong>${cleanStudentName(studentName)}</strong></td></tr>
+            <tr><td style="width:140px;">Nama</td><td>: ${cleanStudentName(studentName)}</td></tr>
             <tr><td>NIM</td><td>: ${nim}</td></tr>
             <tr><td>Program Studi</td><td>: ${prodiName}</td></tr>
-            ${semester ? `<tr><td>Semester</td><td>: ${semester}</td></tr>` : ''}
-            ${totalSksDitempuh !== undefined && totalSksDitempuh !== null ? `<tr><td>Total SKS Ditempuh</td><td>: ${totalSksDitempuh} SKS</td></tr>` : ''}
-            ${ipk ? `<tr><td>IPK Terakhir</td><td>: ${ipk}</td></tr>` : ''}
+            <tr><td>UT Daerah</td><td>: ${utDaerah || '........................................................'}</td></tr>
+            <tr><td>Masa Registrasi</td><td>: ${masaRegistrasi || '........................................................'}</td></tr>
           </table>
-          <p>Mengajukan permohonan pengguguran mata kuliah Non-Inti sebagai berikut:</p>
+
+          <p style="margin:12px 0 8px;">Mengajukan pengguguran mata kuliah yang pernah saya tempuh untuk memperbaiki IPK, yaitu:</p>
+
           <table class="mk">
             <thead>
               <tr>
-                <th style="width:36px;text-align:center;">No</th>
-                <th style="width:120px;">Kode MK</th>
+                <th style="width:42px;">No.</th>
+                <th style="width:130px;">Kode<br/>Mata Kuliah</th>
                 <th>Nama Mata Kuliah</th>
-                <th style="width:60px;text-align:center;">SKS</th>
+                <th style="width:75px;">Nilai</th>
               </tr>
             </thead>
             <tbody>
               ${rowsHtml}
-              <tr>
-                <td colspan="3" style="border:1px solid #333;padding:6px 8px;text-align:right;"><strong>Total SKS Diajukan</strong></td>
-                <td style="border:1px solid #333;padding:6px 8px;text-align:center;"><strong>${totalSks}</strong></td>
-              </tr>
             </tbody>
           </table>
-          <p><strong>Alasan Permohonan:</strong><br/>${alasan}</p>
-          <p>Demikian surat permohonan ini saya buat dengan sebenar-benarnya untuk dapat diproses sesuai ketentuan akademik yang berlaku di FHISIP Universitas Terbuka.</p>
+
+          <p style="margin-top:14px;">
+            Dengan demikian mata kuliah tersebut di atas tidak akan keluar nilainya pada transkrip nilai saya. Untuk keperluan tersebut saya lampirkan 1 lembar fotokopi LKAM.
+          </p>
+          <p style="margin-top:10px;">
+            Demikian permohonan pengguguran mata kuliah saya. Atas perhatian yang diberikan saya mengucapkan terima kasih.
+          </p>
+
           <div class="ttd-wrap">
             <div class="ttd-box">
-              <div>${formattedDate}</div>
-              <div>Pemohon,</div>
-              ${signatureData ? `<img src="${signatureData}" class="ttd-img" alt="TTD Mahasiswa" />` : '<div style="height:75px;"></div>'}
-              <div><strong>${cleanStudentName(studentName)}</strong></div>
-              <div>NIM. ${nim}</div>
+              <div>.............................., ${formattedDate}</div>
+              <div>Hormat saya,</div>
+              ${signatureData ? `<img src="${signatureData}" class="ttd-img" alt="TTD Mahasiswa" />` : '<div style="height:70px;"></div>'}
+              <div style="border-top:1px dotted #000;padding-top:4px;font-weight:bold;">${cleanStudentName(studentName)}</div>
+              <div style="font-size:10pt;">NIM. ${nim}</div>
             </div>
           </div>
           <script>window.onload = function() { window.print(); }</script>
@@ -152,8 +171,8 @@ export function SuratTemplateModal({
           <div className="flex items-center gap-2.5">
             <FileText className="w-5 h-5 text-[#002B49]" />
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Template Surat Permohonan Pengguguran</h3>
-              <p className="text-[11px] text-slate-500">Cetak atau simpan sebagai PDF untuk diunggah kembali</p>
+              <h3 className="font-bold text-slate-900 text-sm">Lampiran 9 &ndash; Formulir Pengguguran Mata Kuliah</h3>
+              <p className="text-[11px] text-slate-500">Sesuai Katalog Sistem Penyelenggaraan Universitas Terbuka 2025/2026</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -175,81 +194,115 @@ export function SuratTemplateModal({
           </div>
         </div>
 
-        <div className="p-6 sm:p-8 overflow-y-auto bg-slate-100/70">
-          <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-xs font-serif text-slate-900 text-xs sm:text-[13px] space-y-4 leading-relaxed">
-            <div className="text-center border-b-2 border-slate-800 pb-3">
-              <h4 className="font-bold text-sm sm:text-base uppercase tracking-wide">
-                Surat Permohonan Pengguguran Mata Kuliah
-              </h4>
-              <p className="text-[11px] text-slate-600">
-                Fakultas Hukum, Ilmu Sosial, dan Ilmu Politik (FHISIP) &ndash; Universitas Terbuka
-              </p>
-              {nomorPengajuan && <p className="font-mono text-[11px] font-bold mt-1">Nomor: {nomorPengajuan}</p>}
+        <div className="p-5 sm:p-7 overflow-y-auto bg-slate-100/80">
+          <div className="bg-white border border-slate-300 rounded-lg p-6 sm:p-9 shadow-xs text-slate-900 text-xs sm:text-[13px] space-y-4 leading-relaxed">
+            <div className="font-bold text-xs">Lampiran 9</div>
+
+            <div className="text-center font-bold text-sm uppercase tracking-wide">
+              FORMULIR PENGGUGURAN MATA KULIAH
+            </div>
+            {nomorPengajuan && (
+              <div className="text-center font-mono text-[11px] text-slate-500 -mt-2">
+                No. Pengajuan: {nomorPengajuan}
+              </div>
+            )}
+
+            <div className="space-y-0.5 text-xs">
+              <div>Kepada</div>
+              <div className="flex gap-2">
+                <span className="w-10 shrink-0">Yth. :</span>
+                <div>
+                  <div>Dekan Fakultas Hukum, Ilmu Sosial, dan Ilmu Politik (FHISIP)</div>
+                  <div>Universitas Terbuka</div>
+                  <div>Jl. Cabe Raya, Pamulang</div>
+                  <div>Tangerang Selatan 15418</div>
+                </div>
+              </div>
             </div>
 
-            <p>
-              Kepada Yth.
-              <br />
-              Ketua Program Studi {prodiName}
-              <br />
-              FHISIP Universitas Terbuka
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs bg-slate-50/70 p-3 rounded-lg border border-slate-100">
-              <div><span className="text-slate-500">Nama:</span> <strong>{cleanStudentName(studentName)}</strong></div>
-              <div><span className="text-slate-500">NIM:</span> <strong className="font-mono">{nim}</strong></div>
-              <div><span className="text-slate-500">Program Studi:</span> <strong>{prodiName}</strong></div>
-              {semester && <div><span className="text-slate-500">Semester:</span> <strong>{semester}</strong></div>}
-              {totalSksDitempuh !== undefined && totalSksDitempuh !== null && (
-                <div><span className="text-slate-500">SKS Ditempuh:</span> <strong>{totalSksDitempuh} SKS</strong></div>
-              )}
-              {ipk && <div><span className="text-slate-500">IPK:</span> <strong>{ipk}</strong></div>}
-            </div>
-
-            <div>
-              <p className="mb-2">Mengajukan permohonan pengguguran mata kuliah Non-Inti sebagai berikut:</p>
-              <table className="w-full border-collapse border border-slate-400 text-xs">
-                <thead className="bg-slate-100">
-                  <tr>
-                    <th className="border border-slate-400 px-2.5 py-1.5 text-center w-10">No</th>
-                    <th className="border border-slate-400 px-2.5 py-1.5 text-left w-28">Kode MK</th>
-                    <th className="border border-slate-400 px-2.5 py-1.5 text-left">Nama Mata Kuliah</th>
-                    <th className="border border-slate-400 px-2.5 py-1.5 text-center w-14">SKS</th>
-                  </tr>
-                </thead>
+            <div className="space-y-1.5 pt-1 text-xs">
+              <p>Yang bertanda tangan di bawah ini:</p>
+              <table className="w-full max-w-md">
                 <tbody>
-                  {courses.map((c, idx) => (
-                    <tr key={idx}>
-                      <td className="border border-slate-400 px-2.5 py-1.5 text-center">{idx + 1}</td>
-                      <td className="border border-slate-400 px-2.5 py-1.5 font-mono">{c.kodeMatkul}</td>
-                      <td className="border border-slate-400 px-2.5 py-1.5">{c.namaMatkul}</td>
-                      <td className="border border-slate-400 px-2.5 py-1.5 text-center">{c.sks}</td>
-                    </tr>
-                  ))}
-                  <tr className="bg-slate-50 font-bold">
-                    <td colSpan={3} className="border border-slate-400 px-2.5 py-1.5 text-right">Total SKS Diajukan</td>
-                    <td className="border border-slate-400 px-2.5 py-1.5 text-center">{totalSks}</td>
+                  <tr>
+                    <td className="w-32 py-0.5">Nama</td>
+                    <td className="py-0.5">: <strong>{cleanStudentName(studentName)}</strong></td>
+                  </tr>
+                  <tr>
+                    <td className="py-0.5">NIM</td>
+                    <td className="py-0.5 font-mono">: {nim}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-0.5">Program Studi</td>
+                    <td className="py-0.5">: {prodiName}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-0.5">UT Daerah</td>
+                    <td className="py-0.5">: {utDaerah || '........................................................'}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-0.5">Masa Registrasi</td>
+                    <td className="py-0.5">: {masaRegistrasi || '........................................................'}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
-            <div>
-              <strong>Alasan Permohonan:</strong>
-              <p className="mt-1 italic text-slate-700">&ldquo;{alasan}&rdquo;</p>
+            <div className="space-y-2">
+              <p className="text-xs">
+                Mengajukan pengguguran mata kuliah yang pernah saya tempuh untuk memperbaiki IPK, yaitu:
+              </p>
+              <table className="w-full border-collapse border border-slate-800 text-xs">
+                <thead>
+                  <tr>
+                    <th className="border border-slate-800 px-2.5 py-2 text-center w-10 font-bold">No.</th>
+                    <th className="border border-slate-800 px-2.5 py-2 text-center w-32 font-bold leading-tight">
+                      Kode<br />Mata Kuliah
+                    </th>
+                    <th className="border border-slate-800 px-2.5 py-2 text-center font-bold">Nama Mata Kuliah</th>
+                    <th className="border border-slate-800 px-2.5 py-2 text-center w-20 font-bold">Nilai</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: minRows }).map((_, idx) => {
+                    const c = displayCourses[idx]
+                    return (
+                      <tr key={idx} className="h-7">
+                        <td className="border border-slate-800 px-2.5 py-1.5 text-center">{c ? idx + 1 : ''}</td>
+                        <td className="border border-slate-800 px-2.5 py-1.5 text-center font-mono">
+                          {c ? c.kodeMatkul : ''}
+                        </td>
+                        <td className="border border-slate-800 px-2.5 py-1.5">{c ? c.namaMatkul : ''}</td>
+                        <td className="border border-slate-800 px-2.5 py-1.5 text-center font-semibold">
+                          {c ? c.grade || '-' : ''}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
 
-            <div className="flex justify-end pt-4">
-              <div className="w-52 text-center space-y-1">
-                <p>{formattedDate}</p>
-                <p>Pemohon,</p>
+            <p className="text-xs">
+              Dengan demikian mata kuliah tersebut di atas tidak akan keluar nilainya pada transkrip nilai saya. Untuk keperluan tersebut saya lampirkan 1 lembar fotokopi LKAM.
+            </p>
+            <p className="text-xs">
+              Demikian permohonan pengguguran mata kuliah saya. Atas perhatian yang diberikan saya mengucapkan terima kasih.
+            </p>
+
+            <div className="flex justify-end pt-4 text-xs">
+              <div className="w-60 space-y-1">
+                <p>.............................., {formattedDate}</p>
+                <p>Hormat saya,</p>
                 {signatureData ? (
-                  <img src={signatureData} alt="Tanda Tangan Mahasiswa" className="h-16 mx-auto object-contain" />
+                  <img src={signatureData} alt="Tanda Tangan Mahasiswa" className="h-16 object-contain my-1" />
                 ) : (
-                  <div className="h-16 border-b border-dashed border-slate-300" />
+                  <div className="h-16" />
                 )}
-                <p className="font-bold">{cleanStudentName(studentName)}</p>
-                <p className="font-mono text-[11px]">NIM. {nim}</p>
+                <div className="border-t border-dotted border-slate-800 pt-1 font-bold">
+                  {cleanStudentName(studentName)}
+                </div>
+                <div className="font-mono text-[11px]">NIM. {nim}</div>
               </div>
             </div>
           </div>
