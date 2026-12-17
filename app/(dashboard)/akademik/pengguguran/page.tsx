@@ -186,6 +186,11 @@ export default function PengguguranMataKuliahPage() {
   const [actionSubmitting, setActionSubmitting] = useState(false)
   const [itemDecisions, setItemDecisions] = useState<Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }>>({})
   const [editingPeriodeId, setEditingPeriodeId] = useState<string | null>(null)
+  const [deletePeriodeModal, setDeletePeriodeModal] = useState<{
+    open: boolean
+    period: PeriodeInfo | null
+    submitting: boolean
+  }>({ open: false, period: null, submitting: false })
   const [prodiPolicies, setProdiPolicies] = useState<ProdiPolicyItem[]>([])
   const [savingPolicyCode, setSavingPolicyCode] = useState<string | null>(null)
 
@@ -293,7 +298,7 @@ export default function PengguguranMataKuliahPage() {
 
   // Lock body scroll when any modal is open
   const isAnyModalOpen =
-    showCreateModal || showDetailModal || showActionModal || showPeriodeModal || extendModal.open || archiveModal.open
+    showCreateModal || showDetailModal || showActionModal || showPeriodeModal || extendModal.open || archiveModal.open || bulkActionModal.open || deletePeriodeModal.open
 
   useEffect(() => {
     if (isAnyModalOpen) {
@@ -2211,6 +2216,20 @@ export default function PengguguranMataKuliahPage() {
                               <Clock className="w-3.5 h-3.5 text-slate-500" />
                               <span>Perpanjang</span>
                             </button>
+                            <button
+                              onClick={() =>
+                                setDeletePeriodeModal({
+                                  open: true,
+                                  period: p,
+                                  submitting: false,
+                                })
+                              }
+                              className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
+                              title="Hapus Periode"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Hapus</span>
+                            </button>
                           </div>
                         )}
                       </td>
@@ -3900,6 +3919,98 @@ export default function PengguguranMataKuliahPage() {
                     ? `Setujui ${bulkActionModal.ids.length} Pengajuan`
                     : `Tolak ${bulkActionModal.ids.length} Pengajuan`}
                 </span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 8: Konfirmasi Hapus Periode (createPortal document.body) */}
+      {mounted && deletePeriodeModal.open && deletePeriodeModal.period && createPortal(
+        <div
+          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!deletePeriodeModal.submitting) {
+              setDeletePeriodeModal({ open: false, period: null, submitting: false })
+            }
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 my-auto animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-rose-50 text-rose-700">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">Hapus Periode Pengguguran</h3>
+                  <p className="text-[11px] text-slate-500">Konfirmasi penghapusan jadwal periode</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setDeletePeriodeModal({ open: false, period: null, submitting: false })}
+                disabled={deletePeriodeModal.submitting}
+                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs text-slate-600">
+              <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-rose-900 space-y-1">
+                <div className="font-bold text-sm">{deletePeriodeModal.period.nama}</div>
+                <div className="text-[11px] text-rose-700">
+                  Tahun Akademik {deletePeriodeModal.period.tahunAkademik} &bull; Semester {deletePeriodeModal.period.semester}
+                </div>
+              </div>
+              <p className="leading-relaxed">
+                Apakah Anda yakin ingin menghapus periode ini? Periode yang dihapus tidak dapat dipulihkan kembali.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 p-4 bg-slate-50 border-t border-slate-100 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setDeletePeriodeModal({ open: false, period: null, submitting: false })}
+                disabled={deletePeriodeModal.submitting}
+                className="h-9 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-200 transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletePeriodeModal.submitting}
+                onClick={async () => {
+                  if (!deletePeriodeModal.period) return
+                  try {
+                    setDeletePeriodeModal((prev) => ({ ...prev, submitting: true }))
+                    const res = await fetch(`/api/akademik/pengguguran/periode/${deletePeriodeModal.period.id}`, {
+                      method: 'DELETE',
+                    })
+                    const json = await res.json()
+                    if (!res.ok) {
+                      showToast(json.error || 'Gagal menghapus periode.', 'error')
+                      setDeletePeriodeModal((prev) => ({ ...prev, submitting: false }))
+                      return
+                    }
+                    showToast(json.message || 'Periode berhasil dihapus.', 'success')
+                    setDeletePeriodeModal({ open: false, period: null, submitting: false })
+                    fetchPeriodes()
+                    fetchData()
+                  } catch {
+                    showToast('Gagal menghubungi server.', 'error')
+                    setDeletePeriodeModal((prev) => ({ ...prev, submitting: false }))
+                  }
+                }}
+                className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-xs flex items-center gap-1.5 transition"
+              >
+                {deletePeriodeModal.submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Ya, Hapus Periode</span>
               </button>
             </div>
           </div>

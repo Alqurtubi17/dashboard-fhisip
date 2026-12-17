@@ -98,3 +98,49 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
+export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    const user = await getCurrentUser(req)
+    if (!user || user.role.slug !== 'superadmin') {
+      return NextResponse.json(
+        { error: 'Forbidden: Hanya Administrator yang berwenang menghapus periode.' },
+        { status: 403 }
+      )
+    }
+
+    const { id } = params
+    const periode = await prisma.periodePengguguran.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: { pengajuan: true },
+        },
+      },
+    })
+
+    if (!periode) {
+      return NextResponse.json({ error: 'Periode tidak ditemukan' }, { status: 404 })
+    }
+
+    if (periode._count.pengajuan > 0) {
+      return NextResponse.json(
+        {
+          error: `Periode "${periode.nama}" tidak dapat dihapus karena masih memiliki ${periode._count.pengajuan} data pengajuan mahasiswa.`,
+        },
+        { status: 400 }
+      )
+    }
+
+    await prisma.periodePengguguran.delete({ where: { id } })
+    await createAuditLog(`Hapus Periode Pengguguran: ${periode.nama} (${periode.semester})`, req)
+
+    return NextResponse.json({
+      success: true,
+      message: `Periode "${periode.nama}" berhasil dihapus.`,
+    })
+  } catch (error: any) {
+    console.error('Error deleting periode:', error)
+    return NextResponse.json({ error: error?.message || 'Gagal menghapus periode' }, { status: 500 })
+  }
+}
+
