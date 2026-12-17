@@ -44,9 +44,6 @@ export default function Sidebar({
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold text-white tracking-wide text-base">FHISIP UT</span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-400 text-slate-950 uppercase tracking-wider">
-                  ADM
-                </span>
               </div>
               <p className="text-[11px] text-slate-300 font-medium line-clamp-1">Fakultas Hukum, Sosial & Politik</p>
             </div>
