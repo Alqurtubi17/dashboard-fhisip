@@ -1487,35 +1487,61 @@ export default function PengguguranMataKuliahPage() {
                             aria-label={`Pilih ${item.nomorPengajuan}`}
                           />
                         </td>
-                        <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-ut-blue shrink-0" />
+                            <span>{item.nomorPengajuan}</span>
+                          </span>
+                        </td>
                         <td className="px-4 py-3">
                           <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
                           <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="font-bold text-slate-800">{item.prodiCode}</span>
-                          <span className="text-[11px] text-slate-500 block truncate max-w-[140px]">{getProdiNameByCode(item.prodiCode)}</span>
+                          <span className="font-semibold text-slate-800 block">{getProdiNameByCode(item.prodiCode)}</span>
                         </td>
                         <td className="px-4 py-3">
                           <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
                           <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{item.namaMatkul}</div>
                           <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           {item.kategoriMatkul === 'INTI' ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 inline-block">
-                              Inti
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700">
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Inti</span>
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-block">
-                              Non-Inti
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Non-Inti</span>
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-slate-600">{formatWIBDate(item.createdAt)}</td>
-                        <td className="px-4 py-3">
-                          <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${st.badgeBg}`}>
-                            {st.label}
+                        <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>{formatWIBDate(item.createdAt)}</span>
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                              item.status.includes('DITOLAK')
+                                ? 'text-rose-700'
+                                : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI'
+                                ? 'text-emerald-700'
+                                : 'text-amber-700'
+                            }`}
+                          >
+                            {item.status.includes('DITOLAK') ? (
+                              <XCircle className="w-3.5 h-3.5 shrink-0" />
+                            ) : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI' ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span>{st.label}</span>
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center">
@@ -2086,11 +2112,11 @@ export default function PengguguranMataKuliahPage() {
         <div className="space-y-6">
           {/* Section 1: Daftar Periode & Timeline */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Pengaturan Periode & Timeline Pengguguran</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-bold text-slate-900 text-base">Pengaturan Periode &amp; Timeline Pengguguran</h3>
                 <p className="text-xs text-slate-500">
-                  Tentukan tanggal dan waktu pembukaan pengajuan, verifikasi Prodi, serta keputusan Akademik (WIB).
+                  Tentukan tanggal dan waktu pembukaan pengajuan, verifikasi Program Studi, serta keputusan Akademik (WIB).
                 </p>
               </div>
 
@@ -2114,9 +2140,9 @@ export default function PengguguranMataKuliahPage() {
                     })
                     setShowPeriodeModal(true)
                   }}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-ut-navy hover:bg-ut-navy/90 text-white text-xs font-semibold shadow-xs transition"
+                  className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-ut-navy hover:bg-ut-navy/90 text-white text-xs font-semibold shadow-xs transition whitespace-nowrap shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5 text-amber-400" />
+                  <Plus className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>Tambah Periode Baru</span>
                 </button>
               )}
@@ -2149,20 +2175,22 @@ export default function PengguguranMataKuliahPage() {
                       <td className="px-4 py-3 text-slate-600">
                         {formatWIBDateShort(p.keputusanAkademikStart)} s/d {formatWIBDateShort(p.keputusanAkademikEnd)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         {p.isActive ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            Aktif
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Aktif</span>
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                            Nonaktif
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>Nonaktif</span>
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         {currentUserRole === 'superadmin' && (
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <div className="flex items-center justify-center gap-1.5 flex-nowrap">
                             <button
                               onClick={() => {
                                 const toLocalInput = (val?: string | null) =>
@@ -2272,9 +2300,9 @@ export default function PengguguranMataKuliahPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {prodiPolicies.map((pol) => (
-                    <tr key={pol.prodiCode} className="hover:bg-slate-50/70">
+                    <tr key={pol.prodiCode} className="hover:bg-slate-50/70 transition">
                       <td className="px-4 py-2.5 font-bold text-slate-800">
-                        {pol.prodiName} <span className="font-mono text-slate-400">({pol.prodiCode})</span>
+                        {pol.prodiName}
                       </td>
                       <td className="px-4 py-2.5">
                         <input
@@ -2289,7 +2317,7 @@ export default function PengguguranMataKuliahPage() {
                               )
                             )
                           }
-                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium"
                         />
                       </td>
                       <td className="px-4 py-2.5">
@@ -2306,7 +2334,7 @@ export default function PengguguranMataKuliahPage() {
                               )
                             )
                           }
-                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium"
                         />
                       </td>
                       <td className="px-4 py-2.5">
@@ -2322,7 +2350,7 @@ export default function PengguguranMataKuliahPage() {
                               )
                             )
                           }
-                          className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                          className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium"
                         />
                       </td>
                       <td className="px-4 py-2.5 text-center">
@@ -2332,7 +2360,11 @@ export default function PengguguranMataKuliahPage() {
                           disabled={savingPolicyCode === pol.prodiCode}
                           className="h-8 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
                         >
-                          {savingPolicyCode === pol.prodiCode && <Loader2 className="w-3 h-3 animate-spin" />}
+                          {savingPolicyCode === pol.prodiCode ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Check className="w-3.5 h-3.5" />
+                          )}
                           <span>Simpan</span>
                         </button>
                       </td>
@@ -2381,45 +2413,54 @@ export default function PengguguranMataKuliahPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {mataKuliahList.slice(0, 30).map((mk) => (
-                    <tr key={mk.id} className="hover:bg-slate-50/80">
-                      <td className="px-4 py-2.5 font-mono font-bold text-slate-900">{mk.kodeMatkul}</td>
+                    <tr key={mk.id} className="hover:bg-slate-50/80 transition">
+                      <td className="px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap">{mk.kodeMatkul}</td>
                       <td className="px-4 py-2.5 font-medium text-slate-800">{mk.namaMatkul}</td>
-                      <td className="px-4 py-2.5 text-slate-500">{mk.sks} SKS</td>
-                      <td className="px-4 py-2.5 text-slate-700 font-medium">{mk.prodiCode}</td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{mk.sks} SKS</td>
+                      <td className="px-4 py-2.5 text-slate-700 font-medium">{getProdiNameByCode(mk.prodiCode)}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
                         {mk.kategori === 'INTI' ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 inline-block">
-                            Inti (Wajib / Tidak Dapat Digugurkan)
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Inti</span>
                           </span>
                         ) : mk.canDrop === false ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 inline-block">
-                            Non-Inti (Tidak Bisa Dibebaskan - Kebijakan Prodi)
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+                            <AlertCircle className="w-3.5 h-3.5" />
+                            <span>Terkunci (Kebijakan Prodi)</span>
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-block">
-                            Non-Inti (Dapat Diajukan)
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Non-Inti</span>
                           </span>
                         )}
                       </td>
                       {canManagePeriode && (
                         <td className="px-4 py-2.5 text-center">
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <div className="flex items-center justify-center gap-1.5 flex-nowrap">
                             <button
                               onClick={() => handleToggleKategori(mk)}
-                              className="h-8 inline-flex items-center justify-center px-3 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
+                              className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
                             >
-                              Ubah ke {mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}
+                              <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Ubah ke {mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}</span>
                             </button>
                             {mk.kategori === 'NON_INTI' && (
                               <button
                                 onClick={() => handleToggleCanDrop(mk)}
-                                className={`h-8 inline-flex items-center justify-center px-3 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95 ${
+                                className={`h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95 ${
                                   mk.canDrop === false
                                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                     : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                                 }`}
                               >
-                                {mk.canDrop === false ? 'Izinkan Bebas' : 'Kunci Kebijakan'}
+                                {mk.canDrop === false ? (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                ) : (
+                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                )}
+                                <span>{mk.canDrop === false ? 'Izinkan Bebas' : 'Kunci Kebijakan'}</span>
                               </button>
                             )}
                           </div>
