@@ -76,7 +76,7 @@ export function SuratTemplateModal({
         return `
       <tr>
         <td style="border:1px solid #000;padding:7px 8px;text-align:center;height:28px;">${c ? idx + 1 : '&nbsp;'}</td>
-        <td style="border:1px solid #000;padding:7px 8px;text-align:center;font-family:monospace;">${c ? c.kodeMatkul : '&nbsp;'}</td>
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c ? c.kodeMatkul : '&nbsp;'}</td>
         <td style="border:1px solid #000;padding:7px 8px;">${c ? c.namaMatkul : '&nbsp;'}</td>
         <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c ? c.grade || '-' : '&nbsp;'}</td>
       </tr>`
@@ -106,7 +106,7 @@ export function SuratTemplateModal({
         <body>
           <div class="lampiran">Lampiran</div>
           <div class="title">FORMULIR PENGGUGURAN MATA KULIAH</div>
-          ${nomorPengajuan ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-top:-12px;margin-bottom:14px;font-family:monospace;">No. Pengajuan: ${nomorPengajuan}</div>` : ''}
+          ${nomorPengajuan ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-top:-12px;margin-bottom:14px;">No. Pengajuan: ${nomorPengajuan}</div>` : ''}
 
           <table class="kepada-table">
             <tr><td colspan="2">Kepada</td></tr>
@@ -178,27 +178,27 @@ export function SuratTemplateModal({
         className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 my-auto max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-2.5">
-            <FileText className="w-5 h-5 text-[#002B49]" />
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Lampiran &ndash; Formulir Pengguguran Mata Kuliah</h3>
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FileText className="w-5 h-5 text-[#002B49] shrink-0" />
+            <div className="min-w-0">
+              <h3 className="font-bold text-slate-900 text-sm truncate">Lampiran &ndash; Formulir Pengguguran Mata Kuliah</h3>
               <p className="text-[11px] text-slate-500">Lengkapi bagian yang masih kosong sebelum mencetak atau menyimpan PDF</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold transition"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs transition active:scale-95"
             >
-              <Printer className="w-3.5 h-3.5" />
+              <Printer className="w-3.5 h-3.5 shrink-0" />
               <span>Cetak / Simpan PDF</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -213,7 +213,7 @@ export function SuratTemplateModal({
               FORMULIR PENGGUGURAN MATA KULIAH
             </div>
             {nomorPengajuan && (
-              <div className="text-center font-mono text-[11px] text-slate-500 -mt-2">
+              <div className="text-center text-[11px] text-slate-500 -mt-2">
                 No. Pengajuan: {nomorPengajuan}
               </div>
             )}
@@ -241,7 +241,7 @@ export function SuratTemplateModal({
                   </tr>
                   <tr>
                     <td className="py-0.5">NIM</td>
-                    <td className="py-0.5 font-mono">: {nim}</td>
+                    <td className="py-0.5">: {nim}</td>
                   </tr>
                   <tr>
                     <td className="py-0.5">Program Studi</td>
@@ -250,14 +250,14 @@ export function SuratTemplateModal({
                   <tr>
                     <td className="py-0.5">UT Daerah</td>
                     <td className="py-0.5">
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1.5">
                         <span>:</span>
                         <input
                           type="text"
                           value={editableUtDaerah}
                           onChange={(e) => setEditableUtDaerah(e.target.value)}
                           placeholder="Isi UT Daerah (contoh: Jakarta)"
-                          className="w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs text-slate-900"
+                          className="w-56 sm:w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs font-sans text-slate-900"
                         />
                       </span>
                     </td>
@@ -265,14 +265,14 @@ export function SuratTemplateModal({
                   <tr>
                     <td className="py-0.5">Masa Registrasi</td>
                     <td className="py-0.5">
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1.5">
                         <span>:</span>
                         <input
                           type="text"
                           value={editableMasa}
                           onChange={(e) => setEditableMasa(e.target.value)}
                           placeholder="Isi Masa Registrasi (contoh: 20261)"
-                          className="w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs text-slate-900"
+                          className="w-56 sm:w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs font-sans text-slate-900"
                         />
                       </span>
                     </td>
@@ -302,7 +302,7 @@ export function SuratTemplateModal({
                     return (
                       <tr key={idx} className="h-7">
                         <td className="border border-slate-800 px-2.5 py-1.5 text-center">{c ? idx + 1 : ''}</td>
-                        <td className="border border-slate-800 px-2.5 py-1.5 text-center font-mono">
+                        <td className="border border-slate-800 px-2.5 py-1.5 text-center">
                           {c ? c.kodeMatkul : ''}
                         </td>
                         <td className="border border-slate-800 px-2.5 py-1.5">{c ? c.namaMatkul : ''}</td>
