@@ -29,6 +29,7 @@ interface SuratTemplateModalProps {
   signatureData?: string | null
   tanggal?: string
   readOnly?: boolean
+  viewerRole?: 'student' | 'staff'
   onFieldsChange?: (fields: { utDaerah: string; masaRegistrasi: string; kota: string }) => void
 }
 
@@ -46,6 +47,7 @@ export function SuratTemplateModal({
   signatureData,
   tanggal,
   readOnly = false,
+  viewerRole = 'student',
   onFieldsChange,
 }: SuratTemplateModalProps) {
   const [editableUtDaerah, setEditableUtDaerah] = useState(utDaerah || '')
@@ -113,7 +115,6 @@ export function SuratTemplateModal({
         <body>
           <div class="lampiran">Lampiran</div>
           <div class="title">FORMULIR PENGGUGURAN MATA KULIAH</div>
-          ${nomorPengajuan ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-top:-12px;margin-bottom:14px;">No. Pengajuan: ${nomorPengajuan}</div>` : ''}
 
           <table class="kepada-table">
             <tr><td colspan="2">Kepada</td></tr>
@@ -239,34 +240,40 @@ export function SuratTemplateModal({
             <div className="min-w-0">
               <h3 className="font-bold text-slate-900 text-sm truncate">Lampiran &ndash; Formulir Pengguguran Mata Kuliah</h3>
               <p className="text-[11px] text-slate-500">
-                {readOnly
+                {viewerRole === 'staff'
+                  ? 'Pratinjau dokumen permohonan pengguguran mata kuliah yang diajukan oleh mahasiswa.'
+                  : readOnly
                   ? 'Surat permohonan yang telah dikirim tidak dapat diubah. Tarik pengajuan jika ingin merevisi.'
                   : 'Lengkapi bagian yang masih kosong sebelum mengirim atau menyimpan PDF.'}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold whitespace-nowrap shrink-0 transition active:scale-95"
-            >
-              <Printer className="w-3.5 h-3.5 shrink-0" />
-              <span>Cetak</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={downloadingPdf}
-              className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs transition active:scale-95 disabled:opacity-60"
-            >
-              {downloadingPdf ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-              ) : (
-                <Download className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span>{downloadingPdf ? 'Menyimpan...' : 'Simpan PDF'}</span>
-            </button>
+            {viewerRole === 'student' && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold whitespace-nowrap shrink-0 transition active:scale-95"
+                >
+                  <Printer className="w-3.5 h-3.5 shrink-0" />
+                  <span>Cetak</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={downloadingPdf}
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs transition active:scale-95 disabled:opacity-60"
+                >
+                  {downloadingPdf ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{downloadingPdf ? 'Menyimpan...' : 'Simpan PDF'}</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -284,11 +291,6 @@ export function SuratTemplateModal({
             <div className="text-center font-bold text-sm uppercase tracking-wide">
               FORMULIR PENGGUGURAN MATA KULIAH
             </div>
-            {nomorPengajuan && (
-              <div className="text-center text-[11px] text-slate-500 -mt-2">
-                No. Pengajuan: {nomorPengajuan}
-              </div>
-            )}
 
             <div className="space-y-0.5 text-xs">
               <div>Kepada</div>

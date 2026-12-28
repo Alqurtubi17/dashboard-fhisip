@@ -122,7 +122,6 @@ export async function POST(req: NextRequest) {
         <body>
           <div class="lampiran">Lampiran</div>
           <div class="title">FORMULIR PENGGUGURAN MATA KULIAH</div>
-          ${nomorPengajuan ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-top:-12px;margin-bottom:14px;">No. Pengajuan: ${escapeHtml(nomorPengajuan)}</div>` : ''}
 
           <table class="kepada-table">
             <tr><td colspan="2">Kepada</td></tr>
@@ -221,3 +220,4 @@ export async function POST(req: NextRequest) {
     }
   }
 }
+

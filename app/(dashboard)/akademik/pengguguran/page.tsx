@@ -3772,6 +3772,7 @@ export default function PengguguranMataKuliahPage() {
           }
           signatureData={selectedItem.signatureData}
           readOnly={true}
+          viewerRole="staff"
         />
       )}
 
