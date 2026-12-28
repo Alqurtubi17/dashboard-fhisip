@@ -268,3 +268,46 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
+export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    const student = await getAuthenticatedStudent(req)
+    if (!student) {
+      return NextResponse.json({ error: 'Unauthorized: Sesi mahasiswa tidak ditemukan' }, { status: 401 })
+    }
+
+    const { id } = params
+    const pengajuan = await prisma.pengajuanPengguguran.findUnique({
+      where: { id },
+    })
+
+    if (!pengajuan) {
+      return NextResponse.json({ error: 'Pengajuan tidak ditemukan' }, { status: 404 })
+    }
+
+    if (pengajuan.nim !== student.nim) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    if (pengajuan.status !== 'MENUNGGU_VERIFIKASI_PRODI') {
+      return NextResponse.json(
+        { error: 'Pengajuan yang sudah diproses Program Studi atau Akademik tidak dapat ditarik.' },
+        { status: 400 }
+      )
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.riwayatPengguguran.deleteMany({ where: { pengajuanId: id } })
+      await tx.pengajuanMatkulItem.deleteMany({ where: { pengajuanId: id } })
+      await tx.pengajuanPengguguran.delete({ where: { id } })
+    })
+
+    return NextResponse.json({
+      success: true,
+      message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil ditarik.`,
+    })
+  } catch (error: any) {
+    console.error('Error withdrawing student pengajuan:', error)
+    return NextResponse.json({ error: error?.message || 'Gagal menarik pengajuan' }, { status: 500 })
+  }
+}
+

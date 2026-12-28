@@ -333,6 +333,9 @@ model PengajuanPengguguran {
   signatureData         String?             @db.Text
   suratPermohonanUrl    String?             @db.Text
   suratPermohonanNama   String?
+  utDaerahSurat         String?
+  masaRegistrasiSurat   String?
+  kotaSurat             String?
   totalSksDitempuh      Int?
   ipkSaatPengajuan      String?
   status                StatusPengguguran   @default(MENUNGGU_VERIFIKASI_PRODI)

@@ -34,6 +34,8 @@ export default function StudentPengguguranDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showTemplateModal, setShowTemplateModal] = useState(false)
+  const [showWithdrawModal, setShowWithdrawModal] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
   const [notice, setNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
 
   // Resubmit rejected MK state
@@ -68,7 +70,28 @@ export default function StudentPengguguranDetailPage() {
   }, [id])
 
   if (loading) {
-    return (
+    const handleWithdraw = async () => {
+    try {
+      setWithdrawing(true)
+      const res = await fetch(`/api/mahasiswa/pengguguran/${item.id}`, {
+        method: 'DELETE',
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        setNotice({ text: json.error || 'Gagal menarik pengajuan.', type: 'error' })
+        setShowWithdrawModal(false)
+        return
+      }
+      router.push('/portal-mahasiswa/pengguguran')
+    } catch {
+      setNotice({ text: 'Terjadi gangguan koneksi saat menarik pengajuan.', type: 'error' })
+      setShowWithdrawModal(false)
+    } finally {
+      setWithdrawing(false)
+    }
+  }
+
+  return (
       <div className="py-24 text-center text-slate-400">
         <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-blue-600" />
         <p className="text-xs font-semibold">Memuat detail pengajuan...</p>
@@ -77,7 +100,28 @@ export default function StudentPengguguranDetailPage() {
   }
 
   if (error || !item) {
-    return (
+    const handleWithdraw = async () => {
+    try {
+      setWithdrawing(true)
+      const res = await fetch(`/api/mahasiswa/pengguguran/${item.id}`, {
+        method: 'DELETE',
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        setNotice({ text: json.error || 'Gagal menarik pengajuan.', type: 'error' })
+        setShowWithdrawModal(false)
+        return
+      }
+      router.push('/portal-mahasiswa/pengguguran')
+    } catch {
+      setNotice({ text: 'Terjadi gangguan koneksi saat menarik pengajuan.', type: 'error' })
+      setShowWithdrawModal(false)
+    } finally {
+      setWithdrawing(false)
+    }
+  }
+
+  return (
       <div className="max-w-xl mx-auto py-16 text-center space-y-4">
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs inline-flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -146,6 +190,27 @@ export default function StudentPengguguranDetailPage() {
     }
   }
 
+  const handleWithdraw = async () => {
+    try {
+      setWithdrawing(true)
+      const res = await fetch(`/api/mahasiswa/pengguguran/${item.id}`, {
+        method: 'DELETE',
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        setNotice({ text: json.error || 'Gagal menarik pengajuan.', type: 'error' })
+        setShowWithdrawModal(false)
+        return
+      }
+      router.push('/portal-mahasiswa/pengguguran')
+    } catch {
+      setNotice({ text: 'Terjadi gangguan koneksi saat menarik pengajuan.', type: 'error' })
+      setShowWithdrawModal(false)
+    } finally {
+      setWithdrawing(false)
+    }
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Back button */}
@@ -184,7 +249,17 @@ export default function StudentPengguguranDetailPage() {
               {item.periode?.nama ? `${item.periode.nama} • ` : ''}Diajukan pada {formatWIBDate(item.createdAt)}
             </p>
           </div>
-          <div className="flex items-center shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isMenungguProdi && (
+              <button
+                type="button"
+                onClick={() => setShowWithdrawModal(true)}
+                className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold whitespace-nowrap shrink-0 transition active:scale-95"
+              >
+                <RotateCw className="w-3.5 h-3.5 shrink-0" />
+                <span>Tarik Pengajuan</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowTemplateModal(true)}
@@ -378,7 +453,28 @@ export default function StudentPengguguranDetailPage() {
                 const itNote = it.status === 'DITOLAK_AKADEMIK' ? it.catatanAkademik : it.catatanProdi
                 const isItemRejected = it.status === 'DITOLAK_PRODI' || it.status === 'DITOLAK_AKADEMIK'
                 const isItemApproved = it.status === 'DISETUJUI_AKADEMIK' || it.status === 'DISETUJUI_PRODI'
-                return (
+                const handleWithdraw = async () => {
+    try {
+      setWithdrawing(true)
+      const res = await fetch(`/api/mahasiswa/pengguguran/${item.id}`, {
+        method: 'DELETE',
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        setNotice({ text: json.error || 'Gagal menarik pengajuan.', type: 'error' })
+        setShowWithdrawModal(false)
+        return
+      }
+      router.push('/portal-mahasiswa/pengguguran')
+    } catch {
+      setNotice({ text: 'Terjadi gangguan koneksi saat menarik pengajuan.', type: 'error' })
+      setShowWithdrawModal(false)
+    } finally {
+      setWithdrawing(false)
+    }
+  }
+
+  return (
                   <div key={it.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
                     <div>
                       <div className="font-bold text-slate-900 text-xs">
@@ -501,7 +597,9 @@ export default function StudentPengguguranDetailPage() {
         studentName={item.namaMahasiswa}
         nim={item.nim}
         prodiName={item.prodiName}
-        masaRegistrasi={item.periode?.semester}
+        utDaerah={item.utDaerahSurat}
+        masaRegistrasi={item.masaRegistrasiSurat || item.periode?.semester}
+        kota={item.kotaSurat}
         ipk={item.ipkSaatPengajuan}
         totalSksDitempuh={item.totalSksDitempuh}
         alasan={item.alasan}
@@ -515,7 +613,51 @@ export default function StudentPengguguranDetailPage() {
             : [{ kodeMatkul: item.kodeMatkul, namaMatkul: item.namaMatkul, sks: item.sks }]
         }
         signatureData={resubmitSignature || item.signatureData}
+        readOnly={!canResubmit}
       />
+
+      {showWithdrawModal && (
+        <div
+          className="fixed inset-0 w-screen h-screen bg-slate-900/60 backdrop-blur-sm z-[999999] p-4 flex items-center justify-center"
+          onClick={() => !withdrawing && setShowWithdrawModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-2xl bg-rose-50 text-rose-600 shrink-0">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">Tarik Pengajuan Pengguguran?</h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Pengajuan <strong>{item.nomorPengajuan}</strong> akan dibatalkan sehingga Anda dapat mengubah data atau surat permohonan dan mengajukannya kembali.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 text-xs">
+              <button
+                type="button"
+                onClick={() => setShowWithdrawModal(false)}
+                disabled={withdrawing}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleWithdraw}
+                disabled={withdrawing}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold"
+              >
+                {withdrawing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Ya, Tarik Pengajuan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

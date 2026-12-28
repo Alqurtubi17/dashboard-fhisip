@@ -82,6 +82,9 @@ type PengajuanItem = {
   signatureData?: string | null
   suratPermohonanUrl?: string | null
   suratPermohonanNama?: string | null
+  utDaerahSurat?: string | null
+  masaRegistrasiSurat?: string | null
+  kotaSurat?: string | null
   lampiranUrl?: string | null
   lampiranNama?: string | null
   totalSksDitempuh?: number | null
@@ -3800,7 +3803,9 @@ export default function PengguguranMataKuliahPage() {
           studentName={selectedItem.namaMahasiswa}
           nim={selectedItem.nim}
           prodiName={selectedItem.prodiName}
-          masaRegistrasi={selectedItem.periode?.semester}
+          utDaerah={selectedItem.utDaerahSurat || undefined}
+          masaRegistrasi={selectedItem.masaRegistrasiSurat || selectedItem.periode?.semester}
+          kota={selectedItem.kotaSurat || undefined}
           courses={
             Array.isArray(selectedItem.items) && selectedItem.items.length > 0
               ? selectedItem.items
@@ -3809,6 +3814,7 @@ export default function PengguguranMataKuliahPage() {
               : [{ kodeMatkul: selectedItem.kodeMatkul, namaMatkul: selectedItem.namaMatkul, sks: selectedItem.sks }]
           }
           signatureData={selectedItem.signatureData}
+          readOnly={true}
         />
       )}
 

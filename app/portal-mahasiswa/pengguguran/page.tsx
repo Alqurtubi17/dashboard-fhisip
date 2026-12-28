@@ -58,8 +58,9 @@ export default function StudentPengguguranPage() {
   const [lampiranNama, setLampiranNama] = useState('')
   const [lampiranUrl, setLampiranUrl] = useState('')
   const [signatureData, setSignatureData] = useState<string | null>(null)
-  const [suratPermohonanUrl, setSuratPermohonanUrl] = useState('')
-  const [suratPermohonanNama, setSuratPermohonanNama] = useState('')
+  const [suratUtDaerah, setSuratUtDaerah] = useState('')
+  const [suratMasaRegistrasi, setSuratMasaRegistrasi] = useState('')
+  const [suratKota, setSuratKota] = useState('')
   const [showTemplateModal, setShowTemplateModal] = useState(false)
   const [showLessSksConfirm, setShowLessSksConfirm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -299,6 +300,9 @@ export default function StudentPengguguranPage() {
           lampiranNama: lampiranNama.trim() || undefined,
           lampiranUrl: lampiranUrl.trim() || undefined,
           signatureData,
+          utDaerahSurat: suratUtDaerah.trim() || undefined,
+          masaRegistrasiSurat: (suratMasaRegistrasi || activePeriode?.semester || '').trim() || undefined,
+          kotaSurat: suratKota.trim() || undefined,
           totalSksDitempuh,
           ipkSaatPengajuan: student?.ipk,
         }),
@@ -1051,7 +1055,9 @@ export default function StudentPengguguranPage() {
           studentName={student.name}
           nim={student.nim}
           prodiName={student.prodi}
-          masaRegistrasi={activePeriode?.semester}
+          utDaerah={suratUtDaerah}
+          masaRegistrasi={suratMasaRegistrasi || activePeriode?.semester}
+          kota={suratKota}
           semester={student.semester}
           ipk={student.ipk}
           totalSksDitempuh={totalSksDitempuh}
@@ -1063,6 +1069,12 @@ export default function StudentPengguguranPage() {
             grade: c.grade,
           }))}
           signatureData={signatureData}
+          readOnly={false}
+          onFieldsChange={({ utDaerah, masaRegistrasi, kota }) => {
+            setSuratUtDaerah(utDaerah)
+            setSuratMasaRegistrasi(masaRegistrasi)
+            setSuratKota(kota)
+          }}
         />,
         document.body
       )}

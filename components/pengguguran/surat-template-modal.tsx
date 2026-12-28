@@ -20,6 +20,7 @@ interface SuratTemplateModalProps {
   prodiName: string
   utDaerah?: string
   masaRegistrasi?: string
+  kota?: string
   semester?: number | string
   ipk?: string
   totalSksDitempuh?: number | null
@@ -27,6 +28,8 @@ interface SuratTemplateModalProps {
   courses: SuratCourseItem[]
   signatureData?: string | null
   tanggal?: string
+  readOnly?: boolean
+  onFieldsChange?: (fields: { utDaerah: string; masaRegistrasi: string; kota: string }) => void
 }
 
 export function SuratTemplateModal({
@@ -38,21 +41,25 @@ export function SuratTemplateModal({
   prodiName,
   utDaerah,
   masaRegistrasi,
+  kota,
   courses,
   signatureData,
   tanggal,
+  readOnly = false,
+  onFieldsChange,
 }: SuratTemplateModalProps) {
   const [editableUtDaerah, setEditableUtDaerah] = useState(utDaerah || '')
   const [editableMasa, setEditableMasa] = useState(masaRegistrasi || '')
-  const [editableKota, setEditableKota] = useState('')
+  const [editableKota, setEditableKota] = useState(kota || '')
   const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   useEffect(() => {
     if (open) {
       setEditableUtDaerah(utDaerah || '')
       setEditableMasa(masaRegistrasi || '')
+      setEditableKota(kota || '')
     }
-  }, [open, utDaerah, masaRegistrasi])
+  }, [open, utDaerah, masaRegistrasi, kota])
 
   if (!open) return null
 
@@ -231,7 +238,11 @@ export function SuratTemplateModal({
             <FileText className="w-5 h-5 text-[#002B49] shrink-0" />
             <div className="min-w-0">
               <h3 className="font-bold text-slate-900 text-sm truncate">Lampiran &ndash; Formulir Pengguguran Mata Kuliah</h3>
-              <p className="text-[11px] text-slate-500">Lengkapi bagian yang masih kosong sebelum mencetak atau menyimpan PDF</p>
+              <p className="text-[11px] text-slate-500">
+                {readOnly
+                  ? 'Surat permohonan yang telah dikirim tidak dapat diubah. Tarik pengajuan jika ingin merevisi.'
+                  : 'Lengkapi bagian yang masih kosong sebelum mengirim atau menyimpan PDF.'}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -311,31 +322,47 @@ export function SuratTemplateModal({
                   <tr>
                     <td className="py-0.5">UT Daerah</td>
                     <td className="py-0.5">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>:</span>
-                        <input
-                          type="text"
-                          value={editableUtDaerah}
-                          onChange={(e) => setEditableUtDaerah(e.target.value)}
-                          placeholder="Isi UT Daerah (contoh: Jakarta)"
-                          className="w-56 sm:w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs font-sans text-slate-900"
-                        />
-                      </span>
+                      {readOnly ? (
+                        <span>: {editableUtDaerah.trim() || '-'}</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>:</span>
+                          <input
+                            type="text"
+                            value={editableUtDaerah}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setEditableUtDaerah(val)
+                              onFieldsChange?.({ utDaerah: val, masaRegistrasi: editableMasa, kota: editableKota })
+                            }}
+                            placeholder="Isi UT Daerah (contoh: Jakarta)"
+                            className="w-56 sm:w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs font-sans text-slate-900"
+                          />
+                        </span>
+                      )}
                     </td>
                   </tr>
                   <tr>
                     <td className="py-0.5">Masa Registrasi</td>
                     <td className="py-0.5">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>:</span>
-                        <input
-                          type="text"
-                          value={editableMasa}
-                          onChange={(e) => setEditableMasa(e.target.value)}
-                          placeholder="Isi Masa Registrasi (contoh: 20261)"
-                          className="w-56 sm:w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs font-sans text-slate-900"
-                        />
-                      </span>
+                      {readOnly ? (
+                        <span>: {editableMasa.trim() || '-'}</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>:</span>
+                          <input
+                            type="text"
+                            value={editableMasa}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setEditableMasa(val)
+                              onFieldsChange?.({ utDaerah: editableUtDaerah, masaRegistrasi: val, kota: editableKota })
+                            }}
+                            placeholder="Isi Masa Registrasi (contoh: 20261)"
+                            className="w-56 sm:w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs font-sans text-slate-900"
+                          />
+                        </span>
+                      )}
                     </td>
                   </tr>
                 </tbody>
@@ -383,16 +410,26 @@ export function SuratTemplateModal({
 
             <div className="flex justify-end pt-4 text-xs">
               <div className="w-64 space-y-1">
-                <p className="flex items-center gap-1">
-                  <input
-                    type="text"
-                    value={editableKota}
-                    onChange={(e) => setEditableKota(e.target.value)}
-                    placeholder="Isi Kota"
-                    className="w-32 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs text-slate-900"
-                  />
-                  <span>, {formattedDate}</span>
-                </p>
+                {readOnly ? (
+                  <p>
+                    {editableKota.trim() || '-'}, {formattedDate}
+                  </p>
+                ) : (
+                  <p className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={editableKota}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setEditableKota(val)
+                        onFieldsChange?.({ utDaerah: editableUtDaerah, masaRegistrasi: editableMasa, kota: val })
+                      }}
+                      placeholder="Isi Kota"
+                      className="w-32 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs text-slate-900"
+                    />
+                    <span>, {formattedDate}</span>
+                  </p>
+                )}
                 <p>Hormat saya,</p>
                 {signatureData ? (
                   <img src={signatureData} alt="Tanda Tangan Mahasiswa" className="h-16 object-contain my-1" />
