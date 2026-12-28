@@ -71,9 +71,11 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    // Tandai status pengajuan aktif pada setiap mata kuliah
+    // Tandai status pengajuan aktif pada setiap mata kuliah (dukung kode penuh maupun primary code kesetaraan)
     const enrichedData = apiResult.data.map((c) => {
-      const existing = appliedCourseMap.get(c.kode_mk.toUpperCase())
+      const fullCode = c.kode_mk.toUpperCase()
+      const primaryCode = (c.primary_kode || c.kode_mk.split('(')[0].trim()).toUpperCase()
+      const existing = appliedCourseMap.get(fullCode) || appliedCourseMap.get(primaryCode)
       return {
         ...c,
         alreadyApplied: Boolean(existing),

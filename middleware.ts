@@ -54,12 +54,22 @@ export async function middleware(req: NextRequest) {
   const method = req.method
   const clientIp = getClientIp(req.headers)
 
-  // 1. Rate Limiting for Login
-  if ((pathname === '/api/auth/login' || pathname === '/api/mahasiswa/auth/login') && method === 'POST') {
-    const rateCheck = loginRateLimiter.check(5, clientIp)
+  // 1. Rate Limiting for Login & Student Auth endpoints (brute-force protection)
+  const isStrictAuthEndpoint =
+    pathname === '/api/auth/login' ||
+    pathname === '/api/mahasiswa/auth/login' ||
+    pathname === '/api/mahasiswa/auth/register' ||
+    pathname === '/api/mahasiswa/auth/verify-email' ||
+    pathname === '/api/mahasiswa/auth/resend-verification' ||
+    pathname === '/api/mahasiswa/auth/forgot-password' ||
+    pathname === '/api/mahasiswa/auth/reset-password'
+
+  if (isStrictAuthEndpoint && method === 'POST') {
+    const limit = pathname.includes('login') ? 5 : 10
+    const rateCheck = loginRateLimiter.check(limit, clientIp)
     if (!rateCheck.success) {
       const res = NextResponse.json(
-        { error: 'Terlalu banyak percobaan login. Silakan coba beberapa menit lagi.' },
+        { error: 'Terlalu banyak percobaan. Silakan coba beberapa menit lagi.' },
         { status: 429, headers: { 'Retry-After': String(rateCheck.reset) } }
       )
       return addSecurityHeaders(res)
@@ -156,6 +166,14 @@ export async function middleware(req: NextRequest) {
       pathname === '/api/mahasiswa/load-balancer'
 
     if (isPublicStudentPath) {
+      // Jika mahasiswa sudah memiliki sesi valid dan membuka halaman login/registrasi, arahkan ke dashboard
+      if (
+        studentSession &&
+        (pathname === '/portal-mahasiswa/login' || pathname === '/portal-mahasiswa/registrasi')
+      ) {
+        return attachLbHeaders(NextResponse.redirect(new URL('/portal-mahasiswa/dashboard', req.url)))
+      }
+
       const requestHeaders = new Headers(req.headers)
       requestHeaders.set('x-lb-node-id', targetNode.id)
       requestHeaders.set('x-lb-region', targetNode.region)

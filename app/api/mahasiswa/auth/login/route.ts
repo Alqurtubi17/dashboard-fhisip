@@ -37,20 +37,13 @@ export async function POST(req: NextRequest) {
     if (student.password) {
       isPasswordValid = await bcrypt.compare(cleanPassword, student.password)
     } else {
-      // Jika akun mahasiswa belum pernah diset password kustom,
-      // izinkan password inisial: 'Mahasiswa123!' atau format 'Ut@' + NIM
-      const defaultPassword1 = `Ut@${cleanNim}`
-      const defaultPassword2 = 'Mahasiswa123!'
-
-      if (cleanPassword === defaultPassword1 || cleanPassword === defaultPassword2 || cleanPassword === 'Admin123!') {
-        isPasswordValid = true
-        // Simpan hash password aman ke DB
-        const hashedPassword = await bcrypt.hash(cleanPassword, 10)
-        await prisma.mahasiswa.update({
-          where: { nim: cleanNim },
-          data: { password: hashedPassword },
-        })
-      }
+      return NextResponse.json(
+        {
+          error:
+            'NIM atau password tidak sesuai, atau akun belum diaktivasi melalui halaman Registrasi.',
+        },
+        { status: 401 }
+      )
     }
 
     if (!isPasswordValid) {

@@ -31,6 +31,7 @@ function VerificationContent() {
   const [isSuccess, setIsSuccess] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [resendInfo, setResendInfo] = useState<string | null>(null)
 
   // Resend cooldown
   const [cooldown, setCooldown] = useState(0)
@@ -133,6 +134,7 @@ function VerificationContent() {
   const handleResend = async () => {
     if (!nim.trim() || cooldown > 0 || resending) return
     setErrorMessage(null)
+    setResendInfo(null)
     try {
       setResending(true)
       const res = await fetch('/api/mahasiswa/auth/resend-verification', {
@@ -150,7 +152,7 @@ function VerificationContent() {
       }
 
       setCooldown(60)
-      alert('Kode OTP verifikasi baru telah dikirimkan ke email Anda!')
+      setResendInfo('Kode OTP verifikasi baru telah dikirimkan ke email Anda!')
     } catch {
       setErrorMessage('Gagal menghubungi server pengiriman email.')
     } finally {
@@ -225,6 +227,13 @@ function VerificationContent() {
                 <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5 animate-in fade-in">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <span>{errorMessage}</span>
+                </div>
+              )}
+
+              {resendInfo && (
+                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5 animate-in fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{resendInfo}</span>
                 </div>
               )}
 

@@ -45,6 +45,22 @@ export async function POST(req: NextRequest) {
     const officialProdiCode = pInfo?.officialCode || 'FSIH'
     const officialProdiName = pInfo?.name || 'S1 Ilmu Hukum'
 
+    // Cek apakah email sudah digunakan oleh NIM lain
+    const emailOwner = await prisma.mahasiswa.findFirst({
+      where: {
+        email: { equals: cleanEmail, mode: 'insensitive' },
+        nim: { not: cleanNim },
+      },
+      select: { nim: true },
+    })
+
+    if (emailOwner) {
+      return NextResponse.json(
+        { error: 'Alamat email ini sudah digunakan oleh akun mahasiswa lain.' },
+        { status: 409 }
+      )
+    }
+
     // Cek apakah mahasiswa sudah ada di database
     const existingStudent = await prisma.mahasiswa.findUnique({
       where: { nim: cleanNim },
@@ -63,6 +79,22 @@ export async function POST(req: NextRequest) {
               'Akun dengan NIM ini sudah terdaftar dan aktif. Silakan masuk atau gunakan fitur Lupa Password.',
           },
           { status: 400 }
+        )
+      }
+
+      // Cegah pengambilalihan akun yang sedang menunggu verifikasi dengan email berbeda
+      if (
+        existingStudent.password &&
+        !existingStudent.isVerified &&
+        existingStudent.email &&
+        existingStudent.email.toLowerCase() !== cleanEmail
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              'Akun dengan NIM ini sedang menunggu verifikasi dengan alamat email lain. Silakan selesaikan verifikasi atau hubungi bagian akademik.',
+          },
+          { status: 409 }
         )
       }
 

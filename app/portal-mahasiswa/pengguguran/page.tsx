@@ -47,7 +47,13 @@ export default function StudentPengguguranPage() {
   const [lampiranUrl, setLampiranUrl] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [pageNotice, setPageNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
   const [mounted, setMounted] = useState(false)
+
+  const showNotice = (text: string, type: 'success' | 'error' = 'error') => {
+    setPageNotice({ text, type })
+    setTimeout(() => setPageNotice(null), 4000)
+  }
 
   useEffect(() => {
     setMounted(true)
@@ -175,7 +181,7 @@ export default function StudentPengguguranPage() {
   // Open apply dialog for single course
   const handleOpenApplySingle = (course: AcademicCourse) => {
     if (course.kategori_mk === 'INTI') {
-      alert('Mata kuliah ini termasuk kategori Mata Kuliah Inti dan tidak dapat diajukan untuk pengguguran.')
+      showNotice('Mata kuliah ini termasuk kategori Mata Kuliah Inti dan tidak dapat diajukan untuk pengguguran.', 'error')
       return
     }
     setSelectedCourses([course])
@@ -189,7 +195,7 @@ export default function StudentPengguguranPage() {
   // Open apply dialog for currently selected batch
   const handleOpenApplyBatch = () => {
     if (selectedCourses.length === 0) {
-      alert('Pilih minimal 1 mata kuliah non-inti untuk diajukan.')
+      showNotice('Pilih minimal 1 mata kuliah non-inti untuk diajukan.', 'error')
       return
     }
     setAlasan('')
@@ -242,12 +248,15 @@ export default function StudentPengguguranPage() {
       const submittedCount = selectedCourses.length
       setShowApplyModal(false)
       setSelectedCourses([])
-      alert(
+      showNotice(
         submittedCount === 1
-          ? `Pengajuan pengguguran untuk ${selectedCourses[0]?.kode_mk || 'mata kuliah'} berhasil dikirim ke Program Studi!`
-          : `Pengajuan pengguguran untuk ${submittedCount} mata kuliah berhasil dikirim ke Program Studi!`
+          ? `Pengajuan pengguguran berhasil dikirim ke Program Studi.`
+          : `Pengajuan pengguguran untuk ${submittedCount} mata kuliah berhasil dikirim ke Program Studi.`,
+        'success'
       )
-      router.push('/portal-mahasiswa/riwayat')
+      setTimeout(() => {
+        router.push('/portal-mahasiswa/riwayat')
+      }, 900)
     } catch (err: any) {
       setSubmitError(err?.message || 'Terjadi kesalahan sistem saat mengirim pengajuan.')
     } finally {
@@ -257,6 +266,27 @@ export default function StudentPengguguranPage() {
 
   return (
     <div className="space-y-6">
+      {pageNotice && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 animate-in fade-in ${
+            pageNotice.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {pageNotice.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{pageNotice.text}</span>
+          </div>
+          <button onClick={() => setPageNotice(null)} className="text-slate-400 hover:text-slate-600">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       {/* Header Page */}
       <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">

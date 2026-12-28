@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
+import { isGeneralUniversityCourse } from '@/lib/prodi-codes'
 
 export const dynamic = 'force-dynamic'
 
@@ -156,15 +157,32 @@ export async function POST(req: NextRequest) {
       })
 
       if (!course) {
-        // Auto-upsert mata kuliah transkrip jika belum tersimpan di DB
+        // Deteksi kategori Inti vs Non-Inti sebelum auto-upsert agar MK Inti tidak pernah lolos
+        const courseName = String(cInput.namaMatkul || cInput.nama_mk || primaryCode)
+        const upperName = courseName.toUpperCase()
+        const isCore =
+          isGeneralUniversityCourse(primaryCode) ||
+          primaryCode.startsWith('MKWN') ||
+          primaryCode.startsWith('MKWU') ||
+          primaryCode.startsWith('MKDU') ||
+          primaryCode.startsWith('MKDI') ||
+          primaryCode.endsWith('4500') ||
+          primaryCode.endsWith('4560') ||
+          upperName.includes('TUGAS AKHIR PROGRAM') ||
+          upperName.includes('KARYA ILMIAH') ||
+          upperName.includes('PANCASILA') ||
+          upperName.includes('KEWARGANEGARAAN') ||
+          upperName.includes('BAHASA INDONESIA') ||
+          upperName.includes('AGAMA')
+
         course = await prisma.mataKuliah.create({
           data: {
             kodeMatkul: primaryCode,
-            namaMatkul: cInput.namaMatkul || cInput.nama_mk || primaryCode,
+            namaMatkul: courseName,
             sks: parseInt(String(cInput.sks || '3'), 10) || 3,
-            prodiCode: student.prodiCode || 'FSAP',
+            prodiCode: student.prodiCode || 'FSIH',
             prodiName: student.prodi || 'FHISIP',
-            kategori: 'NON_INTI',
+            kategori: isCore ? 'INTI' : 'NON_INTI',
             isActive: true,
           },
         })
@@ -210,16 +228,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tidak ada mata kuliah valid yang dipilih untuk diajukan.' }, { status: 400 })
     }
 
-    // 3. Simpan Transaksional Batch
-    const countTotal = await prisma.pengajuanPengguguran.count({
-      where: { periodeId: activePeriode.id },
-    })
-
+    // 3. Simpan Transaksional Batch dengan penomoran aman (anti-bentrok jika ada arsip dihapus permanen)
     const createdList = await prisma.$transaction(async (tx) => {
+      const latestRecord = await tx.pengajuanPengguguran.findFirst({
+        where: { periodeId: activePeriode.id },
+        orderBy: { nomorPengajuan: 'desc' },
+        select: { nomorPengajuan: true },
+      })
+
+      let maxSerial = 0
+      if (latestRecord?.nomorPengajuan) {
+        const parts = latestRecord.nomorPengajuan.split('-')
+        const parsedNum = parseInt(parts[parts.length - 1] || '0', 10)
+        if (!isNaN(parsedNum)) maxSerial = parsedNum
+      }
+
       const results = []
       for (let i = 0; i < validatedCourses.length; i++) {
         const course = validatedCourses[i]
-        const serial = String(countTotal + 1 + i).padStart(4, '0')
+        const serial = String(maxSerial + 1 + i).padStart(4, '0')
         const nomorPengajuan = `PG-${activePeriode.semester}-${serial}`
 
         const created = await tx.pengajuanPengguguran.create({
