@@ -42,7 +42,7 @@ function LoginFormContent() {
         setServerError(json.error ?? 'Login gagal')
         return
       }
-      const redirectTo = searchParams.get('redirect') || '/dashboard'
+      const redirectTo = searchParams.get('redirect') || '/akademik/pengguguran'
       router.push(redirectTo)
       router.refresh()
     } catch {

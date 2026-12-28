@@ -25,9 +25,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const visibleMenus = filterMenuByPermissions(menuTree as any, permissionKeys)
 
-  // Branch khusus: hanya tampilkan Dashboard, Pengguguran Mata Kuliah, dan Pengaturan Akses
+  // Branch khusus: hanya tampilkan Pengguguran Mata Kuliah dan Pengaturan Akses
   const ALLOWED_BRANCH_URLS = new Set([
-    '/dashboard',
     '/akademik/pengguguran',
     '/roles',
     '/menus',
