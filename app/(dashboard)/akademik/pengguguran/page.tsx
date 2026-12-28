@@ -33,6 +33,8 @@ import {
   RotateCcw,
   Trash2,
   FileText,
+  Lock,
+  ShieldAlert,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
 import { PageBanner } from '@/components/ui/page-banner'
@@ -1144,7 +1146,7 @@ export default function PengguguranMataKuliahPage() {
           <div>
             <p className="font-bold text-sm">Belum Ada Periode Pengguguran Aktif</p>
             <p className="mt-0.5 text-slate-600">
-              Saat ini tidak ada periode pengajuan pengguguran yang aktif. Administrator Fakultas dapat mengaktifkan atau menjadwalkan periode baru pada tab &quot;Pengaturan Periode & Master MK&quot;.
+              Saat ini belum ada periode pengajuan yang aktif. Silakan aktifkan atau jadwalkan periode baru pada tab &quot;Pengaturan Jadwal &amp; Mata Kuliah&quot;.
             </p>
           </div>
         </div>
@@ -1154,8 +1156,8 @@ export default function PengguguranMataKuliahPage() {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
           { label: 'Total Aktif', val: summary.total, icon: Layers, borderColor: 'border-t-slate-700', iconBg: 'bg-slate-100 text-slate-700' },
-          { label: 'Menunggu Prodi', val: summary.menungguProdi, icon: Clock, borderColor: 'border-t-amber-500', iconBg: 'bg-amber-50 text-amber-700' },
-          { label: 'Disetujui Prodi', val: summary.disetujuiProdi, icon: CheckCircle2, borderColor: 'border-t-blue-600', iconBg: 'bg-blue-50 text-blue-700' },
+          { label: 'Menunggu Program Studi', val: summary.menungguProdi, icon: Clock, borderColor: 'border-t-amber-500', iconBg: 'bg-amber-50 text-amber-700' },
+          { label: 'Disetujui Program Studi', val: summary.disetujuiProdi, icon: CheckCircle2, borderColor: 'border-t-blue-600', iconBg: 'bg-blue-50 text-blue-700' },
           { label: 'Disetujui Akhir', val: summary.disetujuiAkademik, icon: ShieldCheck, borderColor: 'border-t-emerald-600', iconBg: 'bg-emerald-50 text-emerald-700' },
           { label: 'Ditolak', val: summary.ditolak, icon: XCircle, borderColor: 'border-t-rose-500', iconBg: 'bg-rose-50 text-rose-700' },
           { label: 'Diarsipkan', val: summary.arsip, icon: Archive, borderColor: 'border-t-slate-400', iconBg: 'bg-slate-100 text-slate-600' },
@@ -1202,7 +1204,7 @@ export default function PengguguranMataKuliahPage() {
             }`}
           >
             <Clock className="w-3.5 h-3.5 text-amber-500" />
-            <span>Antrean Verifikasi Prodi</span>
+            <span>Verifikasi Program Studi</span>
             <span className="px-1.5 py-0.2 rounded-md bg-amber-50 text-[10px] font-bold text-amber-800 border border-amber-200">
               {summary.menungguProdi}
             </span>
@@ -1219,7 +1221,7 @@ export default function PengguguranMataKuliahPage() {
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-            <span>Antrean Akademik</span>
+            <span>Keputusan Akademik</span>
             <span className="px-1.5 py-0.2 rounded-md bg-blue-50 text-[10px] font-bold text-blue-800 border border-blue-200">
               {summary.disetujuiProdi}
             </span>
@@ -1266,7 +1268,7 @@ export default function PengguguranMataKuliahPage() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Cari NIM, Nama, Kode MK, No Pengajuan..."
+                  placeholder="Cari NIM, nama, kode mata kuliah, atau nomor pengajuan..."
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value)
@@ -1557,7 +1559,7 @@ export default function PengguguranMataKuliahPage() {
                               <button
                                 onClick={() => handleArchiveConfirm(item)}
                                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-amber-800 hover:bg-amber-50 hover:border-amber-200 text-xs font-semibold transition"
-                                title="Pindahkan ke Arsip agar antrean aktif rapi (Data mahasiswa tetap tersimpan)"
+                                title="Pindahkan ke Arsip"
                               >
                                 <Archive className="w-3.5 h-3.5" />
                                 <span>Arsipkan</span>
@@ -2114,9 +2116,9 @@ export default function PengguguranMataKuliahPage() {
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="font-bold text-slate-900 text-base">Pengaturan Periode &amp; Timeline Pengguguran</h3>
+                <h3 className="font-bold text-slate-900 text-base">Pengaturan Periode Pengguguran</h3>
                 <p className="text-xs text-slate-500">
-                  Tentukan tanggal dan waktu pembukaan pengajuan, verifikasi Program Studi, serta keputusan Akademik (WIB).
+                  Atur jadwal pembukaan pengajuan mahasiswa, verifikasi Program Studi, dan keputusan Bagian Akademik (WIB).
                 </p>
               </div>
 
@@ -2375,20 +2377,20 @@ export default function PengguguranMataKuliahPage() {
             </div>
           </div>
 
-          {/* Section 2: Master Mata Kuliah & Kategori */}
+          {/* Section 2: Daftar Kategori Mata Kuliah */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Master Data Kategori Mata Kuliah (Inti / Non-Inti)</h3>
+                <h3 className="font-bold text-slate-900 text-base">Daftar Kategori Mata Kuliah</h3>
                 <p className="text-xs text-slate-500">
-                  Data resmi ketetapan kategori mata kuliah. Mata kuliah <strong>Inti</strong> tidak dapat digugurkan.
+                  Kelola ketetapan kategori mata kuliah. Mata kuliah <strong>Inti</strong> dan <strong>Dikecualikan</strong> tidak dapat diajukan untuk pengguguran.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  placeholder="Cari Kode / Nama MK..."
+                  placeholder="Cari kode atau nama mata kuliah..."
                   value={courseSearch}
                   onChange={(e) => {
                     setCourseSearch(e.target.value)
@@ -2408,7 +2410,7 @@ export default function PengguguranMataKuliahPage() {
                     <th className="px-4 py-2.5">SKS</th>
                     <th className="px-4 py-2.5">Program Studi</th>
                     <th className="px-4 py-2.5">Kategori</th>
-                    {canManagePeriode && <th className="px-4 py-2.5 text-center">Kelola Kategori</th>}
+                    {canManagePeriode && <th className="px-4 py-2.5 text-center">Tindakan</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -2421,13 +2423,13 @@ export default function PengguguranMataKuliahPage() {
                       <td className="px-4 py-2.5 whitespace-nowrap">
                         {mk.kategori === 'INTI' ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700">
-                            <XCircle className="w-3.5 h-3.5" />
+                            <Lock className="w-3.5 h-3.5" />
                             <span>Inti</span>
                           </span>
                         ) : mk.canDrop === false ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
-                            <AlertCircle className="w-3.5 h-3.5" />
-                            <span>Terkunci (Kebijakan Prodi)</span>
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            <span>Dikecualikan</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
@@ -2441,15 +2443,21 @@ export default function PengguguranMataKuliahPage() {
                           <div className="flex items-center justify-center gap-1.5 flex-nowrap">
                             <button
                               onClick={() => handleToggleKategori(mk)}
-                              className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
+                              title={`Ubah kategori menjadi ${mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}`}
+                              className="h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
                             >
                               <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-                              <span>Ubah ke {mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}</span>
+                              <span>{mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}</span>
                             </button>
                             {mk.kategori === 'NON_INTI' && (
                               <button
                                 onClick={() => handleToggleCanDrop(mk)}
-                                className={`h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95 ${
+                                title={
+                                  mk.canDrop === false
+                                    ? 'Izinkan mata kuliah ini diajukan untuk pengguguran'
+                                    : 'Kecualikan mata kuliah ini dari pengajuan pengguguran'
+                                }
+                                className={`h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95 ${
                                   mk.canDrop === false
                                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                     : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
@@ -2458,9 +2466,9 @@ export default function PengguguranMataKuliahPage() {
                                 {mk.canDrop === false ? (
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                 ) : (
-                                  <ShieldCheck className="w-3.5 h-3.5" />
+                                  <Lock className="w-3.5 h-3.5" />
                                 )}
-                                <span>{mk.canDrop === false ? 'Izinkan Bebas' : 'Kunci Kebijakan'}</span>
+                                <span>{mk.canDrop === false ? 'Izinkan' : 'Kecualikan'}</span>
                               </button>
                             )}
                           </div>
