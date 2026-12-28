@@ -2683,16 +2683,9 @@ export default function PengguguranMataKuliahPage() {
                     </div>
                   </div>
 
-                  {/* TTD, Surat Permohonan, & Berkas Pendukung */}
+                  {/* Dokumen Pengajuan & Berkas Pendukung */}
                   <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 text-xs space-y-3">
-                    <p className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">Dokumen &amp; Tanda Tangan</p>
-
-                    {selectedItem.signatureData && (
-                      <div>
-                        <span className="text-slate-500 block mb-1.5 text-[11px]">Tanda Tangan Mahasiswa</span>
-                        <img src={selectedItem.signatureData} alt="TTD Mahasiswa" className="h-14 bg-white border border-slate-200 rounded-xl p-1 object-contain" />
-                      </div>
-                    )}
+                    <p className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">Dokumen Pengajuan</p>
 
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -2808,10 +2801,64 @@ export default function PengguguranMataKuliahPage() {
               )}
             </div>
 
-            <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-end">
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                {!selectedItem.isArchived && canVerifyProdi && selectedItem.status === 'MENUNGGU_VERIFIKASI_PRODI' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDetailModal(false)
+                        openActionDialog(selectedItem, 'PRODI', 'SETUJU')
+                      }}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Setujui (Prodi)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDetailModal(false)
+                        openActionDialog(selectedItem, 'PRODI', 'TOLAK')
+                      }}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tolak (Prodi)</span>
+                    </button>
+                  </>
+                )}
+                {!selectedItem.isArchived && canDecideAkademik && selectedItem.status === 'DISETUJUI_PRODI' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDetailModal(false)
+                        openActionDialog(selectedItem, 'AKADEMIK', 'SETUJU')
+                      }}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Setujui (Akademik)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDetailModal(false)
+                        openActionDialog(selectedItem, 'AKADEMIK', 'TOLAK')
+                      }}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tolak (Akademik)</span>
+                    </button>
+                  </>
+                )}
+              </div>
               <button
                 onClick={() => setShowDetailModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700"
+                className="h-9 px-5 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700 transition ml-auto"
               >
                 Tutup
               </button>
