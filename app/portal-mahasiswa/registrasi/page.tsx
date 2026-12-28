@@ -81,7 +81,7 @@ export default function StudentRegisterPage() {
         )}&registered=1`
       )
     } catch {
-      setErrorMessage('Terjadi gangguan jaringan server. Silakan coba sesaat lagi.')
+      setErrorMessage('Terjadi gangguan koneksi. Silakan coba beberapa saat lagi.')
     } finally {
       setLoading(false)
     }
@@ -148,7 +148,7 @@ export default function StudentRegisterPage() {
                 />
               </div>
               <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                Gunakan Email Ecampus resmi UT Anda. Data mahasiswa dan program studi akan terdeteksi secara otomatis, dan kode OTP verifikasi akan dikirimkan ke email tersebut.
+                Gunakan email Ecampus Universitas Terbuka Anda. Kode verifikasi akan dikirimkan ke email tersebut untuk mengaktifkan akun.
               </p>
             </div>
 

@@ -152,7 +152,7 @@ function VerificationContent() {
       }
 
       setCooldown(60)
-      setResendInfo('Kode OTP verifikasi baru telah dikirimkan ke email Anda!')
+      setResendInfo('Kode verifikasi baru telah dikirimkan ke email Anda.')
     } catch {
       setErrorMessage('Gagal menghubungi server pengiriman email.')
     } finally {
@@ -257,7 +257,7 @@ function VerificationContent() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 text-center">
-                    Kode Verifikasi (OTP 6-Digit)
+                    Kode Verifikasi (6 Angka)
                   </label>
                   <input
                     type="text"

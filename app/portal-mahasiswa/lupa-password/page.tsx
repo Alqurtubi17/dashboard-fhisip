@@ -107,7 +107,7 @@ export default function StudentForgotPasswordPage() {
                 />
               </div>
               <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
-                Tautan atur ulang password dan kode OTP akan dikirimkan ke alamat email yang terhubung dengan akun Anda.
+                Tautan pemulihan dan kode verifikasi akan dikirimkan ke alamat email yang terhubung dengan akun Anda.
               </p>
             </div>
 

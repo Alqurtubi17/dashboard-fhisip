@@ -227,7 +227,7 @@ function StudentLoginContent() {
               <Link href="/portal-mahasiswa/lupa-password" className="font-bold text-amber-900 underline">
                 Lupa Password
               </Link>{' '}
-              untuk memulihkan akses menggunakan OTP email.
+              untuk memulihkan akses melalui email terdaftar.
             </p>
           </div>
         </div>

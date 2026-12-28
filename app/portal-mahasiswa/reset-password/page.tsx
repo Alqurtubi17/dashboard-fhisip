@@ -69,7 +69,7 @@ function ResetPasswordContent() {
         return
       }
       setCooldown(60)
-      setResendMessage(json.message || 'Kode OTP reset password baru telah dikirimkan ke email Anda.')
+      setResendMessage(json.message || 'Kode verifikasi baru telah dikirimkan ke email Anda.')
     } catch {
       setErrorMessage('Gagal menghubungi server pengiriman email.')
     } finally {
@@ -173,7 +173,7 @@ function ResetPasswordContent() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {emailMaskedParam && !token && (
                 <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-xs leading-relaxed">
-                  Kode OTP reset password telah dikirimkan ke email{' '}
+                  Kode verifikasi telah dikirimkan ke email{' '}
                   <strong className="font-semibold text-blue-950">{emailMaskedParam}</strong>.
                 </div>
               )}
@@ -224,7 +224,7 @@ function ResetPasswordContent() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 text-center">
-                      Kode OTP (6-Digit dari Email)
+                      Kode Verifikasi (6 Angka dari Email)
                     </label>
                     <input
                       type="text"
@@ -321,7 +321,7 @@ function ResetPasswordContent() {
                     ) : (
                       <>
                         <RotateCw className="w-3.5 h-3.5" />
-                        <span>Kirim Ulang Kode OTP</span>
+                        <span>Kirim Ulang Kode Verifikasi</span>
                       </>
                     )}
                   </button>
