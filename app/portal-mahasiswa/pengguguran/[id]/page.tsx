@@ -279,9 +279,6 @@ export default function StudentPengguguranDetailPage() {
             <p className="font-semibold text-rose-950">
               Catatan Alasan Penolakan: &ldquo;{isDitolakProdi ? item.catatanProdi : item.catatanAkademik}&rdquo;
             </p>
-            <p className="text-[11px] text-slate-500">
-              Oleh: {isDitolakProdi ? item.verifikatorProdiName || 'Petugas Program Studi' : item.keputusanAkademikName || 'Bagian Akademik'}
-            </p>
           </div>
         )}
 
