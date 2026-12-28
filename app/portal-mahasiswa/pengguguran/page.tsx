@@ -395,7 +395,6 @@ export default function StudentPengguguranPage() {
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
                 Program Studi: <strong className="text-slate-800">{student?.prodi}</strong>
-                {student?.prodiCode && <span className="ml-1 text-slate-500 font-semibold">({student.prodiCode})</span>}
               </p>
             </div>
           </div>
