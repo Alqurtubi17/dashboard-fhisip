@@ -24,6 +24,10 @@ import {
   Upload,
   Award,
   BookOpen,
+  GraduationCap,
+  ShieldCheck,
+  Lock,
+  PlusCircle,
 } from 'lucide-react'
 import { AcademicCourse } from '@/lib/academic-api'
 import { formatWIBDateShort, cleanStudentName } from '@/lib/pengguguran-utils'
@@ -397,61 +401,80 @@ export default function StudentPengguguranPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
-            {loading ? 'Memuat data...' : `${courses.length} Mata Kuliah LKAM`}
-          </div>
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+          <BookOpen className="w-4 h-4 text-blue-700 shrink-0" />
+          <span>{loading ? 'Memuat data...' : `${courses.length} Mata Kuliah Terdaftar`}</span>
         </div>
       </div>
 
-      {/* Ringkasan SKS, IPK, Semester & Ketentuan Prodi */}
+      {/* Ringkasan SKS, IPK, Semester & Ketentuan Program Studi */}
       {!loading && student && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-blue-600" /> SKS Ditempuh
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs hover:shadow-md hover:border-blue-200 transition-all flex items-start justify-between gap-2 group">
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">SKS Ditempuh</div>
+              <div className="text-xl font-black text-slate-900 mt-1">{totalSksDitempuh} SKS</div>
+              {prodiPolicy && (
+                <div className={`text-[11px] mt-0.5 font-medium ${totalSksDitempuh < prodiPolicy.minSks ? 'text-amber-700' : 'text-emerald-700'}`}>
+                  Ketentuan Program Studi: min. {prodiPolicy.minSks} SKS
+                </div>
+              )}
             </div>
-            <div className="text-xl font-black text-slate-900 mt-1">{totalSksDitempuh} SKS</div>
-            {prodiPolicy && (
-              <div className={`text-[11px] mt-0.5 font-medium ${totalSksDitempuh < prodiPolicy.minSks ? 'text-amber-700' : 'text-emerald-700'}`}>
-                Ketentuan Prodi: min. {prodiPolicy.minSks} SKS
-              </div>
-            )}
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <BookOpen className="w-5 h-5" />
+            </div>
           </div>
 
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <Award className="w-3.5 h-3.5 text-emerald-600" /> IPK Terakhir
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs hover:shadow-md hover:border-emerald-200 transition-all flex items-start justify-between gap-2 group">
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">IPK Terakhir</div>
+              <div className="text-xl font-black text-slate-900 mt-1">{numericIpk.toFixed(2)}</div>
+              {prodiPolicy && (
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  Batas minimal IPK: {prodiPolicy.minIpk.toFixed(2)}
+                </div>
+              )}
             </div>
-            <div className="text-xl font-black text-slate-900 mt-1">{numericIpk.toFixed(2)}</div>
-            {prodiPolicy && (
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Award className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs hover:shadow-md hover:border-amber-200 transition-all flex items-start justify-between gap-2 group">
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Semester</div>
+              <div className="text-xl font-black text-slate-900 mt-1">Semester {numericSemester}</div>
+              {prodiPolicy && (
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  Batas ketentuan hingga semester {prodiPolicy.maxSemIpk}
+                </div>
+              )}
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs hover:shadow-md hover:border-slate-300 transition-all flex items-start justify-between gap-2 group">
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kelayakan</div>
+              <div className={`text-sm font-bold mt-1.5 ${isBlockedByIpkSemester ? 'text-rose-700' : 'text-emerald-700'}`}>
+                {isBlockedByIpkSemester ? 'Tidak Memenuhi Syarat' : 'Dapat Mengajukan'}
+              </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Batas IPK: {prodiPolicy.minIpk.toFixed(2)}
+                {isBlockedByIpkSemester
+                  ? `IPK di bawah ${prodiPolicy?.minIpk.toFixed(2)} & di atas semester ${prodiPolicy?.maxSemIpk}`
+                  : numericSemester <= (prodiPolicy?.maxSemIpk ?? 7)
+                  ? 'Bebas mengajukan mata kuliah Non-Inti'
+                  : 'Mengikuti ketentuan Program Studi'}
               </div>
-            )}
-          </div>
-
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Semester</div>
-            <div className="text-xl font-black text-slate-900 mt-1">Semester {numericSemester}</div>
-            {prodiPolicy && (
-              <div className="text-[11px] text-slate-500 mt-0.5">
-                Batas semester IPK: s/d {prodiPolicy.maxSemIpk}
-              </div>
-            )}
-          </div>
-
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kelayakan</div>
-            <div className={`text-sm font-bold mt-1.5 ${isBlockedByIpkSemester ? 'text-rose-700' : 'text-emerald-700'}`}>
-              {isBlockedByIpkSemester ? 'Tidak Memenuhi Syarat' : 'Dapat Mengajukan'}
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              {isBlockedByIpkSemester
-                ? `IPK < ${prodiPolicy?.minIpk.toFixed(2)} & Sem > ${prodiPolicy?.maxSemIpk}`
-                : numericSemester <= (prodiPolicy?.maxSemIpk ?? 7)
-                ? 'Bebas gugur Non-Inti (tidak terdampak IPK & SKS)'
-                : 'Sesuai ketentuan prodi'}
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${
+                isBlockedByIpkSemester ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              {isBlockedByIpkSemester ? <XCircle className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
             </div>
           </div>
         </div>
@@ -531,12 +554,12 @@ export default function StudentPengguguranPage() {
             <BookX className="w-8 h-8 mx-auto mb-2 text-slate-300" />
             <p className="font-semibold text-slate-600">
               {courses.length === 0
-                ? 'Belum ada mata kuliah yang pernah ditempuh atau memiliki nilai pada LKAM Anda.'
+                ? 'Belum ada mata kuliah yang memiliki nilai pada riwayat akademik Anda.'
                 : 'Tidak ada mata kuliah yang cocok dengan pencarian.'}
             </p>
             {courses.length === 0 && (
               <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                Pengguguran mata kuliah hanya dapat diajukan untuk mata kuliah yang telah ditempuh dan memiliki nilai riil pada Lembar Kemajuan Akademik Mahasiswa (LKAM).
+                Pengguguran mata kuliah hanya dapat diajukan untuk mata kuliah yang telah ditempuh dan memiliki nilai.
               </p>
             )}
           </div>
@@ -555,7 +578,7 @@ export default function StudentPengguguranPage() {
                       title="Pilih semua mata kuliah non-inti yang dapat diajukan"
                     />
                   </th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Kode MK</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Kode Mata Kuliah</th>
                   <th className="px-4 py-3.5">Nama Mata Kuliah</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">SKS</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Nilai & Masa</th>
@@ -606,32 +629,32 @@ export default function StudentPengguguranPage() {
                       </td>
                       <td className="px-4 py-3.5 font-semibold text-slate-600 whitespace-nowrap">{c.sks} SKS</td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                        <div className="flex items-center gap-1.5 font-semibold text-slate-800">
                           {c.grade && c.grade !== '-' && c.grade !== 'BL' && c.grade !== '**' ? (
-                            <span className="inline-flex items-center gap-1 font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md text-[11px] font-semibold">
-                              Nilai: {c.grade}
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
+                              Nilai {c.grade}
                             </span>
                           ) : c.grade === 'BL' ? (
-                            <span className="inline-flex items-center gap-1 font-mono text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md text-[11px]">
-                              BL (Belum Ada Nilai)
+                            <span className="text-amber-700 font-semibold text-xs">
+                              Belum Lulus
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 font-mono text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md text-[11px]">
+                            <span className="text-slate-400 font-medium text-xs">
                               Belum Ada Nilai
                             </span>
                           )}
                           {c.isKesetaraan && (
                             <span
-                              className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200"
+                              className="text-[11px] font-medium text-slate-500"
                               title={c.kesetaraanKet || 'Mata Kuliah Kesetaraan'}
                             >
-                              {c.kesetaraanKet || 'Kesetaraan'}
+                              ({c.kesetaraanKet || 'Kesetaraan'})
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-1">
+                        <div className="text-[11px] text-slate-500 mt-0.5">
                           {c.masa && c.masa !== '-' && c.masa !== 'ZZZZZ' ? (
-                            <span>Masa Reg: {c.masa}</span>
+                            <span>Masa Registrasi: {c.masa}</span>
                           ) : (
                             <span className="text-slate-400">Masa: Paket Kurikulum</span>
                           )}
@@ -639,33 +662,35 @@ export default function StudentPengguguranPage() {
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         {isInti ? (
-                          <span className="whitespace-nowrap inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                            Inti
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+                            <Lock className="w-3.5 h-3.5 text-rose-500" />
+                            <span>Inti</span>
                           </span>
                         ) : (
-                          <span className="whitespace-nowrap inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Non-Inti
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Non-Inti</span>
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         {c.alreadyApplied ? (
-                          <div className="text-[11px] font-bold text-blue-700 flex items-center gap-1">
+                          <div className="text-[11px] font-bold text-blue-700 flex items-center gap-1.5">
                             <Clock className="w-3.5 h-3.5" />
                             <span>Sudah Diajukan ({c.existingSubmissionNumber})</span>
                           </div>
                         ) : isInti ? (
-                          <div className="text-[11px] text-rose-600 font-semibold flex items-center gap-1">
+                          <div className="text-[11px] text-rose-600 font-semibold flex items-center gap-1.5">
                             <XCircle className="w-3.5 h-3.5" />
                             <span>Tidak Dapat Digugurkan (Mata Kuliah Inti)</span>
                           </div>
                         ) : isPolicyBlocked ? (
-                          <div className="text-[11px] text-amber-700 font-semibold flex items-center gap-1">
+                          <div className="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5">
                             <AlertCircle className="w-3.5 h-3.5" />
-                            <span>Kebijakan Prodi (Tidak Bisa Dibebaskan)</span>
+                            <span>Tidak dapat diajukan sesuai ketentuan Program Studi</span>
                           </div>
                         ) : (
-                          <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                          <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>Dapat Diajukan</span>
                           </div>
@@ -675,29 +700,31 @@ export default function StudentPengguguranPage() {
                         {c.alreadyApplied ? (
                           <Link
                             href="/portal-mahasiswa/riwayat"
-                            className="px-3 py-1.5 rounded-xl border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-semibold inline-flex items-center gap-1"
+                            className="px-3 py-1.5 rounded-xl border border-blue-200 text-blue-700 hover:bg-blue-50 text-xs font-semibold inline-flex items-center gap-1.5 transition"
                           >
                             <span>Lihat Status</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
                           </Link>
                         ) : isLocked ? (
-                          <button
-                            disabled
-                            className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold cursor-not-allowed"
+                          <span
+                            className="inline-flex items-center justify-center gap-1 text-slate-400 text-xs font-medium cursor-not-allowed"
                             title={c.dropIneligibleReason || 'Mata kuliah ini tidak dapat digugurkan'}
                           >
-                            Terkunci
-                          </button>
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Terkunci</span>
+                          </span>
                         ) : (
                           <button
                             onClick={() => handleOpenApplySingle(c)}
                             disabled={!canSubmitNew}
-                            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm transition-all ${
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm transition-all ${
                               canSubmitNew
                                 ? 'bg-[#002B49] hover:bg-[#003B64] text-white active:scale-95'
                                 : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                             }`}
                           >
-                            Pilih & Ajukan
+                            <PlusCircle className="w-3.5 h-3.5" />
+                            <span>Pilih & Ajukan</span>
                           </button>
                         )}
                       </td>
