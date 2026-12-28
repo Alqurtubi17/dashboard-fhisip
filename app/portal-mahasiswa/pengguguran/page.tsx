@@ -346,7 +346,8 @@ export default function StudentPengguguranPage() {
     }
 
     const remainingSks = Math.max(0, totalSksDitempuh - totalSelectedSks)
-    if (prodiPolicy && (totalSksDitempuh < prodiPolicy.minSks || remainingSks < prodiPolicy.minSks)) {
+    const isAboveMaxSem = prodiPolicy ? numericSemester > prodiPolicy.maxSemIpk : numericSemester > 7
+    if (isAboveMaxSem && prodiPolicy && (totalSksDitempuh < prodiPolicy.minSks || remainingSks < prodiPolicy.minSks)) {
       setShowLessSksConfirm(true)
       return
     }
@@ -446,7 +447,11 @@ export default function StudentPengguguranPage() {
               {isBlockedByIpkSemester ? 'Tidak Memenuhi Syarat' : 'Dapat Mengajukan'}
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">
-              {isBlockedByIpkSemester ? `IPK < ${prodiPolicy?.minIpk.toFixed(2)} & Sem > ${prodiPolicy?.maxSemIpk}` : 'Sesuai ketentuan prodi'}
+              {isBlockedByIpkSemester
+                ? `IPK < ${prodiPolicy?.minIpk.toFixed(2)} & Sem > ${prodiPolicy?.maxSemIpk}`
+                : numericSemester <= (prodiPolicy?.maxSemIpk ?? 7)
+                ? 'Bebas gugur Non-Inti (tidak terdampak IPK & SKS)'
+                : 'Sesuai ketentuan prodi'}
             </div>
           </div>
         </div>

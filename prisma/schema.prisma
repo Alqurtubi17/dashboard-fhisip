@@ -23,6 +23,9 @@ model User {
   verifikasiProdi   PengajuanPengguguran[] @relation("VerifikatorProdi")
   keputusanAkademik PengajuanPengguguran[] @relation("KeputusanAkademik")
 
+  @@index([roleId])
+  @@index([status])
+  @@index([createdAt])
   @@map("users")
 }
 
@@ -82,6 +85,7 @@ model Menu {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
+  @@index([parentId, sort])
   @@map("menus")
 }
 
@@ -105,6 +109,8 @@ model AuditLog {
   browser   String?
   createdAt DateTime @default(now())
 
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
   @@map("audit_logs")
 }
 
@@ -141,6 +147,8 @@ model ApiConfig {
   createdAt    DateTime              @default(now())
   updatedAt    DateTime              @updatedAt
 
+  @@index([providerId])
+  @@index([status])
   @@map("api_configs")
 }
 
@@ -165,6 +173,7 @@ model PrediksiKelas {
   updatedAt         DateTime @updatedAt
 
   @@unique([masa, kodeMatkul])
+  @@index([prodiCode, masa])
   @@map("prediksi_kelas")
 }
 
@@ -189,9 +198,11 @@ model Mahasiswa {
   pengajuanPengguguran PengajuanPengguguran[]
 
   @@index([prodi])
+  @@index([prodiCode])
   @@index([status])
   @@index([semester])
   @@index([name])
+  @@index([email])
   @@map("mahasiswa")
 }
 
@@ -206,10 +217,10 @@ model StudentAuthToken {
   usedAt    DateTime?
   createdAt DateTime  @default(now())
 
-  @@index([nim])
+  @@index([nim, type, usedAt])
   @@index([token])
   @@index([otp])
-  @@index([type])
+  @@index([expiresAt])
   @@map("student_auth_tokens")
 }
 
@@ -285,6 +296,7 @@ model PeriodePengguguran {
 
   pengajuan               PengajuanPengguguran[]
 
+  @@index([isActive, createdAt])
   @@map("periode_pengguguran")
 }
 
@@ -351,12 +363,10 @@ model PengajuanPengguguran {
   items                 PengajuanMatkulItem[]
   riwayat               RiwayatPengguguran[]
 
-  @@index([prodiCode])
-  @@index([status])
-  @@index([nim])
-  @@index([periodeId])
+  @@index([prodiCode, isArchived, status])
+  @@index([isArchived, status, createdAt])
+  @@index([nim, periodeId, createdAt])
   @@index([mataKuliahId])
-  @@index([isArchived])
   @@map("pengajuan_pengguguran")
 }
 
@@ -404,7 +414,7 @@ model RiwayatPengguguran {
   action      String               // SUBMIT, VERIFIKASI_PRODI_SETUJU, VERIFIKASI_PRODI_TOLAK, AKADEMIK_SETUJU, AKADEMIK_TOLAK, PERPANJANGAN_PERIODE
   createdAt   DateTime             @default(now())
 
-  @@index([pengajuanId])
+  @@index([pengajuanId, createdAt])
   @@map("riwayat_pengguguran")
 }
 
