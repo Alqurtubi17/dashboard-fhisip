@@ -261,6 +261,24 @@ export async function middleware(req: NextRequest) {
     return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard?error=forbidden', req.url)))
   }
 
+  // Branch khusus: batasi akses halaman dashboard hanya ke Dashboard, Pengguguran Mata Kuliah, dan Pengaturan Akses
+  const ALLOWED_DASHBOARD_PAGES = [
+    '/dashboard',
+    '/akademik/pengguguran',
+    '/roles',
+    '/menus',
+    '/users',
+    '/api-configs',
+    '/audit',
+  ]
+  if (
+    !pathname.startsWith('/api') &&
+    pathname !== '/' &&
+    !ALLOWED_DASHBOARD_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  ) {
+    return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard', req.url)))
+  }
+
   const res = NextResponse.next({ request: { headers: requestHeaders } })
 
   // If session was renewed via refresh token, attach new cookies to the response

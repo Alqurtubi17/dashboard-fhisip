@@ -25,8 +25,32 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const visibleMenus = filterMenuByPermissions(menuTree as any, permissionKeys)
 
+  // Branch khusus: hanya tampilkan Dashboard, Pengguguran Mata Kuliah, dan Pengaturan Akses
+  const ALLOWED_BRANCH_URLS = new Set([
+    '/dashboard',
+    '/akademik/pengguguran',
+    '/roles',
+    '/menus',
+    '/users',
+    '/api-configs',
+    '/audit',
+  ])
+
+  const scopedMenus = visibleMenus
+    .map((m) => {
+      if (m.children && m.children.length > 0) {
+        const filteredChildren = (m.children as Array<{ url?: string | null }>).filter(
+          (c) => Boolean(c.url && ALLOWED_BRANCH_URLS.has(c.url))
+        )
+        if (filteredChildren.length === 0) return null
+        return { ...m, children: filteredChildren }
+      }
+      return m.url && ALLOWED_BRANCH_URLS.has(m.url) ? m : null
+    })
+    .filter((m): m is NonNullable<typeof m> => m !== null)
+
   return (
-    <DashboardShell menus={visibleMenus as any} user={{ name: user.name, role: user.role.name }}>
+    <DashboardShell menus={scopedMenus as any} user={{ name: user.name, role: user.role.name }}>
       {children}
     </DashboardShell>
   )
