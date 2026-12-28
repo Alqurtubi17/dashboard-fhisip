@@ -161,30 +161,36 @@ export default function StudentPengguguranDetailPage() {
 
       {/* Main Status Header Card */}
       <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-extrabold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">
-                {item.nomorPengajuan}
-              </span>
-              <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-semibold border ${st.badgeBg}`}>
-                {st.label}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span className="font-bold text-slate-700">No. {item.nomorPengajuan}</span>
+              <span className="text-slate-300">&bull;</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                {isDisetujuiAkademik ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                ) : isDitolakProdi || isDitolakAkademik ? (
+                  <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                ) : (
+                  <Clock className="w-3.5 h-3.5 text-amber-600" />
+                )}
+                <span>{st.label}</span>
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
-              Pengguguran: {item.kodeMatkul} - {item.namaMatkul}
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Detail Pengajuan Pengguguran
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Periode {item.periode?.nama} • Diajukan pada {formatWIBDate(item.createdAt)}
+            <p className="text-xs text-slate-500">
+              {item.periode?.nama ? `${item.periode.nama} • ` : ''}Diajukan pada {formatWIBDate(item.createdAt)}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center shrink-0">
             <button
               type="button"
               onClick={() => setShowTemplateModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs transition active:scale-95"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>Lihat Surat Permohonan</span>
             </button>
           </div>
@@ -210,7 +216,7 @@ export default function StudentPengguguranDetailPage() {
         {/* Visual Stepper Progress Bar */}
         <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
           <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-            Alur Monitoring Persetujuan
+            Proses Persetujuan
           </p>
 
           <div className="grid grid-cols-4 gap-2 text-center text-xs">
@@ -364,26 +370,39 @@ export default function StudentPengguguranDetailPage() {
         {subItems.length > 0 && (
           <div className="space-y-2.5">
             <span className="font-bold text-slate-600 text-xs uppercase tracking-wider block">
-              Rincian Mata Kuliah Yang Diajukan ({subItems.length} MK)
+              Daftar Mata Kuliah ({subItems.length} Mata Kuliah)
             </span>
             <div className="border border-slate-200 rounded-2xl divide-y divide-slate-100 overflow-hidden">
               {subItems.map((it) => {
                 const itStatus = STATUS_MAP[it.status] || { label: it.status, badgeBg: 'bg-slate-50 text-slate-700' }
                 const itNote = it.status === 'DITOLAK_AKADEMIK' ? it.catatanAkademik : it.catatanProdi
+                const isItemRejected = it.status === 'DITOLAK_PRODI' || it.status === 'DITOLAK_AKADEMIK'
+                const isItemApproved = it.status === 'DISETUJUI_AKADEMIK' || it.status === 'DISETUJUI_PRODI'
                 return (
                   <div key={it.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white">
                     <div>
                       <div className="font-bold text-slate-900 text-xs">
-                        <span className="font-mono">{it.kodeMatkul}</span> &ndash; {it.namaMatkul} ({it.sks} SKS)
+                        {it.kodeMatkul} &ndash; {it.namaMatkul} <span className="font-normal text-slate-500">({it.sks} SKS)</span>
                       </div>
-                      {itNote && (it.status === 'DITOLAK_PRODI' || it.status === 'DITOLAK_AKADEMIK') && (
+                      {itNote && isItemRejected && (
                         <div className="text-[11px] text-rose-700 mt-0.5 font-medium">
                           Catatan Penolakan: &ldquo;{itNote}&rdquo;
                         </div>
                       )}
                     </div>
-                    <span className={`inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-semibold border shrink-0 w-fit ${itStatus.badgeBg}`}>
-                      {itStatus.label}
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold shrink-0 ${
+                        isItemRejected ? 'text-rose-700' : isItemApproved ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      {isItemRejected ? (
+                        <XCircle className="w-3.5 h-3.5" />
+                      ) : isItemApproved ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5" />
+                      )}
+                      <span>{itStatus.label}</span>
                     </span>
                   </div>
                 )
@@ -435,40 +454,40 @@ export default function StudentPengguguranDetailPage() {
           </form>
         )}
 
-        {/* Informasi Detail Mata Kuliah & Alasan */}
+        {/* Informasi Ringkasan & Alasan */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-          <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
-            <span className="font-bold text-slate-400 text-[10px] uppercase tracking-wider block">
-              Mata Kuliah Yang Diajukan
+          <div className="p-4 rounded-2xl border border-slate-200 space-y-2.5">
+            <span className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block">
+              Ringkasan Pengajuan
             </span>
-            <div>
-              <span className="text-slate-400 block text-[11px]">Kode & Nama:</span>
-              <span className="font-bold text-slate-900 text-sm">
-                {item.kodeMatkul} - {item.namaMatkul}
-              </span>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <span className="text-slate-400 block text-[11px]">Jumlah Mata Kuliah</span>
+                <span className="font-bold text-slate-900 text-sm">
+                  {subItems.length > 0 ? subItems.length : 1} Mata Kuliah
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[11px]">Total Bobot</span>
+                <span className="font-bold text-slate-900 text-sm">{item.sks} SKS</span>
+              </div>
             </div>
-            <div>
-              <span className="text-slate-400 block text-[11px]">Bobot SKS:</span>
-              <span className="font-semibold text-slate-700">{item.sks} SKS</span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[11px]">Kategori:</span>
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Non-Inti (Dapat Diajukan)
-              </span>
+            <div className="pt-1 flex items-center gap-1.5 text-emerald-700 font-semibold">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Kategori Non-Inti</span>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
-            <span className="font-bold text-slate-400 text-[10px] uppercase tracking-wider block">
+            <span className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block">
               Alasan Pengguguran
             </span>
-            <p className="text-slate-700 italic bg-slate-50 p-3 rounded-xl border border-slate-100 leading-relaxed">
-              &ldquo;{item.alasan}&rdquo;
+            <p className="text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100 leading-relaxed">
+              {item.alasan}
             </p>
             {item.lampiranNama && (
               <div className="text-[11px] text-slate-500">
-                <strong>Lampiran:</strong> {item.lampiranNama}
+                <strong>Berkas Pendukung:</strong> {item.lampiranNama}
               </div>
             )}
           </div>
