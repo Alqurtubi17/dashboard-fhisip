@@ -5,6 +5,8 @@ import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { computeParentStatus } from '@/lib/pengguguran-status'
 import { compressText, decompressText } from '@/lib/db-compress'
 
+export const dynamic = 'force-dynamic'
+
 async function getAuthenticatedStudent(req: Request) {
   let nim = req.headers.get('x-student-nim')
   if (!nim) {

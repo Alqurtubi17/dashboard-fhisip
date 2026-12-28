@@ -86,9 +86,15 @@ export default function StudentRiwayatPage() {
     setResubmitSignature(null)
     setNotice(null)
     setShowDetailModal(true)
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 8000)
     try {
       setDetailLoading(true)
-      const res = await fetch(`/api/mahasiswa/pengguguran/${item.id}`)
+      const res = await fetch(`/api/mahasiswa/pengguguran/${item.id}`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      })
+      if (!res.ok) return
       const json = await res.json()
       if (json.success && json.data) {
         setSelectedItem(json.data)
@@ -97,6 +103,7 @@ export default function StudentRiwayatPage() {
     } catch {
       // fallback to list item
     } finally {
+      clearTimeout(timer)
       setDetailLoading(false)
     }
   }
@@ -456,13 +463,6 @@ export default function StudentRiwayatPage() {
                   </div>
                 )}
 
-                {detailLoading && (
-                  <div className="flex items-center gap-2 text-slate-400">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Memuat detail terbaru...</span>
-                  </div>
-                )}
-
                 {/* Proses Persetujuan */}
                 <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
                   <p className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Proses Persetujuan</p>
@@ -663,10 +663,11 @@ export default function StudentRiwayatPage() {
                       <button
                         type="button"
                         onClick={() => setShowTemplateModal(true)}
-                        className="h-9 w-full inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold transition"
+                        disabled={detailLoading}
+                        className="h-9 w-full inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold transition disabled:opacity-60"
                       >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Lihat Surat Permohonan</span>
+                        {detailLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+                        <span>{detailLoading ? 'Menyiapkan Surat...' : 'Lihat Surat Permohonan'}</span>
                       </button>
                     </div>
                   </div>
