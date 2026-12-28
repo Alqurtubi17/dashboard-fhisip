@@ -47,7 +47,7 @@ export default function StudentDashboardPage() {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-slate-400">
         <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-3" />
-        <p className="text-xs font-semibold">Memuat dashboard mahasiswa...</p>
+        <p className="text-xs font-semibold">Memuat data...</p>
       </div>
     )
   }
@@ -61,24 +61,13 @@ export default function StudentDashboardPage() {
     <div className="space-y-6">
       {/* Student Welcome Hero Banner */}
       <div className="relative overflow-hidden bg-gradient-to-br from-[#00223A] via-[#002B49] to-[#013B63] text-white p-6 sm:p-8 rounded-3xl border border-white/10 shadow-xl shadow-blue-950/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-3 relative z-10">
-          <div className="space-y-1">
-            <span className="text-[11px] font-semibold text-amber-300 tracking-wider uppercase">Layanan Akademik Mahasiswa</span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Selamat Datang, {cleanStudentName(student?.name)}
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-3 py-1 rounded-xl bg-white/10 border border-white/10 text-white font-medium">
-              NIM: <strong className="text-amber-300">{student?.nim}</strong>
-            </span>
-            <span className="px-3 py-1 rounded-xl bg-white/10 border border-white/10 text-white font-medium">
-              {student?.prodi}
-            </span>
-            <span className="px-3 py-1 rounded-xl bg-white/10 border border-white/10 text-slate-200">
-              Semester {student?.semester}
-            </span>
-          </div>
+        <div className="space-y-2 relative z-10">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Selamat Datang, {cleanStudentName(student?.name)}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-200 font-medium">
+            NIM <strong className="text-amber-300 font-mono">{student?.nim}</strong> &bull; {student?.prodi} &bull; Semester {student?.semester}
+          </p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 relative z-10">
@@ -106,12 +95,7 @@ export default function StudentDashboardPage() {
                 <CalendarClock className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-slate-800 text-sm sm:text-base">{activePeriode.nama}</h3>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Aktif
-                  </span>
-                </div>
+                <h3 className="font-bold text-slate-800 text-sm sm:text-base">{activePeriode.nama}</h3>
                 <p className="text-xs text-slate-500">
                   Semester {activePeriode.semester} • Tahun Akademik {activePeriode.tahunAkademik}
                 </p>
@@ -119,16 +103,16 @@ export default function StudentDashboardPage() {
             </div>
 
             {/* Countdown / Stage status */}
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               {timeline?.isPengajuanOpen ? (
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                <div className="inline-flex items-center gap-1.5 text-emerald-700 text-xs font-semibold">
                   <Clock className="w-4 h-4 text-emerald-600" />
-                  <span>Pengajuan Terbuka ({timeline.daysRemainingPengajuan} Hari Lagi)</span>
+                  <span>Pengajuan dibuka ({timeline.daysRemainingPengajuan} hari lagi)</span>
                 </div>
               ) : (
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
+                <div className="inline-flex items-center gap-1.5 text-slate-500 text-xs font-semibold">
                   <Clock className="w-4 h-4" />
-                  <span>Tahap Pengajuan Ditutup</span>
+                  <span>Tahap pengajuan telah ditutup</span>
                 </div>
               )}
             </div>
@@ -143,10 +127,7 @@ export default function StudentDashboardPage() {
                   : 'bg-slate-50 border-slate-200 text-slate-600'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span>1. Pengajuan Mahasiswa</span>
-                {timeline?.isPengajuanOpen && <span className="text-[10px] text-emerald-700 uppercase">Aktif</span>}
-              </div>
+              <div>1. Pengajuan Mahasiswa</div>
               <p className="mt-1 text-[11px] font-normal text-slate-500">
                 {formatWIBDateShort(activePeriode.pengajuanStart)} s/d {formatWIBDateShort(activePeriode.pengajuanEnd)}
               </p>
@@ -159,10 +140,7 @@ export default function StudentDashboardPage() {
                   : 'bg-slate-50 border-slate-200 text-slate-600'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span>2. Verifikasi Prodi</span>
-                {timeline?.isVerifikasiProdiOpen && <span className="text-[10px] text-blue-700 uppercase">Aktif</span>}
-              </div>
+              <div>2. Verifikasi Program Studi</div>
               <p className="mt-1 text-[11px] font-normal text-slate-500">
                 {formatWIBDateShort(activePeriode.verifikasiProdiStart)} s/d {formatWIBDateShort(activePeriode.verifikasiProdiEnd)}
               </p>
@@ -175,10 +153,7 @@ export default function StudentDashboardPage() {
                   : 'bg-slate-50 border-slate-200 text-slate-600'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span>3. Keputusan Akademik</span>
-                {timeline?.isKeputusanAkademikOpen && <span className="text-[10px] text-purple-700 uppercase">Aktif</span>}
-              </div>
+              <div>3. Keputusan Akademik</div>
               <p className="mt-1 text-[11px] font-normal text-slate-500">
                 {formatWIBDateShort(activePeriode.keputusanAkademikStart)} s/d {formatWIBDateShort(activePeriode.keputusanAkademikEnd)}
               </p>
@@ -199,10 +174,10 @@ export default function StudentDashboardPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {[
-          { label: 'Total Pengajuan Saya', val: stats.total, icon: Layers, color: 'text-slate-700 bg-slate-100' },
-          { label: 'Menunggu Prodi', val: stats.menungguProdi, icon: Clock, color: 'text-amber-700 bg-amber-50' },
-          { label: 'Disetujui Prodi', val: stats.disetujuiProdi, icon: CheckCircle2, color: 'text-blue-700 bg-blue-50' },
-          { label: 'Sah Digugurkan', val: stats.disetujuiAkademik, icon: ShieldCheck, color: 'text-emerald-700 bg-emerald-50' },
+          { label: 'Total Pengajuan', val: stats.total, icon: Layers, color: 'text-slate-700 bg-slate-100' },
+          { label: 'Menunggu Program Studi', val: stats.menungguProdi, icon: Clock, color: 'text-amber-700 bg-amber-50' },
+          { label: 'Disetujui Program Studi', val: stats.disetujuiProdi, icon: CheckCircle2, color: 'text-blue-700 bg-blue-50' },
+          { label: 'Disetujui Akademik', val: stats.disetujuiAkademik, icon: ShieldCheck, color: 'text-emerald-700 bg-emerald-50' },
           { label: 'Ditolak', val: stats.ditolak, icon: XCircle, color: 'text-rose-700 bg-rose-50' },
         ].map((s) => (
           <div key={s.label} className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center justify-between">
@@ -221,8 +196,8 @@ export default function StudentDashboardPage() {
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h2 className="font-bold text-slate-800 text-sm sm:text-base">Pengajuan Terakhir Saya</h2>
-            <p className="text-xs text-slate-500">Pantau progres verifikasi pengguguran mata kuliah Anda</p>
+            <h2 className="font-bold text-slate-800 text-sm sm:text-base">Riwayat Pengajuan Terbaru</h2>
+            <p className="text-xs text-slate-500">Pantau status permohonan pengguguran mata kuliah yang telah diajukan</p>
           </div>
           <Link
             href="/portal-mahasiswa/riwayat"
@@ -238,7 +213,7 @@ export default function StudentDashboardPage() {
             <BookX className="w-8 h-8 mx-auto mb-2 text-slate-300" />
             <p className="font-semibold text-slate-600">Belum ada pengajuan pengguguran mata kuliah</p>
             <p className="text-xs text-slate-400 mt-1">
-              Gunakan tombol &quot;Ajukan Pengguguran Mata Kuliah&quot; di atas untuk memulai permohonan.
+              Silakan pilih tombol Ajukan Pengguguran Mata Kuliah di atas untuk membuat permohonan baru.
             </p>
           </div>
         ) : (
