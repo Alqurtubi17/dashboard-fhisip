@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { Printer, X, FileText } from 'lucide-react'
+import { Printer, X, FileText, Download, Loader2 } from 'lucide-react'
 import { cleanStudentName } from '@/lib/pengguguran-utils'
 
 interface SuratCourseItem {
@@ -45,6 +45,7 @@ export function SuratTemplateModal({
   const [editableUtDaerah, setEditableUtDaerah] = useState(utDaerah || '')
   const [editableMasa, setEditableMasa] = useState(masaRegistrasi || '')
   const [editableKota, setEditableKota] = useState('')
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   useEffect(() => {
     if (open) {
@@ -168,6 +169,54 @@ export function SuratTemplateModal({
     printWindow.document.close()
   }
 
+  const handleDownloadPdf = async () => {
+    try {
+      setDownloadingPdf(true)
+      const res = await fetch('/api/pengguguran/surat-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nomorPengajuan,
+          studentName,
+          nim,
+          prodiName,
+          utDaerah: editableUtDaerah.trim(),
+          masaRegistrasi: editableMasa.trim(),
+          kota: editableKota.trim(),
+          courses: displayCourses,
+          signatureData,
+          tanggal: formattedDate,
+        }),
+      })
+
+      if (!res.ok) {
+        handlePrint()
+        return
+      }
+
+      const blob = await res.blob()
+      const now = new Date()
+      const dd = String(now.getDate()).padStart(2, '0')
+      const mm = String(now.getMonth() + 1).padStart(2, '0')
+      const yyyy = now.getFullYear()
+      const cleanNim = String(nim || '').replace(/[^a-zA-Z0-9_-]/g, '')
+      const fileName = `lampiran-pengguguran-${cleanNim}-${dd}-${mm}-${yyyy}.pdf`
+
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch {
+      handlePrint()
+    } finally {
+      setDownloadingPdf(false)
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[9999999] p-4 overflow-y-auto flex items-center justify-center"
@@ -189,10 +238,23 @@ export function SuratTemplateModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs transition active:scale-95"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold whitespace-nowrap shrink-0 transition active:scale-95"
             >
               <Printer className="w-3.5 h-3.5 shrink-0" />
-              <span>Cetak / Simpan PDF</span>
+              <span>Cetak</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={downloadingPdf}
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs transition active:scale-95 disabled:opacity-60"
+            >
+              {downloadingPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+              ) : (
+                <Download className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>{downloadingPdf ? 'Menyimpan...' : 'Simpan PDF'}</span>
             </button>
             <button
               type="button"
