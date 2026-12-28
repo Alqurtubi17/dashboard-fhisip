@@ -954,17 +954,20 @@ export default function PengguguranMataKuliahPage() {
 
     try {
       setExtendModal((prev) => ({ ...prev, submitting: true }))
+      const wibIso = extendModal.newEnd.length === 16 ? `${extendModal.newEnd}:00+07:00` : extendModal.newEnd
       const res = await fetch(`/api/akademik/pengguguran/periode/${extendModal.period.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          pengajuanEnd: extendModal.newEnd,
+          pengajuanEnd: wibIso,
+          verifikasiProdiEnd: wibIso,
+          keputusanAkademikEnd: wibIso,
           alasanPerpanjangan: extendModal.reason.trim(),
         }),
       })
       const json = await res.json()
       if (json.success) {
-        showToast('Periode pengajuan berhasil diperpanjang.', 'success')
+        showToast('Batas akhir seluruh tahapan periode berhasil diperpanjang.', 'success')
         setExtendModal({ open: false, period: null, newEnd: '', reason: '', submitting: false })
         fetchPeriodes()
         fetchData()
@@ -2179,7 +2182,7 @@ export default function PengguguranMataKuliahPage() {
                             <button
                               onClick={() => {
                                 const defaultDate = p.pengajuanEnd
-                                  ? new Date(p.pengajuanEnd).toISOString().slice(0, 16)
+                                  ? new Date(new Date(p.pengajuanEnd).getTime() + 7 * 3600 * 1000).toISOString().slice(0, 16)
                                   : '2026-12-31T23:59'
                                 setExtendModal({
                                   open: true,
@@ -3199,7 +3202,7 @@ export default function PengguguranMataKuliahPage() {
             <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-ut-navy" />
-                <h3 className="font-bold text-slate-900 text-base">Perpanjang Masa Pengajuan</h3>
+                <h3 className="font-bold text-slate-900 text-base">Perpanjang Periode</h3>
               </div>
               <button
                 onClick={() => setExtendModal({ open: false, period: null, newEnd: '', reason: '', submitting: false })}
@@ -3210,17 +3213,20 @@ export default function PengguguranMataKuliahPage() {
             </div>
 
             <form onSubmit={handleExtendSubmit} className="p-5 space-y-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 space-y-1">
                 <div className="font-bold text-slate-900">{extendModal.period.nama}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  Batas pengajuan saat ini:{' '}
+                <div className="text-[11px] text-slate-500">
+                  Batas berakhir saat ini:{' '}
                   <span className="font-semibold text-slate-800">{formatWIBDate(extendModal.period.pengajuanEnd)}</span>
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  Perpanjangan ini akan menyamakan tanggal berakhir seluruh tahapan (Pengajuan, Verifikasi Prodi, dan Keputusan Akademik).
                 </div>
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Batas Tanggal & Jam Pengajuan Baru (WIB) *
+                  Batas Tanggal & Jam Berakhir Baru (WIB) *
                 </label>
                 <input
                   type="datetime-local"
