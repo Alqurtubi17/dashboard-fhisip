@@ -914,12 +914,12 @@ export default function StudentPengguguranPage() {
                   {/* Tanda Tangan Digital */}
                   <SignaturePad value={signatureData} onChange={setSignatureData} />
 
-                  {/* Pratinjau Template Surat Permohonan */}
+                  {/* Pratinjau Surat Permohonan */}
                   <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-slate-800 text-xs">Pratinjau Surat Permohonan</div>
+                      <div className="font-bold text-slate-800 text-xs">Surat Permohonan</div>
                       <div className="text-[11px] text-slate-500">
-                        Surat disusun otomatis beserta tanda tangan digital Anda dan siap ditinjau atau dicetak.
+                        Periksa kembali surat permohonan Anda sebelum dikirim atau simpan salinannya sebagai arsip.
                       </div>
                     </div>
                     <button
@@ -928,7 +928,7 @@ export default function StudentPengguguranPage() {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition shrink-0"
                     >
                       <FileText className="w-3.5 h-3.5" />
-                      <span>Lihat Template Surat</span>
+                      <span>Lihat Surat</span>
                     </button>
                   </div>
 
