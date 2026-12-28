@@ -34,14 +34,11 @@ export default function StudentPengguguranDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showTemplateModal, setShowTemplateModal] = useState(false)
-  const [uploadingSurat, setUploadingSurat] = useState(false)
   const [notice, setNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
 
   // Resubmit rejected MK state
   const [resubmitAlasan, setResubmitAlasan] = useState('')
   const [resubmitSignature, setResubmitSignature] = useState<string | null>(null)
-  const [resubmitSuratUrl, setResubmitSuratUrl] = useState('')
-  const [resubmitSuratNama, setResubmitSuratNama] = useState('')
   const [resubmitting, setResubmitting] = useState(false)
 
   useEffect(() => {
@@ -116,71 +113,6 @@ export default function StudentPengguguranDetailPage() {
   )
   const canResubmit = rejectedSubItems.length > 0 || isDitolakProdi || isDitolakAkademik
 
-  const handleUploadSuratOnly = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-    if (!isPdf) {
-      setNotice({ text: 'File surat permohonan harus berformat PDF.', type: 'error' })
-      e.target.value = ''
-      return
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setNotice({ text: 'Ukuran file surat maksimal 2 MB.', type: 'error' })
-      e.target.value = ''
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = async () => {
-      try {
-        setUploadingSurat(true)
-        const res = await fetch(`/api/mahasiswa/pengguguran/${item.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'upload-surat',
-            suratPermohonanUrl: String(reader.result || ''),
-            suratPermohonanNama: file.name,
-          }),
-        })
-        const json = await res.json()
-        if (json.success) {
-          setItem(json.data)
-          setNotice({ text: 'Surat permohonan bertanda tangan berhasil diunggah.', type: 'success' })
-        } else {
-          setNotice({ text: json.error || 'Gagal mengunggah surat.', type: 'error' })
-        }
-      } catch {
-        setNotice({ text: 'Gagal menghubungi server.', type: 'error' })
-      } finally {
-        setUploadingSurat(false)
-      }
-    }
-    reader.readAsDataURL(file)
-  }
-
-  const handleResubmitFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-    if (!isPdf) {
-      setNotice({ text: 'File surat permohonan harus berformat PDF.', type: 'error' })
-      e.target.value = ''
-      return
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setNotice({ text: 'Ukuran file surat maksimal 2 MB.', type: 'error' })
-      e.target.value = ''
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => {
-      setResubmitSuratUrl(String(reader.result || ''))
-      setResubmitSuratNama(file.name)
-    }
-    reader.readAsDataURL(file)
-  }
-
   const handleResubmitSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setNotice(null)
@@ -197,8 +129,6 @@ export default function StudentPengguguranDetailPage() {
           action: 'resubmit',
           alasan: resubmitAlasan.trim(),
           signatureData: resubmitSignature,
-          suratPermohonanUrl: resubmitSuratUrl || undefined,
-          suratPermohonanNama: resubmitSuratNama || undefined,
         }),
       })
       const json = await res.json()
@@ -255,13 +185,8 @@ export default function StudentPengguguranDetailPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition"
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Template Surat</span>
+              <span>Lihat Surat Permohonan</span>
             </button>
-            <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold cursor-pointer transition">
-              {uploadingSurat ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              <span>{item.suratPermohonanUrl ? 'Perbarui Surat (PDF)' : 'Unggah Surat TTD (PDF)'}</span>
-              <input type="file" accept=".pdf,application/pdf" onChange={handleUploadSuratOnly} className="hidden" />
-            </label>
           </div>
         </div>
 
@@ -497,13 +422,7 @@ export default function StudentPengguguranDetailPage() {
               label="Tanda Tangan Digital Mahasiswa (Wajib untuk Pengajuan Ulang) *"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer font-semibold">
-                <Upload className="w-3.5 h-3.5 text-slate-500" />
-                <span>{resubmitSuratNama || 'Unggah Surat Revisi (PDF, Opsional)'}</span>
-                <input type="file" accept=".pdf,application/pdf" onChange={handleResubmitFile} className="hidden" />
-              </label>
-
+            <div className="flex justify-end pt-1">
               <button
                 type="submit"
                 disabled={resubmitting}

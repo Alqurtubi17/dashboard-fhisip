@@ -234,8 +234,6 @@ export default function StudentPengguguranPage() {
     setLampiranNama('')
     setLampiranUrl('')
     setSignatureData(null)
-    setSuratPermohonanUrl('')
-    setSuratPermohonanNama('')
     setSubmitError(null)
     setShowApplyModal(true)
   }
@@ -257,32 +255,8 @@ export default function StudentPengguguranPage() {
     setLampiranNama('')
     setLampiranUrl('')
     setSignatureData(null)
-    setSuratPermohonanUrl('')
-    setSuratPermohonanNama('')
     setSubmitError(null)
     setShowApplyModal(true)
-  }
-
-  const handleFileUploadSurat = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-    if (!isPdf) {
-      setSubmitError('File surat permohonan harus berformat PDF.')
-      e.target.value = ''
-      return
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setSubmitError('Ukuran file surat maksimal 2 MB.')
-      e.target.value = ''
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => {
-      setSuratPermohonanUrl(String(reader.result || ''))
-      setSuratPermohonanNama(file.name)
-    }
-    reader.readAsDataURL(file)
   }
 
   const handleFileUploadLampiran = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -323,8 +297,6 @@ export default function StudentPengguguranPage() {
           lampiranNama: lampiranNama.trim() || undefined,
           lampiranUrl: lampiranUrl.trim() || undefined,
           signatureData,
-          suratPermohonanUrl: suratPermohonanUrl || undefined,
-          suratPermohonanNama: suratPermohonanNama || undefined,
           totalSksDitempuh,
           ipkSaatPengajuan: student?.ipk,
         }),
@@ -942,37 +914,22 @@ export default function StudentPengguguranPage() {
                   {/* Tanda Tangan Digital */}
                   <SignaturePad value={signatureData} onChange={setSignatureData} />
 
-                  {/* Template Surat & Upload Surat */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-slate-800 text-xs">Formulir &amp; Unggah Surat Permohonan</div>
-                        <div className="text-[11px] text-slate-500">
-                          Pratinjau / cetak surat bertanda tangan, lalu unggah file surat berformat PDF jika sudah siap.
-                        </div>
+                  {/* Pratinjau Template Surat Permohonan */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-slate-800 text-xs">Pratinjau Surat Permohonan</div>
+                      <div className="text-[11px] text-slate-500">
+                        Surat disusun otomatis beserta tanda tangan digital Anda dan siap ditinjau atau dicetak.
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowTemplateModal(true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Lihat Template Surat</span>
-                      </button>
                     </div>
-
-                    <div>
-                      <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer font-semibold transition">
-                        <Upload className="w-3.5 h-3.5 text-slate-500" />
-                        <span>{suratPermohonanNama ? `Terpilih: ${suratPermohonanNama}` : 'Unggah Surat Permohonan (PDF, Maks. 2MB)'}</span>
-                        <input
-                          type="file"
-                          accept=".pdf,application/pdf"
-                          onChange={handleFileUploadSurat}
-                          className="hidden"
-                        />
-                      </label>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplateModal(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition shrink-0"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Lihat Template Surat</span>
+                    </button>
                   </div>
 
                   {/* Berkas Pendukung Tambahan (Opsional) */}

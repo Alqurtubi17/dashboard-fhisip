@@ -32,9 +32,11 @@ import {
   ArchiveRestore,
   RotateCcw,
   Trash2,
+  FileText,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
 import { PageBanner } from '@/components/ui/page-banner'
+import { SuratTemplateModal } from '@/components/pengguguran/surat-template-modal'
 import {
   PRODI_OPTIONS,
   STATUS_MAP,
@@ -179,6 +181,7 @@ export default function PengguguranMataKuliahPage() {
 
   // Modals state
   const [showDetailModal, setShowDetailModal] = useState(false)
+  const [showSuratModal, setShowSuratModal] = useState(false)
   const [showActionModal, setShowActionModal] = useState(false)
   const [selectedItem, setSelectedItem] = useState<PengajuanItem | null>(null)
   const [actionType, setActionType] = useState<'PRODI' | 'AKADEMIK'>('PRODI')
@@ -2622,32 +2625,42 @@ export default function PengguguranMataKuliahPage() {
                 <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex flex-wrap items-center justify-between gap-4">
                   {selectedItem.signatureData && (
                     <div>
-                      <span className="font-bold text-slate-700 block mb-1">Tanda Tangan Digital Mahasiswa:</span>
+                      <span className="font-bold text-slate-700 block mb-1.5">Tanda Tangan Digital Mahasiswa:</span>
                       <img src={selectedItem.signatureData} alt="TTD Mahasiswa" className="h-14 bg-white border border-slate-200 rounded-lg p-1 object-contain" />
                     </div>
                   )}
-                  {selectedItem.suratPermohonanUrl && (
-                    <div>
-                      <span className="font-bold text-slate-700 block mb-1">Surat Permohonan Terunggah:</span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openPdfDataUrl(selectedItem.suratPermohonanUrl!)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Buka PDF</span>
-                        </button>
-                        <a
-                          href={selectedItem.suratPermohonanUrl}
-                          download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
-                        >
-                          <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat.pdf'})</span>
-                        </a>
-                      </div>
+                  <div>
+                    <span className="font-bold text-slate-700 block mb-1.5">Surat Permohonan:</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowSuratModal(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Lihat Surat Permohonan</span>
+                      </button>
+                      {selectedItem.suratPermohonanUrl && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openPdfDataUrl(selectedItem.suratPermohonanUrl!)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Buka PDF</span>
+                          </button>
+                          <a
+                            href={selectedItem.suratPermohonanUrl}
+                            download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
+                          >
+                            <span>Unduh</span>
+                          </a>
+                        </>
+                      )}
                     </div>
-                  )}
+                  </div>
                   {(selectedItem.lampiranUrl || selectedItem.lampiranNama) && (
                     <div>
                       <span className="font-bold text-slate-700 block mb-1">Berkas Pendukung Tambahan:</span>
@@ -2754,32 +2767,42 @@ export default function PengguguranMataKuliahPage() {
                 <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex flex-wrap items-center justify-between gap-4">
                   {selectedItem.signatureData && (
                     <div>
-                      <span className="font-bold text-slate-700 block mb-1">Tanda Tangan Digital Mahasiswa:</span>
+                      <span className="font-bold text-slate-700 block mb-1.5">Tanda Tangan Digital Mahasiswa:</span>
                       <img src={selectedItem.signatureData} alt="TTD Mahasiswa" className="h-14 bg-white border border-slate-200 rounded-lg p-1 object-contain" />
                     </div>
                   )}
-                  {selectedItem.suratPermohonanUrl && (
-                    <div>
-                      <span className="font-bold text-slate-700 block mb-1">Surat Permohonan Terunggah:</span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openPdfDataUrl(selectedItem.suratPermohonanUrl!)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Buka PDF</span>
-                        </button>
-                        <a
-                          href={selectedItem.suratPermohonanUrl}
-                          download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
-                        >
-                          <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat.pdf'})</span>
-                        </a>
-                      </div>
+                  <div>
+                    <span className="font-bold text-slate-700 block mb-1.5">Surat Permohonan:</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowSuratModal(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Lihat Surat Permohonan</span>
+                      </button>
+                      {selectedItem.suratPermohonanUrl && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openPdfDataUrl(selectedItem.suratPermohonanUrl!)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Buka PDF</span>
+                          </button>
+                          <a
+                            href={selectedItem.suratPermohonanUrl}
+                            download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
+                          >
+                            <span>Unduh</span>
+                          </a>
+                        </>
+                      )}
                     </div>
-                  )}
+                  </div>
                   {(selectedItem.lampiranUrl || selectedItem.lampiranNama) && (
                     <div>
                       <span className="font-bold text-slate-700 block mb-1">Berkas Pendukung Tambahan:</span>
@@ -3766,6 +3789,27 @@ export default function PengguguranMataKuliahPage() {
           </div>
         </div>,
         document.body
+      )}
+
+      {/* Modal Template Surat Permohonan untuk Admin / Akademik / Prodi */}
+      {selectedItem && (
+        <SuratTemplateModal
+          open={showSuratModal}
+          onClose={() => setShowSuratModal(false)}
+          nomorPengajuan={selectedItem.nomorPengajuan}
+          studentName={selectedItem.namaMahasiswa}
+          nim={selectedItem.nim}
+          prodiName={selectedItem.prodiName}
+          masaRegistrasi={selectedItem.periode?.semester}
+          courses={
+            Array.isArray(selectedItem.items) && selectedItem.items.length > 0
+              ? selectedItem.items
+                  .filter((it: any) => it.status !== 'DITOLAK_PRODI' && it.status !== 'DITOLAK_AKADEMIK')
+                  .map((it: any) => ({ kodeMatkul: it.kodeMatkul, namaMatkul: it.namaMatkul, sks: it.sks }))
+              : [{ kodeMatkul: selectedItem.kodeMatkul, namaMatkul: selectedItem.namaMatkul, sks: selectedItem.sks }]
+          }
+          signatureData={selectedItem.signatureData}
+        />
       )}
 
       {/* Floating Toast Notification Container (createPortal document.body) */}
