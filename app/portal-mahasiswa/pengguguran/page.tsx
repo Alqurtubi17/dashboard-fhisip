@@ -216,6 +216,8 @@ export default function StudentPengguguranPage() {
     return selectedCourses.reduce((sum, c) => sum + (c.sks || 0), 0)
   }, [selectedCourses])
 
+  const DEFAULT_ALASAN_TEMPLATE = 'Mengajukan pengguguran mata kuliah untuk memperbaiki IPK.'
+
   // Open apply dialog for single course
   const handleOpenApplySingle = (course: AcademicCourse & { policyBlocked?: boolean }) => {
     if (isBlockedByIpkSemester) {
@@ -230,7 +232,7 @@ export default function StudentPengguguranPage() {
       return
     }
     setSelectedCourses([course])
-    setAlasan('')
+    setAlasan(DEFAULT_ALASAN_TEMPLATE)
     setLampiranNama('')
     setLampiranUrl('')
     setSignatureData(null)
@@ -251,7 +253,7 @@ export default function StudentPengguguranPage() {
       showNotice('Pilih minimal 1 mata kuliah non-inti untuk diajukan.', 'error')
       return
     }
-    setAlasan('')
+    setAlasan(DEFAULT_ALASAN_TEMPLATE)
     setLampiranNama('')
     setLampiranUrl('')
     setSignatureData(null)
