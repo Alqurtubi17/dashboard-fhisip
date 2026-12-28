@@ -798,10 +798,10 @@ export default function StudentPengguguranPage() {
           }}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95"
+            className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 my-auto max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-2xl bg-blue-50 text-blue-600">
                   <BookX className="w-5 h-5" />
@@ -810,7 +810,7 @@ export default function StudentPengguguranPage() {
                   <h3 className="font-bold text-slate-900 text-base">
                     Formulir Pengajuan Pengguguran {selectedCourses.length > 1 ? `(${selectedCourses.length} Mata Kuliah)` : ''}
                   </h3>
-                  <p className="text-xs text-slate-500">Lengkapi alasan pengajuan untuk verifikasi Program Studi</p>
+                  <p className="text-xs text-slate-500">Lengkapi alasan pengajuan dan tanda tangan untuk verifikasi Program Studi</p>
                 </div>
               </div>
               <button
@@ -821,7 +821,7 @@ export default function StudentPengguguranPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmitPengajuan} className="p-6 space-y-4 text-xs overflow-y-auto">
+            <form onSubmit={handleSubmitPengajuan} className="p-4 sm:p-6 space-y-4 text-xs overflow-y-auto">
               {submitError && (
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -829,153 +829,159 @@ export default function StudentPengguguranPage() {
                 </div>
               )}
 
-              {/* Data Mahasiswa (Otomatis) */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                <span className="font-bold text-[10px] text-slate-400 uppercase tracking-wider block">
-                  Identitas Pengaju
-                </span>
-                <div className="font-bold text-slate-800 text-sm">{cleanStudentName(student?.name)}</div>
-                <div className="text-slate-600">NIM: {student?.nim}</div>
-                <div className="text-slate-600">
-                  {student?.prodi}
-                  {student?.prodiCode && <span className="ml-1 text-slate-500 font-medium">({student.prodiCode})</span>}
-                </div>
-              </div>
-
-              {/* Data Mata Kuliah yang Dipilih */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-[10px] text-blue-700 uppercase tracking-wider">
-                    Mata Kuliah Yang Diajukan ({selectedCourses.length} MK • Total {totalSelectedSks} SKS)
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-600 text-white">
-                    Non-Inti (Dapat Diajukan)
-                  </span>
-                </div>
-
-                <div className="max-h-52 overflow-y-auto space-y-2 pr-1 divide-y divide-slate-100">
-                  {selectedCourses.map((c) => (
-                    <div
-                      key={c.kode_mk}
-                      className="pt-2 first:pt-0 p-3 rounded-2xl bg-blue-50/60 border border-blue-200 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 text-xs">
-                          {c.kode_mk} - {c.nama_mk}
-                        </div>
-                        <div className="text-[11px] text-slate-600 mt-0.5">
-                          Bobot: <strong>{c.sks} SKS</strong>
-                          {c.grade && c.grade !== '-' && (
-                            <> • Nilai: <strong className="text-slate-900 font-mono">{c.grade}</strong></>
-                          )}
-                          {c.masa && c.masa !== '-' && (
-                            <> • Masa: <strong className="text-slate-900 font-mono">{c.masa}</strong></>
-                          )}
-                          {c.isKesetaraan && (
-                            <> • <span className="text-purple-700 font-semibold">{c.kesetaraanKet || 'Kesetaraan'}</span></>
-                          )}
-                        </div>
-                      </div>
-                      {selectedCourses.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCourses((prev) => prev.filter((item) => item.kode_mk !== c.kode_mk))}
-                          className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
-                          title="Hapus mata kuliah ini dari pengajuan"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Input Alasan */}
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Alasan Pengajuan Pengguguran *
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="Tuliskan alasan akademik atau administrasi secara jelas mengapa mata kuliah ini diajukan untuk digugurkan..."
-                  value={alasan}
-                  onChange={(e) => setAlasan(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-              </div>
-
-              {/* Tanda Tangan Digital */}
-              <SignaturePad value={signatureData} onChange={setSignatureData} />
-
-              {/* Template Surat & Upload Surat */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="font-bold text-slate-800 text-xs">Template &amp; Unggah Surat Permohonan</div>
-                    <div className="text-[11px] text-slate-500">
-                      Pratinjau / cetak surat bertanda tangan, lalu unggah file surat (PDF/Gambar) jika sudah siap.
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                {/* Kolom Kiri: Identitas, Daftar Mata Kuliah, & Alasan */}
+                <div className="space-y-4">
+                  {/* Data Mahasiswa (Otomatis) */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-0.5">
+                    <span className="font-bold text-[10px] text-slate-400 uppercase tracking-wider block">
+                      Identitas Pengaju
+                    </span>
+                    <div className="font-bold text-slate-800 text-sm">{cleanStudentName(student?.name)}</div>
+                    <div className="text-slate-600">
+                      NIM: <span className="font-mono font-semibold">{student?.nim}</span> &bull; {student?.prodi}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowTemplateModal(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Lihat Template Surat</span>
-                  </button>
-                </div>
 
-                <div>
-                  <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer font-semibold transition">
-                    <Upload className="w-3.5 h-3.5 text-slate-500" />
-                    <span>{suratPermohonanNama ? `Terpilih: ${suratPermohonanNama}` : 'Unggah Surat Permohonan (PDF / Gambar, Maks 2MB)'}</span>
-                    <input
-                      type="file"
-                      accept=".pdf,image/*"
-                      onChange={handleFileUploadSurat}
-                      className="hidden"
+                  {/* Data Mata Kuliah yang Dipilih */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[10px] text-blue-700 uppercase tracking-wider">
+                        Mata Kuliah Diajukan ({selectedCourses.length} MK &bull; Total {totalSelectedSks} SKS)
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Non-Inti
+                      </span>
+                    </div>
+
+                    <div className="max-h-44 overflow-y-auto space-y-2 pr-1">
+                      {selectedCourses.map((c) => (
+                        <div
+                          key={c.kode_mk}
+                          className="p-3 rounded-2xl bg-blue-50/60 border border-blue-200 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 text-xs">
+                              {c.kode_mk} &ndash; {c.nama_mk}
+                            </div>
+                            <div className="text-[11px] text-slate-600 mt-0.5">
+                              Bobot: <strong>{c.sks} SKS</strong>
+                              {c.grade && c.grade !== '-' && (
+                                <> &bull; Nilai: <strong className="text-slate-900 font-mono">{c.grade}</strong></>
+                              )}
+                              {c.masa && c.masa !== '-' && (
+                                <> &bull; Masa: <strong className="text-slate-900 font-mono">{c.masa}</strong></>
+                              )}
+                              {c.isKesetaraan && (
+                                <> &bull; <span className="text-slate-600 font-medium">{c.kesetaraanKet || 'Kesetaraan'}</span></>
+                              )}
+                            </div>
+                          </div>
+                          {selectedCourses.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedCourses((prev) => prev.filter((item) => item.kode_mk !== c.kode_mk))}
+                              className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
+                              title="Hapus mata kuliah ini dari pengajuan"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Input Alasan */}
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Alasan Pengajuan Pengguguran *
+                    </label>
+                    <textarea
+                      rows={4}
+                      required
+                      placeholder="Tuliskan alasan akademik atau administrasi secara jelas mengapa mata kuliah ini diajukan untuk digugurkan..."
+                      value={alasan}
+                      onChange={(e) => setAlasan(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
-                  </label>
+                  </div>
                 </div>
-              </div>
 
-              {/* Lampiran Pendukung (Opsional) */}
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Keterangan Lampiran Pendukung (Opsional)
-                </label>
-                <div className="relative">
-                  <Paperclip className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Contoh: Surat Rekomendasi / Transkrip Sementara (jika ada)"
-                    value={lampiranNama}
-                    onChange={(e) => setLampiranNama(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
+                {/* Kolom Kanan: Tanda Tangan, Template & Upload Surat, Lampiran */}
+                <div className="space-y-4">
+                  {/* Tanda Tangan Digital */}
+                  <SignaturePad value={signatureData} onChange={setSignatureData} />
+
+                  {/* Template Surat & Upload Surat */}
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-800 text-xs">Formulir &amp; Unggah Surat Permohonan</div>
+                        <div className="text-[11px] text-slate-500">
+                          Pratinjau / cetak surat bertanda tangan, lalu unggah file surat (PDF/Gambar) jika sudah siap.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowTemplateModal(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Lihat Template Surat</span>
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer font-semibold transition">
+                        <Upload className="w-3.5 h-3.5 text-slate-500" />
+                        <span>{suratPermohonanNama ? `Terpilih: ${suratPermohonanNama}` : 'Unggah Surat Permohonan (PDF / Gambar, Maks 2MB)'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,image/*"
+                          onChange={handleFileUploadSurat}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Lampiran Pendukung (Opsional) */}
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Keterangan Lampiran Pendukung (Opsional)
+                    </label>
+                    <div className="relative">
+                      <Paperclip className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Contoh: Surat Rekomendasi / Transkrip Sementara (jika ada)"
+                        value={lampiranNama}
+                        onChange={(e) => setLampiranNama(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
               {/* Actions */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowApplyModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold transition"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold transition text-center"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md transition"
+                  className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md transition"
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
-                    Kirim Pengajuan {selectedCourses.length > 1 ? `(${selectedCourses.length} MK) ` : ''}ke Prodi
+                    Kirim Pengajuan {selectedCourses.length > 1 ? `(${selectedCourses.length} MK) ` : ''}ke Program Studi
                   </span>
                 </button>
               </div>
