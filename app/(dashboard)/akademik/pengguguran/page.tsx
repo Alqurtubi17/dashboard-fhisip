@@ -185,11 +185,32 @@ export default function PengguguranMataKuliahPage() {
     submitting: false,
   })
 
+  // Selection state (Multi-select checkboxes)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+
+  // Bulk Approve/Reject Modal state
+  const [bulkActionModal, setBulkActionModal] = useState<{
+    open: boolean
+    type: 'PRODI' | 'AKADEMIK'
+    decision: 'SETUJU' | 'TOLAK'
+    ids: string[]
+    notes: string
+    submitting: boolean
+  }>({
+    open: false,
+    type: 'PRODI',
+    decision: 'SETUJU',
+    ids: [],
+    notes: '',
+    submitting: false,
+  })
+
   // Archive / Restore / Delete Modal state
   const [archiveModal, setArchiveModal] = useState<{
     open: boolean
     item: PengajuanItem | null
     isBatchAll: boolean
+    selectedBatchIds?: string[]
     isRestore?: boolean
     isPermanentDelete?: boolean
     submitting: boolean
@@ -197,6 +218,7 @@ export default function PengguguranMataKuliahPage() {
     open: false,
     item: null,
     isBatchAll: false,
+    selectedBatchIds: [],
     isRestore: false,
     isPermanentDelete: false,
     submitting: false,
@@ -304,6 +326,7 @@ export default function PengguguranMataKuliahPage() {
 
       if (json.success) {
         setItems(json.data)
+        setSelectedIds([])
         setTotalItems(json.meta.total)
         setSummary(json.summary)
         setActivePeriode(json.activePeriode)
@@ -319,6 +342,7 @@ export default function PengguguranMataKuliahPage() {
 
   const handleTabChange = (newTab: 'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'arsip' | 'periode-master') => {
     setActiveTab(newTab)
+    setSelectedIds([])
     setPage(1)
   }
 
@@ -581,10 +605,110 @@ export default function PengguguranMataKuliahPage() {
       open: true,
       item,
       isBatchAll: false,
+      selectedBatchIds: [],
       isRestore: false,
       isPermanentDelete: true,
       submitting: false,
     })
+  }
+
+  const handleBatchArchiveSelectedConfirm = (ids: string[]) => {
+    setArchiveModal({
+      open: true,
+      item: null,
+      isBatchAll: false,
+      selectedBatchIds: ids,
+      isRestore: false,
+      isPermanentDelete: false,
+      submitting: false,
+    })
+  }
+
+  const handleBatchRestoreSelectedConfirm = (ids: string[]) => {
+    setArchiveModal({
+      open: true,
+      item: null,
+      isBatchAll: false,
+      selectedBatchIds: ids,
+      isRestore: true,
+      isPermanentDelete: false,
+      submitting: false,
+    })
+  }
+
+  const handleBatchDeleteSelectedConfirm = (ids: string[]) => {
+    setArchiveModal({
+      open: true,
+      item: null,
+      isBatchAll: false,
+      selectedBatchIds: ids,
+      isRestore: false,
+      isPermanentDelete: true,
+      submitting: false,
+    })
+  }
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const toggleSelectAll = (visibleItems: PengajuanItem[]) => {
+    const visibleIds = visibleItems.map((it) => it.id)
+    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id))
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)))
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])))
+    }
+  }
+
+  const isAllVisibleSelected = (visibleItems: PengajuanItem[]) => {
+    return visibleItems.length > 0 && visibleItems.every((it) => selectedIds.includes(it.id))
+  }
+
+  const openBulkActionDialog = (type: 'PRODI' | 'AKADEMIK', decision: 'SETUJU' | 'TOLAK', ids: string[]) => {
+    setBulkActionModal({
+      open: true,
+      type,
+      decision,
+      ids,
+      notes: '',
+      submitting: false,
+    })
+  }
+
+  const handleBulkActionSubmit = async () => {
+    if (bulkActionModal.decision === 'TOLAK' && bulkActionModal.notes.trim().length < 5) {
+      showToast('Alasan penolakan wajib dicantumkan (minimal 5 karakter).', 'error')
+      return
+    }
+    try {
+      setBulkActionModal((prev) => ({ ...prev, submitting: true }))
+      const action = bulkActionModal.type === 'PRODI' ? 'batch-verifikasi-prodi' : 'batch-keputusan-akademik'
+      const res = await fetch('/api/akademik/pengguguran', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          ids: bulkActionModal.ids,
+          keputusan: bulkActionModal.decision,
+          catatan: bulkActionModal.notes.trim(),
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        showToast(json.error || 'Gagal memproses pengajuan terpilih.', 'error')
+        return
+      }
+      showToast(json.message || 'Pengajuan terpilih berhasil diproses.', 'success')
+      setBulkActionModal({ open: false, type: 'PRODI', decision: 'SETUJU', ids: [], notes: '', submitting: false })
+      setSelectedIds([])
+      fetchData()
+    } catch {
+      showToast('Terjadi kesalahan koneksi saat memproses pengajuan.', 'error')
+    } finally {
+      setBulkActionModal((prev) => ({ ...prev, submitting: false }))
+    }
   }
 
   const handleArchiveAllConfirm = () => {
@@ -592,6 +716,7 @@ export default function PengguguranMataKuliahPage() {
       open: true,
       item: null,
       isBatchAll: true,
+      selectedBatchIds: [],
       isRestore: false,
       isPermanentDelete: false,
       submitting: false,
@@ -601,7 +726,30 @@ export default function PengguguranMataKuliahPage() {
   const handleArchiveSubmit = async () => {
     try {
       setArchiveModal((prev) => ({ ...prev, submitting: true }))
-      if (archiveModal.isPermanentDelete && archiveModal.item) {
+      if (archiveModal.selectedBatchIds && archiveModal.selectedBatchIds.length > 0) {
+        const action = archiveModal.isPermanentDelete
+          ? 'delete-selected'
+          : archiveModal.isRestore
+          ? 'restore-selected'
+          : 'archive-selected'
+        const res = await fetch('/api/akademik/pengguguran', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            ids: archiveModal.selectedBatchIds,
+          }),
+        })
+        const json = await res.json()
+        if (json.success) {
+          showToast(json.message || 'Operasi massal berhasil dijalankan.', 'success')
+          setArchiveModal({ open: false, item: null, isBatchAll: false, selectedBatchIds: [], isRestore: false, isPermanentDelete: false, submitting: false })
+          setSelectedIds([])
+          fetchData()
+        } else {
+          showToast(json.error || 'Gagal memproses pengajuan terpilih', 'error')
+        }
+      } else if (archiveModal.isPermanentDelete && archiveModal.item) {
         const res = await fetch(`/api/akademik/pengguguran/${archiveModal.item.id}?permanent=true`, {
           method: 'DELETE',
         })
@@ -1120,11 +1268,97 @@ export default function PengguguranMataKuliahPage() {
             </div>
           </div>
 
+          {/* Bulk Action Bar (Tab Semua) */}
+          {selectedIds.length > 0 && (() => {
+            const selectedItems = items.filter((it) => selectedIds.includes(it.id))
+            const prodiEligibleIds = selectedItems.filter((it) => it.status === 'MENUNGGU_VERIFIKASI_PRODI').map((it) => it.id)
+            const akademikEligibleIds = selectedItems.filter((it) => it.status === 'DISETUJUI_PRODI').map((it) => it.id)
+            const archiveEligibleIds = selectedItems
+              .filter((it) => ['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'].includes(it.status))
+              .map((it) => it.id)
+
+            return (
+              <div className="px-4 py-2.5 bg-blue-50/90 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="font-semibold text-blue-950 flex items-center gap-2">
+                  <span>{selectedIds.length} pengajuan dipilih</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([])}
+                    className="text-[11px] text-blue-700 hover:underline font-medium"
+                  >
+                    Batal Pilih
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {canVerifyProdi && prodiEligibleIds.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openBulkActionDialog('PRODI', 'SETUJU', prodiEligibleIds)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-2xs transition"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Setujui Prodi ({prodiEligibleIds.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openBulkActionDialog('PRODI', 'TOLAK', prodiEligibleIds)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-2xs transition"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Tolak Prodi ({prodiEligibleIds.length})</span>
+                      </button>
+                    </>
+                  )}
+                  {canDecideAkademik && akademikEligibleIds.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openBulkActionDialog('AKADEMIK', 'SETUJU', akademikEligibleIds)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-2xs transition"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Setujui Akhir ({akademikEligibleIds.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openBulkActionDialog('AKADEMIK', 'TOLAK', akademikEligibleIds)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-2xs transition"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Tolak Akademik ({akademikEligibleIds.length})</span>
+                      </button>
+                    </>
+                  )}
+                  {archiveEligibleIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleBatchArchiveSelectedConfirm(archiveEligibleIds)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-2xs transition"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      <span>Arsipkan ({archiveEligibleIds.length})</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )
+          })()}
+
           {/* Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[800px]">
+            <table className="w-full text-xs text-left min-w-[840px]">
               <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                 <tr>
+                  <th className="pl-4 pr-2 py-3 w-10">
+                    <input
+                      type="checkbox"
+                      checked={isAllVisibleSelected(items)}
+                      onChange={() => toggleSelectAll(items)}
+                      className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
+                      aria-label="Pilih semua pengajuan"
+                    />
+                  </th>
                   <th className="px-4 py-3">No. Pengajuan</th>
                   <th className="px-4 py-3">Mahasiswa</th>
                   <th className="px-4 py-3">Program Studi</th>
@@ -1138,14 +1372,14 @@ export default function PengguguranMataKuliahPage() {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-12 text-slate-400">
+                    <td colSpan={9} className="text-center py-12 text-slate-400">
                       <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-ut-navy" />
                       <span>Memuat data pengajuan...</span>
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-12 text-slate-400">
+                    <td colSpan={9} className="text-center py-12 text-slate-400">
                       <BookX className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                       <p className="font-semibold text-slate-600">Belum ada pengajuan pengguguran mata kuliah</p>
                       <p className="text-xs text-slate-400 mt-1">
@@ -1159,9 +1393,19 @@ export default function PengguguranMataKuliahPage() {
                       label: item.status,
                       badgeBg: 'bg-slate-50 text-slate-700 border-slate-200',
                     }
+                    const isChecked = selectedIds.includes(item.id)
 
                     return (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                      <tr key={item.id} className={`transition ${isChecked ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}>
+                        <td className="pl-4 pr-2 py-3">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectId(item.id)}
+                            className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
+                            aria-label={`Pilih ${item.nomorPengajuan}`}
+                          />
+                        </td>
                         <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
                         <td className="px-4 py-3">
                           <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
@@ -1247,10 +1491,51 @@ export default function PengguguranMataKuliahPage() {
           </div>
 
           <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
+            {selectedIds.length > 0 && (() => {
+              const selectedProdiIds = prodiPendingItems.filter((it) => selectedIds.includes(it.id)).map((it) => it.id)
+              if (selectedProdiIds.length === 0) return null
+              return (
+                <div className="px-4 py-2.5 bg-amber-50/90 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="font-semibold text-amber-950 flex items-center gap-2">
+                    <span>{selectedProdiIds.length} pengajuan terpilih untuk verifikasi Prodi</span>
+                    <button type="button" onClick={() => setSelectedIds([])} className="text-[11px] text-amber-800 hover:underline font-medium">
+                      Batal Pilih
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openBulkActionDialog('PRODI', 'SETUJU', selectedProdiIds)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-2xs transition"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Setujui Terpilih ({selectedProdiIds.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openBulkActionDialog('PRODI', 'TOLAK', selectedProdiIds)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-2xs transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tolak Terpilih ({selectedProdiIds.length})</span>
+                    </button>
+                  </div>
+                </div>
+              )
+            })()}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[800px]">
+              <table className="w-full text-xs text-left min-w-[840px]">
                 <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                   <tr>
+                    <th className="pl-4 pr-2 py-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={isAllVisibleSelected(prodiPendingItems)}
+                        onChange={() => toggleSelectAll(prodiPendingItems)}
+                        className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
+                        aria-label="Pilih semua pengajuan verifikasi prodi"
+                      />
+                    </th>
                     <th className="px-4 py-3">No. Pengajuan</th>
                     <th className="px-4 py-3">Mahasiswa</th>
                     <th className="px-4 py-3">Prodi</th>
@@ -1262,14 +1547,24 @@ export default function PengguguranMataKuliahPage() {
                 <tbody className="divide-y divide-slate-100">
                   {prodiPendingItems.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-12 text-slate-400">
+                      <td colSpan={7} className="text-center py-12 text-slate-400">
                         <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500" />
                         <p className="font-semibold text-slate-600">Tidak ada pengajuan yang menunggu verifikasi Prodi saat ini.</p>
                       </td>
                     </tr>
                   ) : (
-                    prodiPendingItems.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                    prodiPendingItems.map((item) => {
+                      const isChecked = selectedIds.includes(item.id)
+                      return (
+                      <tr key={item.id} className={`transition ${isChecked ? 'bg-amber-50/50' : 'hover:bg-slate-50/80'}`}>
+                        <td className="pl-4 pr-2 py-3">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectId(item.id)}
+                            className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
+                          />
+                        </td>
                         <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
                         <td className="px-4 py-3">
                           <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
@@ -1309,7 +1604,8 @@ export default function PengguguranMataKuliahPage() {
                           </div>
                         </td>
                       </tr>
-                    ))
+                      )
+                    })
                   )}
                 </tbody>
               </table>
@@ -1333,10 +1629,51 @@ export default function PengguguranMataKuliahPage() {
           </div>
 
           <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
+            {selectedIds.length > 0 && (() => {
+              const selectedAkademikIds = akademikPendingItems.filter((it) => selectedIds.includes(it.id)).map((it) => it.id)
+              if (selectedAkademikIds.length === 0) return null
+              return (
+                <div className="px-4 py-2.5 bg-blue-50/90 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="font-semibold text-blue-950 flex items-center gap-2">
+                    <span>{selectedAkademikIds.length} pengajuan terpilih untuk keputusan Akademik</span>
+                    <button type="button" onClick={() => setSelectedIds([])} className="text-[11px] text-blue-700 hover:underline font-medium">
+                      Batal Pilih
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openBulkActionDialog('AKADEMIK', 'SETUJU', selectedAkademikIds)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-2xs transition"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Setujui Akhir Terpilih ({selectedAkademikIds.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openBulkActionDialog('AKADEMIK', 'TOLAK', selectedAkademikIds)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-2xs transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tolak Terpilih ({selectedAkademikIds.length})</span>
+                    </button>
+                  </div>
+                </div>
+              )
+            })()}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[800px]">
+              <table className="w-full text-xs text-left min-w-[840px]">
                 <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                   <tr>
+                    <th className="pl-4 pr-2 py-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={isAllVisibleSelected(akademikPendingItems)}
+                        onChange={() => toggleSelectAll(akademikPendingItems)}
+                        className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
+                        aria-label="Pilih semua pengajuan keputusan akademik"
+                      />
+                    </th>
                     <th className="px-4 py-3">No. Pengajuan</th>
                     <th className="px-4 py-3">Mahasiswa</th>
                     <th className="px-4 py-3">Prodi</th>
@@ -1348,14 +1685,24 @@ export default function PengguguranMataKuliahPage() {
                 <tbody className="divide-y divide-slate-100">
                   {akademikPendingItems.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center py-12 text-slate-400">
+                      <td colSpan={7} className="text-center py-12 text-slate-400">
                         <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500" />
                         <p className="font-semibold text-slate-600">Tidak ada pengajuan yang menunggu keputusan Akademik saat ini.</p>
                       </td>
                     </tr>
                   ) : (
-                    akademikPendingItems.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                    akademikPendingItems.map((item) => {
+                      const isChecked = selectedIds.includes(item.id)
+                      return (
+                      <tr key={item.id} className={`transition ${isChecked ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}>
+                        <td className="pl-4 pr-2 py-3">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectId(item.id)}
+                            className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
+                          />
+                        </td>
                         <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
                         <td className="px-4 py-3">
                           <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
@@ -1401,7 +1748,8 @@ export default function PengguguranMataKuliahPage() {
                           </div>
                         </td>
                       </tr>
-                    ))
+                      )
+                    })
                   )}
                 </tbody>
               </table>
@@ -1486,11 +1834,54 @@ export default function PengguguranMataKuliahPage() {
               </button>
             </div>
 
+            {/* Bulk Action Bar (Tab Arsip) */}
+            {selectedIds.length > 0 && (() => {
+              const selectedArsipIds = items.filter((it) => selectedIds.includes(it.id)).map((it) => it.id)
+              if (selectedArsipIds.length === 0) return null
+              return (
+                <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="font-semibold text-slate-800 flex items-center gap-2">
+                    <span>{selectedArsipIds.length} pengajuan arsip dipilih</span>
+                    <button type="button" onClick={() => setSelectedIds([])} className="text-[11px] text-blue-700 hover:underline font-medium">
+                      Batal Pilih
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleBatchRestoreSelectedConfirm(selectedArsipIds)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-2xs transition"
+                    >
+                      <ArchiveRestore className="w-3.5 h-3.5" />
+                      <span>Pulihkan Terpilih ({selectedArsipIds.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleBatchDeleteSelectedConfirm(selectedArsipIds)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-2xs transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus Permanen ({selectedArsipIds.length})</span>
+                    </button>
+                  </div>
+                </div>
+              )
+            })()}
+
             {/* Table Arsip */}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[850px]">
+              <table className="w-full text-xs text-left min-w-[880px]">
                 <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                   <tr>
+                    <th className="pl-4 pr-2 py-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={isAllVisibleSelected(items)}
+                        onChange={() => toggleSelectAll(items)}
+                        className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
+                        aria-label="Pilih semua arsip"
+                      />
+                    </th>
                     <th className="px-4 py-3">No. Pengajuan</th>
                     <th className="px-4 py-3">Mahasiswa</th>
                     <th className="px-4 py-3">Program Studi</th>
@@ -1503,14 +1894,14 @@ export default function PengguguranMataKuliahPage() {
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={7} className="text-center py-12 text-slate-400">
+                      <td colSpan={8} className="text-center py-12 text-slate-400">
                         <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-ut-navy" />
                         <span>Memuat data arsip pengajuan...</span>
                       </td>
                     </tr>
                   ) : items.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="text-center py-12 text-slate-400">
+                      <td colSpan={8} className="text-center py-12 text-slate-400">
                         <Archive className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                         <p className="font-semibold text-slate-600">Belum ada pengajuan di dalam arsip</p>
                         <p className="text-xs text-slate-400 mt-1">
@@ -1524,9 +1915,18 @@ export default function PengguguranMataKuliahPage() {
                         label: item.status,
                         badgeBg: 'bg-slate-50 text-slate-700 border-slate-200',
                       }
+                      const isChecked = selectedIds.includes(item.id)
 
                       return (
-                        <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                        <tr key={item.id} className={`transition ${isChecked ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}>
+                          <td className="pl-4 pr-2 py-3">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelectId(item.id)}
+                              className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
+                            />
+                          </td>
                           <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
                           <td className="px-4 py-3">
                             <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
@@ -2850,6 +3250,24 @@ export default function PengguguranMataKuliahPage() {
                 </div>
               )}
 
+              {archiveModal.selectedBatchIds && archiveModal.selectedBatchIds.length > 0 && (
+                <div className={`p-3.5 rounded-xl border space-y-1 ${
+                  archiveModal.isPermanentDelete
+                    ? 'bg-rose-50/80 border-rose-200 text-rose-900'
+                    : archiveModal.isRestore
+                    ? 'bg-blue-50/80 border-blue-200 text-blue-900'
+                    : 'bg-amber-50/80 border-amber-200 text-amber-900'
+                }`}>
+                  <p className="font-semibold">
+                    {archiveModal.isPermanentDelete
+                      ? `Anda akan menghapus permanen ${archiveModal.selectedBatchIds.length} pengajuan terpilih dari arsip.`
+                      : archiveModal.isRestore
+                      ? `Anda akan memulihkan ${archiveModal.selectedBatchIds.length} pengajuan terpilih ke daftar aktif.`
+                      : `Anda akan memindahkan ${archiveModal.selectedBatchIds.length} pengajuan terpilih ke menu Arsip.`}
+                  </p>
+                </div>
+              )}
+
               {archiveModal.isBatchAll && (
                 <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 space-y-1">
                   <p className="font-semibold">
@@ -2922,6 +3340,117 @@ export default function PengguguranMataKuliahPage() {
                     : archiveModal.isBatchAll
                     ? 'Ya, Pindahkan Semua'
                     : 'Ya, Pindahkan ke Arsip'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 7: Konfirmasi Keputusan Massal Prodi / Akademik (createPortal document.body) */}
+      {mounted && bulkActionModal.open && createPortal(
+        <div
+          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!bulkActionModal.submitting) {
+              setBulkActionModal({ open: false, type: 'PRODI', decision: 'SETUJU', ids: [], notes: '', submitting: false })
+            }
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 my-auto animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`p-2 rounded-xl ${
+                    bulkActionModal.decision === 'SETUJU' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                  }`}
+                >
+                  {bulkActionModal.decision === 'SETUJU' ? <CheckCircle2 className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">
+                    {bulkActionModal.type === 'PRODI'
+                      ? bulkActionModal.decision === 'SETUJU'
+                        ? 'Setujui Verifikasi Prodi (Massal)'
+                        : 'Tolak Pengajuan Prodi (Massal)'
+                      : bulkActionModal.decision === 'SETUJU'
+                      ? 'Setujui Akhir Akademik (Massal)'
+                      : 'Tolak Pengajuan Akademik (Massal)'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">{bulkActionModal.ids.length} pengajuan terpilih</p>
+                </div>
+              </div>
+              <button
+                onClick={() =>
+                  setBulkActionModal({ open: false, type: 'PRODI', decision: 'SETUJU', ids: [], notes: '', submitting: false })
+                }
+                disabled={bulkActionModal.submitting}
+                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs">
+              <div
+                className={`p-3.5 rounded-xl border ${
+                  bulkActionModal.decision === 'SETUJU'
+                    ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50/70 border-rose-200 text-rose-900'
+                }`}
+              >
+                Anda akan memproses <strong>{bulkActionModal.ids.length} pengajuan</strong> sekaligus sebagai{' '}
+                <strong>{bulkActionModal.decision === 'SETUJU' ? 'DISETUJUI' : 'DITOLAK'}</strong>.
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Catatan / Alasan {bulkActionModal.decision === 'TOLAK' ? '(Wajib diisi, minimal 5 karakter) *' : '(Opsional)'}
+                </label>
+                <textarea
+                  rows={3}
+                  value={bulkActionModal.notes}
+                  onChange={(e) => setBulkActionModal((prev) => ({ ...prev, notes: e.target.value }))}
+                  placeholder={
+                    bulkActionModal.decision === 'TOLAK'
+                      ? 'Tuliskan alasan penolakan yang berlaku untuk pengajuan terpilih...'
+                      : 'Tambahkan catatan persetujuan jika diperlukan...'
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 p-4 bg-slate-50 border-t border-slate-100 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() =>
+                  setBulkActionModal({ open: false, type: 'PRODI', decision: 'SETUJU', ids: [], notes: '', submitting: false })
+                }
+                disabled={bulkActionModal.submitting}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-200 transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkActionSubmit}
+                disabled={bulkActionModal.submitting}
+                className={`px-4 py-2 rounded-xl text-white shadow-xs flex items-center gap-1.5 transition ${
+                  bulkActionModal.decision === 'SETUJU' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
+                }`}
+              >
+                {bulkActionModal.submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {bulkActionModal.decision === 'SETUJU'
+                    ? `Setujui ${bulkActionModal.ids.length} Pengajuan`
+                    : `Tolak ${bulkActionModal.ids.length} Pengajuan`}
                 </span>
               </button>
             </div>

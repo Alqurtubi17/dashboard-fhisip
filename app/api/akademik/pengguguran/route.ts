@@ -518,7 +518,7 @@ export async function PATCH(req: NextRequest) {
             actorName: user.name,
             actorRole: user.role.slug,
             action: 'PULIHKAN',
-            catatan: 'Pengajuan dipulihkan dari arsip ke daftar aktif admin',
+            catatan: 'Pengajuan dipulihkan dari arsip ke daftar aktif',
             createdAt: now,
           })),
         }),
@@ -531,10 +531,215 @@ export async function PATCH(req: NextRequest) {
       })
     }
 
-    return NextResponse.json({ error: 'Aksi batch arsip tidak dikenali' }, { status: 400 })
+    if (action === 'delete-selected' && Array.isArray(ids) && ids.length > 0) {
+      const targets = await prisma.pengajuanPengguguran.findMany({
+        where: {
+          id: { in: ids },
+          ...(isSuperAdmin ? {} : { isArchived: true }),
+        },
+        select: { id: true, nomorPengajuan: true },
+      })
+
+      if (targets.length === 0) {
+        return NextResponse.json(
+          { error: 'Tidak ada pengajuan di dalam arsip yang valid untuk dihapus permanen.' },
+          { status: 400 }
+        )
+      }
+
+      await prisma.pengajuanPengguguran.deleteMany({
+        where: { id: { in: targets.map((t) => t.id) } },
+      })
+
+      await createAuditLog(
+        `Menghapus permanen ${targets.length} Pengajuan Pengguguran dari Arsip`,
+        req
+      )
+
+      return NextResponse.json({
+        success: true,
+        count: targets.length,
+        message: `${targets.length} pengajuan berhasil dihapus secara permanen dari arsip.`,
+      })
+    }
+
+    if (action === 'batch-verifikasi-prodi' && Array.isArray(ids) && ids.length > 0) {
+      if (!isKaprodi && !isSuperAdmin) {
+        return NextResponse.json(
+          { error: 'Hanya Petugas Program Studi (Kaprodi) atau Administrator yang berhak melakukan verifikasi ini.' },
+          { status: 403 }
+        )
+      }
+
+      const { keputusan, catatan } = body
+      if (!keputusan || !['SETUJU', 'TOLAK'].includes(keputusan)) {
+        return NextResponse.json({ error: 'Keputusan tidak valid (harus SETUJU atau TOLAK).' }, { status: 400 })
+      }
+      if (keputusan === 'TOLAK' && (!catatan || String(catatan).trim().length < 5)) {
+        return NextResponse.json(
+          { error: 'Alasan penolakan Program Studi wajib dicantumkan (minimal 5 karakter).' },
+          { status: 400 }
+        )
+      }
+
+      const candidates = await prisma.pengajuanPengguguran.findMany({
+        where: {
+          id: { in: ids },
+          status: 'MENUNGGU_VERIFIKASI_PRODI',
+          ...(isKaprodi && user.prodiCode ? { prodiCode: user.prodiCode } : {}),
+        },
+        include: { periode: true },
+      })
+
+      const eligible = candidates.filter((p) => evaluatePeriodTimeline(p.periode).isVerifikasiProdiOpen)
+      if (eligible.length === 0) {
+        return NextResponse.json(
+          {
+            error:
+              candidates.length === 0
+                ? 'Tidak ada pengajuan terpilih yang berstatus Menunggu Verifikasi Prodi.'
+                : 'Periode verifikasi Program Studi sedang tidak aktif untuk pengajuan yang dipilih.',
+          },
+          { status: 400 }
+        )
+      }
+
+      const now = new Date()
+      const nextStatus = keputusan === 'SETUJU' ? 'DISETUJUI_PRODI' : 'DITOLAK_PRODI'
+      const actionName = keputusan === 'SETUJU' ? 'VERIFIKASI_PRODI_SETUJU' : 'VERIFIKASI_PRODI_TOLAK'
+      const noteText =
+        String(catatan || '').trim() ||
+        (keputusan === 'SETUJU' ? 'Disetujui oleh Program Studi.' : 'Ditolak oleh Program Studi.')
+
+      await prisma.$transaction([
+        prisma.pengajuanPengguguran.updateMany({
+          where: { id: { in: eligible.map((e) => e.id) } },
+          data: {
+            status: nextStatus,
+            verifikatorProdiId: user.id,
+            verifikatorProdiName: user.name,
+            verifikasiProdiAt: now,
+            catatanProdi: catatan ? String(catatan).trim() : null,
+          },
+        }),
+        prisma.riwayatPengguguran.createMany({
+          data: eligible.map((e) => ({
+            pengajuanId: e.id,
+            statusAwal: 'MENUNGGU_VERIFIKASI_PRODI',
+            statusAkhir: nextStatus,
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: user.role.name,
+            catatan: noteText,
+            action: actionName,
+            createdAt: now,
+          })),
+        }),
+      ])
+
+      await createAuditLog(
+        `VERIFIKASI_PRODI_MASSAL (${keputusan}): ${eligible.length} pengajuan diproses`,
+        req
+      )
+
+      return NextResponse.json({
+        success: true,
+        count: eligible.length,
+        message: `${eligible.length} pengajuan berhasil ${keputusan === 'SETUJU' ? 'disetujui' : 'ditolak'} oleh Program Studi.`,
+      })
+    }
+
+    if (action === 'batch-keputusan-akademik' && Array.isArray(ids) && ids.length > 0) {
+      if (!isAkademik && !isSuperAdmin) {
+        return NextResponse.json(
+          { error: 'Hanya Staf Akademik atau Administrator yang berhak mengambil keputusan akhir ini.' },
+          { status: 403 }
+        )
+      }
+
+      const { keputusan, catatan } = body
+      if (!keputusan || !['SETUJU', 'TOLAK'].includes(keputusan)) {
+        return NextResponse.json({ error: 'Keputusan tidak valid (harus SETUJU atau TOLAK).' }, { status: 400 })
+      }
+      if (keputusan === 'TOLAK' && (!catatan || String(catatan).trim().length < 5)) {
+        return NextResponse.json(
+          { error: 'Alasan penolakan Bagian Akademik wajib dicantumkan (minimal 5 karakter).' },
+          { status: 400 }
+        )
+      }
+
+      const candidates = await prisma.pengajuanPengguguran.findMany({
+        where: {
+          id: { in: ids },
+          status: 'DISETUJUI_PRODI',
+        },
+        include: { periode: true },
+      })
+
+      const eligible = candidates.filter((p) => evaluatePeriodTimeline(p.periode).isKeputusanAkademikOpen)
+      if (eligible.length === 0) {
+        return NextResponse.json(
+          {
+            error:
+              candidates.length === 0
+                ? 'Tidak ada pengajuan terpilih yang berstatus Disetujui Prodi.'
+                : 'Periode keputusan Bagian Akademik sedang tidak aktif untuk pengajuan yang dipilih.',
+          },
+          { status: 400 }
+        )
+      }
+
+      const now = new Date()
+      const nextStatus = keputusan === 'SETUJU' ? 'DISETUJUI_AKADEMIK' : 'DITOLAK_AKADEMIK'
+      const actionName = keputusan === 'SETUJU' ? 'AKADEMIK_SETUJU' : 'AKADEMIK_TOLAK'
+      const noteText =
+        String(catatan || '').trim() ||
+        (keputusan === 'SETUJU'
+          ? 'Pengguguran disetujui resmi oleh Bagian Akademik (Selesai).'
+          : 'Ditolak oleh Bagian Akademik.')
+
+      await prisma.$transaction([
+        prisma.pengajuanPengguguran.updateMany({
+          where: { id: { in: eligible.map((e) => e.id) } },
+          data: {
+            status: nextStatus,
+            keputusanAkademikId: user.id,
+            keputusanAkademikName: user.name,
+            keputusanAkademikAt: now,
+            catatanAkademik: catatan ? String(catatan).trim() : null,
+          },
+        }),
+        prisma.riwayatPengguguran.createMany({
+          data: eligible.map((e) => ({
+            pengajuanId: e.id,
+            statusAwal: 'DISETUJUI_PRODI',
+            statusAkhir: nextStatus,
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: user.role.name,
+            catatan: noteText,
+            action: actionName,
+            createdAt: now,
+          })),
+        }),
+      ])
+
+      await createAuditLog(
+        `KEPUTUSAN_AKADEMIK_MASSAL (${keputusan}): ${eligible.length} pengajuan diproses`,
+        req
+      )
+
+      return NextResponse.json({
+        success: true,
+        count: eligible.length,
+        message: `${eligible.length} pengajuan berhasil ${keputusan === 'SETUJU' ? 'disetujui akhir' : 'ditolak'} oleh Bagian Akademik.`,
+      })
+    }
+
+    return NextResponse.json({ error: 'Aksi batch tidak dikenali' }, { status: 400 })
   } catch (error: any) {
-    console.error('Error handling batch archive:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal memproses pengarsipan' }, { status: 500 })
+    console.error('Error handling batch action:', error)
+    return NextResponse.json({ error: error?.message || 'Gagal memproses aksi massal' }, { status: 500 })
   }
 }
 
