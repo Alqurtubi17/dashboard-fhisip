@@ -67,23 +67,19 @@ export function SuratTemplateModal({
     (name || '').replace(/\s*\([^)]*\)/g, '').trim()
 
   const displayCourses = courses.length > 0 ? courses : []
-  const minRows = Math.max(5, displayCourses.length)
 
   const handlePrint = () => {
     const printWindow = window.open('', '_blank', 'width=850,height=950')
     if (!printWindow) return
 
-    const rowsHtml = Array.from({ length: minRows })
-      .map((_, idx) => {
-        const c = displayCourses[idx]
-        return `
+    const rowsHtml = displayCourses
+      .map((c, idx) => `
       <tr>
-        <td style="border:1px solid #000;padding:7px 8px;text-align:center;height:28px;">${c ? idx + 1 : '&nbsp;'}</td>
-        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c ? c.kodeMatkul : '&nbsp;'}</td>
-        <td style="border:1px solid #000;padding:7px 8px;">${c ? cleanCourseName(c.namaMatkul) : '&nbsp;'}</td>
-        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c ? c.grade || '-' : '&nbsp;'}</td>
-      </tr>`
-      })
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;height:28px;">${idx + 1}</td>
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c.kodeMatkul}</td>
+        <td style="border:1px solid #000;padding:7px 8px;">${cleanCourseName(c.namaMatkul)}</td>
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c.grade || '-'}</td>
+      </tr>`)
       .join('')
 
     printWindow.document.write(`
@@ -300,21 +296,18 @@ export function SuratTemplateModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from({ length: minRows }).map((_, idx) => {
-                    const c = displayCourses[idx]
-                    return (
-                      <tr key={idx} className="h-7">
-                        <td className="border border-slate-800 px-2.5 py-1.5 text-center">{c ? idx + 1 : ''}</td>
-                        <td className="border border-slate-800 px-2.5 py-1.5 text-center">
-                          {c ? c.kodeMatkul : ''}
-                        </td>
-                        <td className="border border-slate-800 px-2.5 py-1.5">{c ? cleanCourseName(c.namaMatkul) : ''}</td>
-                        <td className="border border-slate-800 px-2.5 py-1.5 text-center font-semibold">
-                          {c ? c.grade || '-' : ''}
-                        </td>
-                      </tr>
-                    )
-                  })}
+                  {displayCourses.map((c, idx) => (
+                    <tr key={`${c.kodeMatkul}-${idx}`} className="h-7">
+                      <td className="border border-slate-800 px-2.5 py-1.5 text-center">{idx + 1}</td>
+                      <td className="border border-slate-800 px-2.5 py-1.5 text-center">
+                        {c.kodeMatkul}
+                      </td>
+                      <td className="border border-slate-800 px-2.5 py-1.5">{cleanCourseName(c.namaMatkul)}</td>
+                      <td className="border border-slate-800 px-2.5 py-1.5 text-center font-semibold">
+                        {c.grade || '-'}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
