@@ -115,6 +115,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    if (lampiranUrl && !String(lampiranUrl).startsWith('data:application/pdf')) {
+      return NextResponse.json(
+        { error: 'Berkas pendukung harus berformat PDF.' },
+        { status: 400 }
+      )
+    }
+
     // Mendukung pengajuan satu atau banyak mata kuliah sekaligus
     type CourseInput = {
       kodeMatkul?: string
@@ -348,7 +355,7 @@ export async function POST(req: NextRequest) {
           kategoriMatkul: firstCourse.kategori,
           kurikulum: student.kurikulum || '2024',
           alasan: alasan.trim(),
-          lampiranUrl: lampiranUrl || null,
+          lampiranUrl: compressText(lampiranUrl ? String(lampiranUrl) : null),
           lampiranNama: lampiranNama || null,
           signatureData: compressText(String(signatureData)),
           suratPermohonanUrl: compressText(suratPermohonanUrl ? String(suratPermohonanUrl) : null),

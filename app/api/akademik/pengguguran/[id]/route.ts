@@ -72,6 +72,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         ...pengajuan,
         signatureData: decompressText(pengajuan.signatureData),
         suratPermohonanUrl: decompressText(pengajuan.suratPermohonanUrl),
+        lampiranUrl: decompressText(pengajuan.lampiranUrl),
       },
     })
   } catch (error) {

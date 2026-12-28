@@ -80,6 +80,8 @@ type PengajuanItem = {
   signatureData?: string | null
   suratPermohonanUrl?: string | null
   suratPermohonanNama?: string | null
+  lampiranUrl?: string | null
+  lampiranNama?: string | null
   totalSksDitempuh?: number | null
   ipkSaatPengajuan?: string | null
   items?: any[]
@@ -2615,8 +2617,8 @@ export default function PengguguranMataKuliahPage() {
                 </div>
               )}
 
-              {/* TTD & Surat Permohonan Mahasiswa */}
-              {(selectedItem.signatureData || selectedItem.suratPermohonanUrl) && (
+              {/* TTD, Surat Permohonan, & Berkas Pendukung Mahasiswa */}
+              {(selectedItem.signatureData || selectedItem.suratPermohonanUrl || selectedItem.lampiranUrl || selectedItem.lampiranNama) && (
                 <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex flex-wrap items-center justify-between gap-4">
                   {selectedItem.signatureData && (
                     <div>
@@ -2644,6 +2646,32 @@ export default function PengguguranMataKuliahPage() {
                           <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat.pdf'})</span>
                         </a>
                       </div>
+                    </div>
+                  )}
+                  {(selectedItem.lampiranUrl || selectedItem.lampiranNama) && (
+                    <div>
+                      <span className="font-bold text-slate-700 block mb-1">Berkas Pendukung Tambahan:</span>
+                      {selectedItem.lampiranUrl ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openPdfDataUrl(selectedItem.lampiranUrl!)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Buka PDF</span>
+                          </button>
+                          <a
+                            href={selectedItem.lampiranUrl}
+                            download={selectedItem.lampiranNama || `lampiran-${selectedItem.nim}.pdf`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
+                          >
+                            <span>Unduh ({selectedItem.lampiranNama || 'Lampiran.pdf'})</span>
+                          </a>
+                        </div>
+                      ) : (
+                        <span className="text-slate-600">{selectedItem.lampiranNama}</span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2721,8 +2749,8 @@ export default function PengguguranMataKuliahPage() {
                 </div>
               )}
 
-              {/* TTD & Surat Permohonan Mahasiswa */}
-              {(selectedItem.signatureData || selectedItem.suratPermohonanUrl) && (
+              {/* TTD, Surat Permohonan, & Berkas Pendukung Mahasiswa */}
+              {(selectedItem.signatureData || selectedItem.suratPermohonanUrl || selectedItem.lampiranUrl || selectedItem.lampiranNama) && (
                 <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex flex-wrap items-center justify-between gap-4">
                   {selectedItem.signatureData && (
                     <div>
@@ -2750,6 +2778,32 @@ export default function PengguguranMataKuliahPage() {
                           <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat.pdf'})</span>
                         </a>
                       </div>
+                    </div>
+                  )}
+                  {(selectedItem.lampiranUrl || selectedItem.lampiranNama) && (
+                    <div>
+                      <span className="font-bold text-slate-700 block mb-1">Berkas Pendukung Tambahan:</span>
+                      {selectedItem.lampiranUrl ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openPdfDataUrl(selectedItem.lampiranUrl!)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Buka PDF</span>
+                          </button>
+                          <a
+                            href={selectedItem.lampiranUrl}
+                            download={selectedItem.lampiranNama || `lampiran-${selectedItem.nim}.pdf`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
+                          >
+                            <span>Unduh ({selectedItem.lampiranNama || 'Lampiran.pdf'})</span>
+                          </a>
+                        </div>
+                      ) : (
+                        <span className="text-slate-600">{selectedItem.lampiranNama}</span>
+                      )}
                     </div>
                   )}
                 </div>
