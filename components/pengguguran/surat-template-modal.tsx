@@ -63,6 +63,9 @@ export function SuratTemplateModal({
       year: 'numeric',
     })
 
+  const cleanCourseName = (name?: string | null) =>
+    (name || '').replace(/\s*\([^)]*\)/g, '').trim()
+
   const displayCourses = courses.length > 0 ? courses : []
   const minRows = Math.max(5, displayCourses.length)
 
@@ -77,7 +80,7 @@ export function SuratTemplateModal({
       <tr>
         <td style="border:1px solid #000;padding:7px 8px;text-align:center;height:28px;">${c ? idx + 1 : '&nbsp;'}</td>
         <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c ? c.kodeMatkul : '&nbsp;'}</td>
-        <td style="border:1px solid #000;padding:7px 8px;">${c ? c.namaMatkul : '&nbsp;'}</td>
+        <td style="border:1px solid #000;padding:7px 8px;">${c ? cleanCourseName(c.namaMatkul) : '&nbsp;'}</td>
         <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c ? c.grade || '-' : '&nbsp;'}</td>
       </tr>`
       })
@@ -305,7 +308,7 @@ export function SuratTemplateModal({
                         <td className="border border-slate-800 px-2.5 py-1.5 text-center">
                           {c ? c.kodeMatkul : ''}
                         </td>
-                        <td className="border border-slate-800 px-2.5 py-1.5">{c ? c.namaMatkul : ''}</td>
+                        <td className="border border-slate-800 px-2.5 py-1.5">{c ? cleanCourseName(c.namaMatkul) : ''}</td>
                         <td className="border border-slate-800 px-2.5 py-1.5 text-center font-semibold">
                           {c ? c.grade || '-' : ''}
                         </td>
