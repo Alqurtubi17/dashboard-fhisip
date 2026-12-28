@@ -438,7 +438,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({
         success: true,
         count: targets.length,
-        message: `${targets.length} pengajuan berhasil dipindahkan ke menu Arsip. Log riwayat mahasiswa tetap tersimpan aman.`,
+        message: `${targets.length} pengajuan berhasil dipindahkan ke menu Arsip. Riwayat pengajuan mahasiswa tetap tersimpan aman.`,
       })
     }
 

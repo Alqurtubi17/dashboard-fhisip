@@ -31,6 +31,7 @@ import {
   FolderArchive,
   ArchiveRestore,
   RotateCcw,
+  Trash2,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
 import {
@@ -184,18 +185,20 @@ export default function PengguguranMataKuliahPage() {
     submitting: false,
   })
 
-  // Archive / Restore Modal state
+  // Archive / Restore / Delete Modal state
   const [archiveModal, setArchiveModal] = useState<{
     open: boolean
     item: PengajuanItem | null
     isBatchAll: boolean
     isRestore?: boolean
+    isPermanentDelete?: boolean
     submitting: boolean
   }>({
     open: false,
     item: null,
     isBatchAll: false,
     isRestore: false,
+    isPermanentDelete: false,
     submitting: false,
   })
 
@@ -550,13 +553,14 @@ export default function PengguguranMataKuliahPage() {
     }
   }
 
-  // Handlers Arsip & Pulihkan
+  // Handlers Arsip, Pulihkan & Hapus Permanen
   const handleArchiveConfirm = (item: PengajuanItem) => {
     setArchiveModal({
       open: true,
       item,
       isBatchAll: false,
       isRestore: false,
+      isPermanentDelete: false,
       submitting: false,
     })
   }
@@ -567,6 +571,18 @@ export default function PengguguranMataKuliahPage() {
       item,
       isBatchAll: false,
       isRestore: true,
+      isPermanentDelete: false,
+      submitting: false,
+    })
+  }
+
+  const handleDeleteArchivedConfirm = (item: PengajuanItem) => {
+    setArchiveModal({
+      open: true,
+      item,
+      isBatchAll: false,
+      isRestore: false,
+      isPermanentDelete: true,
       submitting: false,
     })
   }
@@ -577,6 +593,7 @@ export default function PengguguranMataKuliahPage() {
       item: null,
       isBatchAll: true,
       isRestore: false,
+      isPermanentDelete: false,
       submitting: false,
     })
   }
@@ -584,7 +601,19 @@ export default function PengguguranMataKuliahPage() {
   const handleArchiveSubmit = async () => {
     try {
       setArchiveModal((prev) => ({ ...prev, submitting: true }))
-      if (archiveModal.isBatchAll) {
+      if (archiveModal.isPermanentDelete && archiveModal.item) {
+        const res = await fetch(`/api/akademik/pengguguran/${archiveModal.item.id}?permanent=true`, {
+          method: 'DELETE',
+        })
+        const json = await res.json()
+        if (json.success) {
+          showToast(json.message || 'Pengajuan berhasil dihapus secara permanen dari arsip.', 'success')
+          setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, isPermanentDelete: false, submitting: false })
+          fetchData()
+        } else {
+          showToast(json.error || 'Gagal menghapus pengajuan secara permanen', 'error')
+        }
+      } else if (archiveModal.isBatchAll) {
         const res = await fetch('/api/akademik/pengguguran', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -595,8 +624,8 @@ export default function PengguguranMataKuliahPage() {
         })
         const json = await res.json()
         if (json.success) {
-          showToast(json.message || 'Pengajuan selesai/ditolak berhasil dipindahkan ke menu Arsip.', 'success')
-          setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+          showToast(json.message || 'Pengajuan selesai atau ditolak berhasil dipindahkan ke menu Arsip.', 'success')
+          setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, isPermanentDelete: false, submitting: false })
           fetchData()
         } else {
           showToast(json.error || 'Gagal memindahkan ke arsip', 'error')
@@ -612,17 +641,17 @@ export default function PengguguranMataKuliahPage() {
         if (json.success) {
           showToast(
             json.message ||
-              (archiveModal.isRestore ? 'Pengajuan berhasil dipulihkan ke daftar aktif' : 'Pengajuan berhasil dipindahkan ke Arsip'),
+              (archiveModal.isRestore ? 'Pengajuan berhasil dipulihkan ke daftar aktif.' : 'Pengajuan berhasil dipindahkan ke Arsip.'),
             'success'
           )
-          setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+          setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, isPermanentDelete: false, submitting: false })
           fetchData()
         } else {
           showToast(json.error || 'Gagal mengubah status arsip', 'error')
         }
       }
     } catch {
-      showToast('Terjadi kesalahan koneksi saat memproses arsip.', 'error')
+      showToast('Terjadi kesalahan koneksi saat memproses pengajuan.', 'error')
     } finally {
       setArchiveModal((prev) => ({ ...prev, submitting: false }))
     }
@@ -1389,9 +1418,9 @@ export default function PengguguranMataKuliahPage() {
             <div className="text-xs">
               <p className="font-bold text-sm text-slate-900">Arsip Pengajuan Pengguguran Mata Kuliah</p>
               <p className="mt-0.5 text-slate-600">
-                Menampung seluruh pengajuan yang telah selesai diproses (Disetujui Akhir) atau Ditolak, yang telah dipindahkan dari antrean aktif admin agar tampilan kerja tetap fokus dan rapi.
+                Menampung seluruh pengajuan yang telah selesai diproses (Disetujui Akhir) atau Ditolak, sehingga antrean kerja tetap fokus dan rapi.
                 <span className="font-semibold text-slate-900 ml-1">
-                  Catatan riwayat di Portal Mahasiswa tetap tersimpan utuh dan tidak terhapus.
+                  Riwayat pengajuan di Portal Mahasiswa tetap tersimpan utuh selama pengajuan belum dihapus secara permanen.
                 </span>
               </p>
             </div>
@@ -1541,6 +1570,14 @@ export default function PengguguranMataKuliahPage() {
                               >
                                 <ArchiveRestore className="w-3.5 h-3.5" />
                                 <span>Pulihkan</span>
+                              </button>
+                              <button
+                                onClick={() => handleDeleteArchivedConfirm(item)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold transition"
+                                title="Hapus pengajuan secara permanen dari arsip"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Hapus</span>
                               </button>
                             </div>
                           </td>
@@ -2316,7 +2353,7 @@ export default function PengguguranMataKuliahPage() {
               {selectedItem.riwayat && selectedItem.riwayat.length > 0 && (
                 <div>
                   <p className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                    Catatan Audit & Jejak Perubahan
+                    Riwayat Perubahan Status
                   </p>
                   <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-xs">
                     {selectedItem.riwayat.map((r: any, idx: number) => (
@@ -2681,7 +2718,7 @@ export default function PengguguranMataKuliahPage() {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Alasan Resmi Perpanjangan (Tercatat di Audit Log) *
+                  Alasan Resmi Perpanjangan *
                 </label>
                 <textarea
                   required
@@ -2737,12 +2774,16 @@ export default function PengguguranMataKuliahPage() {
               <div className="flex items-center gap-2.5">
                 <div
                   className={`p-2 rounded-xl ${
-                    archiveModal.isRestore
+                    archiveModal.isPermanentDelete
+                      ? 'bg-rose-50 text-rose-700'
+                      : archiveModal.isRestore
                       ? 'bg-blue-50 text-blue-700'
                       : 'bg-amber-50 text-amber-700'
                   }`}
                 >
-                  {archiveModal.isRestore ? (
+                  {archiveModal.isPermanentDelete ? (
+                    <Trash2 className="w-5 h-5" />
+                  ) : archiveModal.isRestore ? (
                     <ArchiveRestore className="w-5 h-5" />
                   ) : (
                     <Archive className="w-5 h-5" />
@@ -2750,22 +2791,26 @@ export default function PengguguranMataKuliahPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-sm">
-                    {archiveModal.isRestore
+                    {archiveModal.isPermanentDelete
+                      ? 'Hapus Pengajuan Secara Permanen'
+                      : archiveModal.isRestore
                       ? 'Pulihkan Pengajuan ke Daftar Aktif'
                       : archiveModal.isBatchAll
                       ? 'Pindahkan Semua Selesai/Ditolak ke Arsip'
                       : 'Pindahkan Pengajuan ke Menu Arsip'}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    {archiveModal.isRestore
-                      ? 'Kembalikan pengajuan ke antrean aktif'
-                      : 'Pisahkan dari antrean kerja aktif admin'}
+                    {archiveModal.isPermanentDelete
+                      ? 'Tindakan ini akan menghapus data secara permanen'
+                      : archiveModal.isRestore
+                      ? 'Kembalikan pengajuan ke daftar aktif'
+                      : 'Pisahkan dari daftar pengajuan aktif'}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() =>
-                  setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+                  setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, isPermanentDelete: false, submitting: false })
                 }
                 disabled={archiveModal.submitting}
                 className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
@@ -2775,6 +2820,16 @@ export default function PengguguranMataKuliahPage() {
             </div>
 
             <div className="p-5 space-y-3.5 text-xs text-slate-600">
+              {archiveModal.isPermanentDelete && archiveModal.item && (
+                <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-rose-900 space-y-1">
+                  <div className="font-bold font-mono text-xs">{archiveModal.item.nomorPengajuan}</div>
+                  <div className="font-semibold">{cleanStudentName(archiveModal.item.namaMahasiswa)} (NIM: {archiveModal.item.nim})</div>
+                  <div className="text-[11px] text-rose-700">
+                    Mata Kuliah: {archiveModal.item.kodeMatkul} - {archiveModal.item.namaMatkul}
+                  </div>
+                </div>
+              )}
+
               {archiveModal.isRestore && archiveModal.item && (
                 <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200 text-blue-900 space-y-1">
                   <div className="font-bold font-mono text-xs">{archiveModal.item.nomorPengajuan}</div>
@@ -2785,7 +2840,7 @@ export default function PengguguranMataKuliahPage() {
                 </div>
               )}
 
-              {!archiveModal.isRestore && !archiveModal.isBatchAll && archiveModal.item && (
+              {!archiveModal.isRestore && !archiveModal.isBatchAll && !archiveModal.isPermanentDelete && archiveModal.item && (
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 space-y-1">
                   <div className="font-bold font-mono text-xs text-ut-navy">{archiveModal.item.nomorPengajuan}</div>
                   <div className="font-semibold">{cleanStudentName(archiveModal.item.namaMahasiswa)} (NIM: {archiveModal.item.nim})</div>
@@ -2807,28 +2862,39 @@ export default function PengguguranMataKuliahPage() {
               )}
 
               <p className="leading-relaxed text-slate-600">
-                {archiveModal.isRestore ? (
-                  'Pengajuan ini akan dikembalikan ke daftar antrean aktif admin sesuai status terakhirnya.'
+                {archiveModal.isPermanentDelete ? (
+                  'Pengajuan ini akan dihapus secara permanen dari arsip dan tidak dapat dipulihkan kembali.'
+                ) : archiveModal.isRestore ? (
+                  'Pengajuan ini akan dikembalikan ke daftar pengajuan aktif sesuai status terakhirnya.'
                 ) : (
                   <>
-                    Pengajuan akan dipindahkan ke tab <strong>Arsip Pengajuan</strong> agar tidak bercampur dengan pengajuan yang masih dalam proses verifikasi.
+                    Pengajuan akan dipindahkan ke menu <strong>Arsip Pengajuan</strong> agar tidak bercampur dengan pengajuan yang masih dalam proses verifikasi.
                   </>
                 )}
               </p>
 
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Data Mahasiswa Aman:</strong> Log riwayat pengajuan di Portal Mahasiswa tetap tersimpan utuh dan dapat dilihat oleh mahasiswa kapan saja.
-                </span>
-              </div>
+              {archiveModal.isPermanentDelete ? (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-[11px] flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Perhatian:</strong> Data pengajuan yang dihapus secara permanen akan hilang dari seluruh sistem, termasuk dari daftar riwayat pengajuan pada Portal Mahasiswa.
+                  </span>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Data Mahasiswa Tetap Aman:</strong> Riwayat pengajuan pada Portal Mahasiswa tetap tersimpan utuh dan dapat dilihat oleh mahasiswa kapan saja.
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2.5 p-4 bg-slate-50 border-t border-slate-100 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() =>
-                  setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
+                  setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, isPermanentDelete: false, submitting: false })
                 }
                 disabled={archiveModal.submitting}
                 className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-200 transition"
@@ -2840,14 +2906,18 @@ export default function PengguguranMataKuliahPage() {
                 onClick={handleArchiveSubmit}
                 disabled={archiveModal.submitting}
                 className={`px-4 py-2 rounded-xl text-white shadow-xs flex items-center gap-1.5 transition ${
-                  archiveModal.isRestore
+                  archiveModal.isPermanentDelete
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : archiveModal.isRestore
                     ? 'bg-blue-600 hover:bg-blue-700'
                     : 'bg-amber-600 hover:bg-amber-700'
                 }`}
               >
                 {archiveModal.submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>
-                  {archiveModal.isRestore
+                  {archiveModal.isPermanentDelete
+                    ? 'Ya, Hapus Permanen'
+                    : archiveModal.isRestore
                     ? 'Ya, Pulihkan ke Aktif'
                     : archiveModal.isBatchAll
                     ? 'Ya, Pindahkan Semua'

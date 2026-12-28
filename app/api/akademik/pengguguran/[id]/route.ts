@@ -134,14 +134,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
             actorName: user.name,
             actorRole: user.role.slug,
             action: 'ARSIPKAN',
-            catatan: body.notes || 'Pengajuan dipindahkan ke menu Arsip oleh admin',
+            catatan: body.notes || 'Pengajuan dipindahkan ke menu Arsip oleh petugas',
           },
         }),
       ])
 
       return NextResponse.json({
         success: true,
-        message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dipindahkan ke menu Arsip. Riwayat mahasiswa tetap tersimpan aman.`,
+        message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dipindahkan ke menu Arsip. Riwayat pengajuan mahasiswa tetap tersimpan aman.`,
       })
     }
 
@@ -165,7 +165,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
             actorName: user.name,
             actorRole: user.role.slug,
             action: 'PULIHKAN',
-            catatan: body.notes || 'Pengajuan dipulihkan dari arsip ke daftar aktif admin',
+            catatan: body.notes || 'Pengajuan dipulihkan dari arsip ke daftar aktif',
           },
         }),
       ])
@@ -184,11 +184,18 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
-  // Soft delete alias: memindahkan ke Arsip tanpa merusak data mahasiswa
   try {
     const user = await getCurrentUser(req)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const isSuperAdmin = user.role.slug === 'superadmin'
+    const isAkademik = user.role.slug === 'akademik'
+    const isKaprodi = user.role.slug === 'kaprodi'
+
+    if (!isSuperAdmin && !isAkademik && !isKaprodi) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     const { id } = params
@@ -197,14 +204,32 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
       return NextResponse.json({ error: 'Pengajuan tidak ditemukan' }, { status: 404 })
     }
 
+    const isPermanent = req.nextUrl.searchParams.get('permanent') === 'true' || pengajuan.isArchived
+
+    if (isPermanent) {
+      if (!pengajuan.isArchived && !isSuperAdmin) {
+        return NextResponse.json(
+          { error: 'Pengajuan harus dipindahkan ke Arsip terlebih dahulu sebelum dihapus permanen.' },
+          { status: 400 }
+        )
+      }
+
+      await prisma.pengajuanPengguguran.delete({ where: { id } })
+
+      return NextResponse.json({
+        success: true,
+        message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dihapus secara permanen dari arsip.`,
+      })
+    }
+
     const isFinishedOrRejected =
-      ['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'].includes(pengajuan.status) || user.role.slug === 'superadmin'
+      ['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'].includes(pengajuan.status) || isSuperAdmin
 
     if (!isFinishedOrRejected) {
       return NextResponse.json(
         {
           error:
-            'Hanya pengajuan yang sudah berstatus selesai atau ditolak yang dapat dihapus/diarsipkan dari daftar aktif.',
+            'Hanya pengajuan yang sudah berstatus selesai atau ditolak yang dapat diarsipkan dari daftar aktif.',
         },
         { status: 400 }
       )
@@ -229,18 +254,18 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
           actorName: user.name,
           actorRole: user.role.slug,
           action: 'ARSIPKAN',
-          catatan: 'Pengajuan dihapus dari tampilan aktif admin dan dipindahkan ke Arsip',
+          catatan: 'Pengajuan dipindahkan ke Arsip oleh petugas',
         },
       }),
     ])
 
     return NextResponse.json({
       success: true,
-      message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dipindahkan ke menu Arsip. Riwayat di portal mahasiswa tetap aman.`,
+      message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dipindahkan ke menu Arsip. Riwayat pengajuan mahasiswa tetap tersimpan aman.`,
     })
   } catch (error: any) {
-    console.error('Error in DELETE archive:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal mengarsipkan pengajuan' }, { status: 500 })
+    console.error('Error in DELETE pengajuan:', error)
+    return NextResponse.json({ error: error?.message || 'Gagal menghapus pengajuan' }, { status: 500 })
   }
 }
 
