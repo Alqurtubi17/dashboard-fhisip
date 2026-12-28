@@ -559,7 +559,7 @@ export default function UsersPage() {
                     setStudentSearch(e.target.value)
                     setStudentPage(1)
                   }}
-                  placeholder="Cari NIM, nama, email, atau prodi..."
+                  placeholder="Cari NIM, nama, email, atau program studi..."
                   className="input pl-10"
                 />
               </div>
@@ -572,7 +572,7 @@ export default function UsersPage() {
                 }}
                 className="input bg-white w-auto text-xs font-medium"
               >
-                <option value="registered">Akun Terdaftar di Portal</option>
+                <option value="registered">Akun Terdaftar</option>
                 <option value="all">Semua Data Mahasiswa</option>
               </select>
 
@@ -609,7 +609,7 @@ export default function UsersPage() {
                     <th className="px-5 py-3 font-medium">Program Studi</th>
                     <th className="px-5 py-3 font-medium">Email &amp; Verifikasi</th>
                     <th className="px-5 py-3 font-medium">Keamanan Akun</th>
-                    <th className="px-5 py-3 font-medium">Login Terakhir</th>
+                    <th className="px-5 py-3 font-medium">Masuk Terakhir</th>
                     <th className="px-5 py-3 font-medium text-right">Aksi</th>
                   </tr>
                 </thead>
@@ -642,28 +642,27 @@ export default function UsersPage() {
                           </div>
                         </td>
                         <td className="px-5 py-3">
-                          <span className="text-xs font-semibold text-slate-700 block">{st.prodiCode || '-'}</span>
-                          <span className="text-xs text-slate-400 truncate max-w-[160px] block">{st.prodi}</span>
+                          <span className="text-xs font-semibold text-slate-800 block">{st.prodi || '-'}</span>
                         </td>
                         <td className="px-5 py-3">
-                          <div className="text-xs text-slate-700 mb-1">{st.email || <span className="text-slate-400 italic">Belum ada email</span>}</div>
+                          <div className="text-xs text-slate-700 mb-0.5">{st.email || <span className="text-slate-400 italic">Belum ada email</span>}</div>
                           {st.isVerified ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                              <CheckCircle className="w-3 h-3" /> Terverifikasi
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                              <CheckCircle className="w-3.5 h-3.5" /> Terverifikasi
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                              <XCircle className="w-3 h-3" /> Belum Verifikasi
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
+                              <XCircle className="w-3.5 h-3.5" /> Belum Verifikasi
                             </span>
                           )}
                         </td>
                         <td className="px-5 py-3">
                           {st.hasPassword ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-                              <KeyRound className="w-3 h-3" /> Password Terpasang
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                              <KeyRound className="w-3.5 h-3.5 text-blue-600" /> Kata Sandi Aktif
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
                               Belum Diatur
                             </span>
                           )}
@@ -684,14 +683,14 @@ export default function UsersPage() {
                             <button
                               onClick={() => openEditStudent(st)}
                               className="p-2 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-primary"
-                              title="Edit Akun & Reset Password"
+                              title="Ubah Data & Kata Sandi"
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => setDeleteStudentTarget(st)}
                               className="p-2 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500"
-                              title="Hapus Akun Mahasiswa"
+                              title="Hapus Akun"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
