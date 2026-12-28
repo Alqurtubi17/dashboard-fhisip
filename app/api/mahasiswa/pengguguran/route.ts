@@ -108,6 +108,13 @@ export async function POST(req: NextRequest) {
       ipkSaatPengajuan,
     } = body
 
+    if (suratPermohonanUrl && !String(suratPermohonanUrl).startsWith('data:application/pdf')) {
+      return NextResponse.json(
+        { error: 'File surat permohonan harus berformat PDF.' },
+        { status: 400 }
+      )
+    }
+
     // Mendukung pengajuan satu atau banyak mata kuliah sekaligus
     type CourseInput = {
       kodeMatkul?: string

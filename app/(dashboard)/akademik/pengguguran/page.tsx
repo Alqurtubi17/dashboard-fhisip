@@ -986,6 +986,28 @@ export default function PengguguranMataKuliahPage() {
   const canDecideAkademik = currentUserRole === 'akademik' || currentUserRole === 'superadmin'
   const canManagePeriode = currentUserRole === 'superadmin' || currentUserRole === 'akademik'
 
+  const openPdfDataUrl = (dataUrl: string) => {
+    try {
+      if (dataUrl.startsWith('data:')) {
+        const [meta, base64] = dataUrl.split(',')
+        const mimeMatch = meta.match(/data:([^;]+)/)
+        const mime = mimeMatch ? mimeMatch[1] : 'application/pdf'
+        const binary = atob(base64)
+        const bytes = new Uint8Array(binary.length)
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i)
+        }
+        const blob = new Blob([bytes], { type: mime })
+        const blobUrl = URL.createObjectURL(blob)
+        window.open(blobUrl, '_blank', 'noopener,noreferrer')
+        return
+      }
+      window.open(dataUrl, '_blank', 'noopener,noreferrer')
+    } catch {
+      showToast('Gagal membuka berkas PDF.', 'error')
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* 1. Page Header Banner */}
@@ -2605,13 +2627,23 @@ export default function PengguguranMataKuliahPage() {
                   {selectedItem.suratPermohonanUrl && (
                     <div>
                       <span className="font-bold text-slate-700 block mb-1">Surat Permohonan Terunggah:</span>
-                      <a
-                        href={selectedItem.suratPermohonanUrl}
-                        download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
-                      >
-                        <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat Permohonan'})</span>
-                      </a>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openPdfDataUrl(selectedItem.suratPermohonanUrl!)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Buka PDF</span>
+                        </button>
+                        <a
+                          href={selectedItem.suratPermohonanUrl}
+                          download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
+                        >
+                          <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat.pdf'})</span>
+                        </a>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2701,13 +2733,23 @@ export default function PengguguranMataKuliahPage() {
                   {selectedItem.suratPermohonanUrl && (
                     <div>
                       <span className="font-bold text-slate-700 block mb-1">Surat Permohonan Terunggah:</span>
-                      <a
-                        href={selectedItem.suratPermohonanUrl}
-                        download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
-                      >
-                        <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat Permohonan'})</span>
-                      </a>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openPdfDataUrl(selectedItem.suratPermohonanUrl!)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Buka PDF</span>
+                        </button>
+                        <a
+                          href={selectedItem.suratPermohonanUrl}
+                          download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
+                        >
+                          <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat.pdf'})</span>
+                        </a>
+                      </div>
                     </div>
                   )}
                 </div>

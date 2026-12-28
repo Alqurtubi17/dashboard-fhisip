@@ -97,6 +97,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       if (!body.suratPermohonanUrl) {
         return NextResponse.json({ error: 'File surat permohonan wajib diunggah.' }, { status: 400 })
       }
+      if (!String(body.suratPermohonanUrl).startsWith('data:application/pdf')) {
+        return NextResponse.json({ error: 'File surat permohonan harus berformat PDF.' }, { status: 400 })
+      }
 
       const updated = await prisma.pengajuanPengguguran.update({
         where: { id },
@@ -129,6 +132,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
           { error: 'Tanda tangan digital wajib dibubuhkan kembali untuk mengajukan ulang mata kuliah yang ditolak.' },
           { status: 400 }
         )
+      }
+      if (body.suratPermohonanUrl && !String(body.suratPermohonanUrl).startsWith('data:application/pdf')) {
+        return NextResponse.json({ error: 'File surat permohonan harus berformat PDF.' }, { status: 400 })
       }
 
       const rejectedStatuses = ['DITOLAK_PRODI', 'DITOLAK_AKADEMIK']

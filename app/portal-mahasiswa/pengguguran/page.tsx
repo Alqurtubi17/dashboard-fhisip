@@ -266,8 +266,15 @@ export default function StudentPengguguranPage() {
   const handleFileUploadSurat = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+    if (!isPdf) {
+      setSubmitError('File surat permohonan harus berformat PDF.')
+      e.target.value = ''
+      return
+    }
     if (file.size > 2 * 1024 * 1024) {
       setSubmitError('Ukuran file surat maksimal 2 MB.')
+      e.target.value = ''
       return
     }
     const reader = new FileReader()
@@ -810,7 +817,7 @@ export default function StudentPengguguranPage() {
                   <h3 className="font-bold text-slate-900 text-base">
                     Formulir Pengajuan Pengguguran {selectedCourses.length > 1 ? `(${selectedCourses.length} Mata Kuliah)` : ''}
                   </h3>
-                  <p className="text-xs text-slate-500">Lengkapi alasan pengajuan dan tanda tangan untuk verifikasi Program Studi</p>
+                  <p className="text-xs text-slate-500">Lengkapi alasan pengajuan dan tanda tangan untuk pengajuan pengguguran</p>
                 </div>
               </div>
               <button
@@ -919,7 +926,7 @@ export default function StudentPengguguranPage() {
                       <div>
                         <div className="font-bold text-slate-800 text-xs">Formulir &amp; Unggah Surat Permohonan</div>
                         <div className="text-[11px] text-slate-500">
-                          Pratinjau / cetak surat bertanda tangan, lalu unggah file surat (PDF/Gambar) jika sudah siap.
+                          Pratinjau / cetak surat bertanda tangan, lalu unggah file surat berformat PDF jika sudah siap.
                         </div>
                       </div>
                       <button
@@ -935,10 +942,10 @@ export default function StudentPengguguranPage() {
                     <div>
                       <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer font-semibold transition">
                         <Upload className="w-3.5 h-3.5 text-slate-500" />
-                        <span>{suratPermohonanNama ? `Terpilih: ${suratPermohonanNama}` : 'Unggah Surat Permohonan (PDF / Gambar, Maks 2MB)'}</span>
+                        <span>{suratPermohonanNama ? `Terpilih: ${suratPermohonanNama}` : 'Unggah Surat Permohonan (PDF, Maks. 2MB)'}</span>
                         <input
                           type="file"
-                          accept=".pdf,image/*"
+                          accept=".pdf,application/pdf"
                           onChange={handleFileUploadSurat}
                           className="hidden"
                         />
