@@ -323,29 +323,6 @@ export default function StudentPengguguranDetailPage() {
             )}
           </div>
         </div>
-
-        {/* Audit Trail Log */}
-        {item.riwayat && item.riwayat.length > 0 && (
-          <div className="space-y-3 pt-4 border-t border-slate-100">
-            <h3 className="font-bold text-slate-800 text-xs uppercase tracking-wider">
-              Jejak Audit & Catatan Keputusan
-            </h3>
-            <div className="border border-slate-200 rounded-2xl divide-y divide-slate-100 text-xs">
-              {item.riwayat.map((r: any, idx: number) => (
-                <div key={idx} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <div>
-                    <span className="font-bold text-slate-900">{r.actorName}</span>{' '}
-                    <span className="text-slate-500">({r.actorRole}):</span>{' '}
-                    <span className="text-slate-700">{r.catatan}</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                    {formatWIBDate(r.createdAt)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )
