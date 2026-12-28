@@ -11,22 +11,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 })
     }
 
-    const { nim, password } = body
+    const { email, nim, password } = body
+    const rawIdentifier = String(email || nim || '').trim()
 
-    if (!nim || !password) {
-      return NextResponse.json({ error: 'NIM dan Password wajib diisi' }, { status: 400 })
+    if (!rawIdentifier || !password) {
+      return NextResponse.json({ error: 'Email Ecampus dan Password wajib diisi' }, { status: 400 })
     }
 
-    const cleanNim = String(nim).trim()
+    const cleanIdentifier = rawIdentifier.toLowerCase()
+    const extractedNim = cleanIdentifier.includes('@')
+      ? cleanIdentifier.split('@')[0].trim()
+      : rawIdentifier
     const cleanPassword = String(password).trim()
 
-    // Cari Mahasiswa di Database
-    const student = await prisma.mahasiswa.findUnique({
-      where: { nim: cleanNim },
+    // Cari Mahasiswa di Database berdasarkan Email Ecampus atau NIM
+    const student = await prisma.mahasiswa.findFirst({
+      where: {
+        OR: [
+          { email: { equals: cleanIdentifier, mode: 'insensitive' } },
+          { nim: extractedNim },
+        ],
+      },
     })
 
     // Pesan kesalahan generik agar tidak membocorkan keberadaan akun
-    const INVALID_CREDENTIALS_MSG = 'NIM atau password tidak sesuai. Silakan periksa kembali.'
+    const INVALID_CREDENTIALS_MSG = 'Email Ecampus atau password tidak sesuai. Silakan periksa kembali.'
 
     if (!student) {
       return NextResponse.json({ error: INVALID_CREDENTIALS_MSG }, { status: 401 })
@@ -40,7 +49,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            'NIM atau password tidak sesuai, atau akun belum diaktivasi melalui halaman Registrasi.',
+            'Email Ecampus atau password tidak sesuai, atau akun belum diaktivasi melalui halaman Registrasi.',
         },
         { status: 401 }
       )
@@ -66,7 +75,7 @@ export async function POST(req: NextRequest) {
 
     // Update lastLoginAt
     await prisma.mahasiswa.update({
-      where: { nim: cleanNim },
+      where: { nim: student.nim },
       data: { lastLoginAt: new Date() },
     })
 

@@ -13,24 +13,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Data permintaan tidak valid.' }, { status: 400 })
     }
 
-    const { nim, email, password, name, prodiCode } = body
+    const { email, password } = body
 
-    if (!nim || !email || !password) {
+    if (!email || !password) {
       return NextResponse.json(
-        { error: 'NIM, Email, dan Password wajib diisi.' },
+        { error: 'Email Ecampus dan Password wajib diisi.' },
         { status: 400 }
       )
     }
 
-    const cleanNim = String(nim).trim()
     const cleanEmail = String(email).trim().toLowerCase()
     const cleanPassword = String(password).trim()
-    const cleanName = String(name || '').trim()
 
-    // Validasi format email sederhana
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(cleanEmail)) {
-      return NextResponse.json({ error: 'Format alamat email tidak valid.' }, { status: 400 })
+    // Validasi format Email Ecampus UT: <nim>@ecampus.ut.ac.id
+    if (!cleanEmail.endsWith('@ecampus.ut.ac.id')) {
+      return NextResponse.json(
+        { error: 'Registrasi wajib menggunakan Email Ecampus resmi Universitas Terbuka (@ecampus.ut.ac.id).' },
+        { status: 400 }
+      )
+    }
+
+    const cleanNim = cleanEmail.split('@')[0].trim()
+    if (!cleanNim || cleanNim.length < 5 || !/^[a-z0-9]+$/i.test(cleanNim)) {
+      return NextResponse.json(
+        { error: 'Format Email Ecampus tidak valid. Pastikan bagian sebelum @ adalah NIM Anda.' },
+        { status: 400 }
+      )
     }
 
     // Validasi panjang password minimal 6 karakter
@@ -40,11 +48,6 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       )
     }
-
-    // Resolusi Program Studi jika diberikan
-    const pInfo = prodiCode ? resolveProdiInfo(prodiCode) : null
-    const officialProdiCode = pInfo?.officialCode || 'FSIH'
-    const officialProdiName = pInfo?.name || 'S1 Ilmu Hukum'
 
     // Cek apakah email sudah digunakan oleh NIM lain
     const emailOwner = await prisma.mahasiswa.findFirst({
@@ -62,16 +65,18 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Cek apakah mahasiswa sudah ada di database
+    // Cek apakah mahasiswa sudah ada di database lokal
     const existingStudent = await prisma.mahasiswa.findUnique({
       where: { nim: cleanNim },
     })
 
-    // Validasi FHISIP: Jika NIM terdeteksi di database lokal bukan prodi FHISIP, tolak registrasi
+    let detectedName = existingStudent?.name || ''
+    let detectedProdiRaw = existingStudent?.prodiCode || existingStudent?.prodi || ''
+    let detectedProdiInfo = detectedProdiRaw ? resolveProdiInfo(detectedProdiRaw) : null
+
     if (existingStudent) {
-      const detectedProdi =
-        resolveProdiInfo(existingStudent.prodiCode) || resolveProdiInfo(existingStudent.prodi)
-      if ((existingStudent.prodiCode || existingStudent.prodi) && !detectedProdi) {
+      // Jika sudah ada di DB lokal dan prodi terdeteksi bukan FHISIP -> tolak
+      if (detectedProdiRaw && !detectedProdiInfo) {
         return NextResponse.json(
           {
             error:
@@ -82,47 +87,66 @@ export async function POST(req: NextRequest) {
         )
       }
     } else {
-      // Cek ke API SRS UT (LKAM) jika NIM belum ada di DB lokal untuk mendeteksi prodi aslinya
+      // Deteksi otomatis data pribadi & prodi dari API SRS UT (LKAM) menggunakan NIM dari Email Ecampus
+      let foundInSrs = false
       try {
         const lkamRes = await fetchUtApi('UO_Z4X_MS_ZDE', { nim: cleanNim })
         const header = lkamRes.data?.data?.[0]?.header
-        const rawProdi =
-          header?.kode_program_studi ||
-          header?.nama_program_studi ||
-          header?.prodi ||
-          header?.namaprodi
-        if (rawProdi && !resolveProdiInfo(String(rawProdi))) {
-          return NextResponse.json(
-            {
-              error:
-                'Pengajuan khusus mahasiswa FHISIP. NIM Anda terdeteksi bukan berasal dari Program Studi di FHISIP Universitas Terbuka.',
-              notFhisip: true,
-            },
-            { status: 403 }
-          )
+        if (header) {
+          foundInSrs = true
+          detectedName = String(header.nama || header.nama_mahasiswa || '').trim()
+          const rawProdi = String(
+            header.kode_program_studi ||
+              header.nama_program_studi ||
+              header.prodi ||
+              header.namaprodi ||
+              ''
+          ).trim()
+          detectedProdiRaw = rawProdi
+          detectedProdiInfo = rawProdi ? resolveProdiInfo(rawProdi) : null
+
+          if (rawProdi && !detectedProdiInfo) {
+            return NextResponse.json(
+              {
+                error:
+                  'Pengajuan khusus mahasiswa FHISIP. NIM Anda terdeteksi bukan berasal dari Program Studi di FHISIP Universitas Terbuka.',
+                notFhisip: true,
+              },
+              { status: 403 }
+            )
+          }
         }
       } catch {
-        // Jika SRS tidak dapat dijangkau saat registrasi, lanjutkan dengan pilihan prodi FHISIP
+        // Abaikan jika SRS sedang tidak dapat dijangkau
+      }
+
+      if (!foundInSrs) {
+        return NextResponse.json(
+          {
+            error:
+              'Data mahasiswa dengan Email Ecampus tersebut tidak ditemukan pada pangkalan data FHISIP Universitas Terbuka.',
+          },
+          { status: 404 }
+        )
       }
     }
 
+    const officialProdiCode = detectedProdiInfo?.officialCode || 'FSIH'
+    const officialProdiName = detectedProdiInfo?.name || detectedProdiRaw || 'S1 Ilmu Hukum'
     const hashedPassword = await bcrypt.hash(cleanPassword, 10)
-
-    let studentName = cleanName || 'Mahasiswa UT'
+    const studentName = detectedName || `Mahasiswa ${cleanNim}`
 
     if (existingStudent) {
-      // Jika akun sudah pernah diverifikasi dan memiliki password
       if (existingStudent.isVerified && existingStudent.password) {
         return NextResponse.json(
           {
             error:
-              'Akun dengan NIM ini sudah terdaftar dan aktif. Silakan masuk atau gunakan fitur Lupa Password.',
+              'Akun dengan Email Ecampus ini sudah terdaftar dan aktif. Silakan masuk atau gunakan fitur Lupa Password.',
           },
           { status: 400 }
         )
       }
 
-      // Cegah pengambilalihan akun yang sedang menunggu verifikasi dengan email berbeda
       if (
         existingStudent.password &&
         !existingStudent.isVerified &&
@@ -138,9 +162,6 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      studentName = existingStudent.name || cleanName || 'Mahasiswa UT'
-
-      // Perbarui email, password, dan tandai belum diverifikasi
       await prisma.mahasiswa.update({
         where: { nim: cleanNim },
         data: {
@@ -151,8 +172,6 @@ export async function POST(req: NextRequest) {
         },
       })
     } else {
-      // Buat akun mahasiswa baru
-      studentName = cleanName || `Mahasiswa ${cleanNim}`
       await prisma.mahasiswa.create({
         data: {
           nim: cleanNim,

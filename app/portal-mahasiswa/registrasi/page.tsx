@@ -4,38 +4,18 @@ import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
-  User,
   Mail,
   Lock,
   ArrowRight,
   AlertCircle,
   Loader2,
-  CheckCircle2,
-  GraduationCap,
   Eye,
   EyeOff,
-  Building2,
-  ShieldCheck,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
 
-const FHISIP_PRODI_OPTIONS = [
-  { code: 'FSIH', name: 'S1 Ilmu Hukum' },
-  { code: 'FSAP', name: 'S1 Administrasi Publik' },
-  { code: 'FSAB', name: 'S1 Administrasi Bisnis' },
-  { code: 'FSIK', name: 'S1 Ilmu Komunikasi' },
-  { code: 'FSSP', name: 'S1 Perpajakan' },
-  { code: 'FSIP', name: 'S1 Ilmu Perpustakaan' },
-  { code: 'FSSO', name: 'S1 Sosiologi' },
-  { code: 'FSSI', name: 'S1 Sastra Inggris' },
-  { code: 'FSPE', name: 'S1 Ilmu Pemerintahan' },
-]
-
 export default function StudentRegisterPage() {
   const router = useRouter()
-  const [nim, setNim] = useState('')
-  const [name, setName] = useState('')
-  const [prodiCode, setProdiCode] = useState('FSIH')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -53,8 +33,14 @@ export default function StudentRegisterPage() {
     setErrorMessage(null)
     setIsNotFhisipAlert(false)
 
-    if (!nim.trim() || !email.trim() || !password.trim()) {
-      setErrorMessage('NIM, Email, dan Password wajib diisi.')
+    const cleanEmail = email.trim().toLowerCase()
+    if (!cleanEmail || !password.trim()) {
+      setErrorMessage('Email Ecampus dan Password wajib diisi.')
+      return
+    }
+
+    if (!cleanEmail.endsWith('@ecampus.ut.ac.id')) {
+      setErrorMessage('Harap gunakan Email Ecampus resmi Universitas Terbuka (@ecampus.ut.ac.id).')
       return
     }
 
@@ -74,10 +60,7 @@ export default function StudentRegisterPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nim: nim.trim(),
-          name: name.trim(),
-          prodiCode,
-          email: email.trim().toLowerCase(),
+          email: cleanEmail,
           password: password.trim(),
         }),
       })
@@ -90,13 +73,14 @@ export default function StudentRegisterPage() {
         return
       }
 
+      const detectedNim = json.nim || cleanEmail.split('@')[0]
       // Berhasil registrasi, arahkan ke halaman verifikasi email
       router.push(
-        `/portal-mahasiswa/verifikasi?nim=${encodeURIComponent(nim.trim())}&email=${encodeURIComponent(
-          email.trim().toLowerCase()
+        `/portal-mahasiswa/verifikasi?nim=${encodeURIComponent(detectedNim)}&email=${encodeURIComponent(
+          cleanEmail
         )}&registered=1`
       )
-    } catch (err: any) {
+    } catch {
       setErrorMessage('Terjadi gangguan jaringan server. Silakan coba sesaat lagi.')
     } finally {
       setLoading(false)
@@ -147,78 +131,24 @@ export default function StudentRegisterPage() {
               </div>
             )}
 
-            {/* NIM & Nama */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  NIM Mahasiswa <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Contoh: 048143543"
-                    value={nim}
-                    onChange={(e) => setNim(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs font-mono bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Nama Lengkap
-                </label>
-                <input
-                  type="text"
-                  placeholder="Nama sesuai KTM"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                />
-              </div>
-            </div>
-
-            {/* Program Studi */}
+            {/* Email Ecampus */}
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Program Studi <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <select
-                  value={prodiCode}
-                  onChange={(e) => setProdiCode(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                >
-                  {FHISIP_PRODI_OPTIONS.map((p) => (
-                    <option key={p.code} value={p.code}>
-                      {p.name} ({p.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Email */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Alamat Email Aktif <span className="text-rose-500">*</span>
+                Email Ecampus <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
                   required
-                  placeholder="nim@ecampus.ut.ac.id atau email pribadi"
+                  autoFocus
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
                 />
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">
-                Kode verifikasi OTP akan dikirimkan ke alamat email ini untuk aktivasi akun.
+              <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                Gunakan Email Ecampus resmi UT Anda. Data mahasiswa dan program studi akan terdeteksi secara otomatis, dan kode OTP verifikasi akan dikirimkan ke email tersebut.
               </p>
             </div>
 

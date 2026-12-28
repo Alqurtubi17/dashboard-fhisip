@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   Lock,
-  User,
+  Mail,
   ArrowRight,
   AlertCircle,
   Loader2,
@@ -13,8 +13,6 @@ import {
   Info,
   Eye,
   EyeOff,
-  UserPlus,
-  KeyRound,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
 
@@ -22,7 +20,7 @@ function StudentLoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const [nim, setNim] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -41,8 +39,8 @@ function StudentLoginContent() {
     setErrorMessage(null)
     setUnverifiedNim(null)
 
-    if (!nim.trim() || !password.trim()) {
-      setErrorMessage('NIM dan Password wajib diisi.')
+    if (!email.trim() || !password.trim()) {
+      setErrorMessage('Email Ecampus dan Password wajib diisi.')
       return
     }
 
@@ -51,15 +49,15 @@ function StudentLoginContent() {
       const res = await fetch('/api/mahasiswa/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nim: nim.trim(), password: password.trim() }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password: password.trim() }),
       })
 
       const json = await res.json()
 
       if (!res.ok) {
-        setErrorMessage(json.error || 'NIM atau password tidak sesuai. Silakan periksa kembali.')
+        setErrorMessage(json.error || 'Email Ecampus atau password tidak sesuai. Silakan periksa kembali.')
         if (json.needsVerification) {
-          setUnverifiedNim(json.nim || nim.trim())
+          setUnverifiedNim(json.nim || email.trim().split('@')[0])
         }
         return
       }
@@ -127,21 +125,20 @@ function StudentLoginContent() {
               </div>
             )}
 
-            {/* Input NIM */}
+            {/* Input Email Ecampus */}
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Nomor Induk Mahasiswa (NIM)
+                Email Ecampus
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="text"
+                  type="email"
                   required
                   autoFocus
-                  placeholder="Contoh: 048143543"
-                  value={nim}
-                  onChange={(e) => setNim(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs font-mono bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
                 />
               </div>
             </div>
