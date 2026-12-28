@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { Printer, X, FileText } from 'lucide-react'
 import { cleanStudentName } from '@/lib/pengguguran-utils'
 
@@ -42,6 +42,17 @@ export function SuratTemplateModal({
   signatureData,
   tanggal,
 }: SuratTemplateModalProps) {
+  const [editableUtDaerah, setEditableUtDaerah] = useState(utDaerah || '')
+  const [editableMasa, setEditableMasa] = useState(masaRegistrasi || '')
+  const [editableKota, setEditableKota] = useState('')
+
+  useEffect(() => {
+    if (open) {
+      setEditableUtDaerah(utDaerah || '')
+      setEditableMasa(masaRegistrasi || '')
+    }
+  }, [open, utDaerah, masaRegistrasi])
+
   if (!open) return null
 
   const formattedDate =
@@ -93,7 +104,7 @@ export function SuratTemplateModal({
           </style>
         </head>
         <body>
-          <div class="lampiran">Lampiran 9</div>
+          <div class="lampiran">Lampiran</div>
           <div class="title">FORMULIR PENGGUGURAN MATA KULIAH</div>
           ${nomorPengajuan ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-top:-12px;margin-bottom:14px;font-family:monospace;">No. Pengajuan: ${nomorPengajuan}</div>` : ''}
 
@@ -115,8 +126,8 @@ export function SuratTemplateModal({
             <tr><td style="width:140px;">Nama</td><td>: ${cleanStudentName(studentName)}</td></tr>
             <tr><td>NIM</td><td>: ${nim}</td></tr>
             <tr><td>Program Studi</td><td>: ${prodiName}</td></tr>
-            <tr><td>UT Daerah</td><td>: ${utDaerah || '........................................................'}</td></tr>
-            <tr><td>Masa Registrasi</td><td>: ${masaRegistrasi || '........................................................'}</td></tr>
+            <tr><td>UT Daerah</td><td>: ${editableUtDaerah.trim() || '........................................................'}</td></tr>
+            <tr><td>Masa Registrasi</td><td>: ${editableMasa.trim() || '........................................................'}</td></tr>
           </table>
 
           <p style="margin:12px 0 8px;">Mengajukan pengguguran mata kuliah yang pernah saya tempuh untuk memperbaiki IPK, yaitu:</p>
@@ -144,7 +155,7 @@ export function SuratTemplateModal({
 
           <div class="ttd-wrap">
             <div class="ttd-box">
-              <div>.............................., ${formattedDate}</div>
+              <div>${editableKota.trim() || '..............................'}, ${formattedDate}</div>
               <div>Hormat saya,</div>
               ${signatureData ? `<img src="${signatureData}" class="ttd-img" alt="TTD Mahasiswa" />` : '<div style="height:70px;"></div>'}
               <div style="border-top:1px dotted #000;padding-top:4px;font-weight:bold;">${cleanStudentName(studentName)}</div>
@@ -171,8 +182,8 @@ export function SuratTemplateModal({
           <div className="flex items-center gap-2.5">
             <FileText className="w-5 h-5 text-[#002B49]" />
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Lampiran 9 &ndash; Formulir Pengguguran Mata Kuliah</h3>
-              <p className="text-[11px] text-slate-500">Sesuai Katalog Sistem Penyelenggaraan Universitas Terbuka 2025/2026</p>
+              <h3 className="font-bold text-slate-900 text-sm">Lampiran &ndash; Formulir Pengguguran Mata Kuliah</h3>
+              <p className="text-[11px] text-slate-500">Lengkapi bagian yang masih kosong sebelum mencetak atau menyimpan PDF</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -196,7 +207,7 @@ export function SuratTemplateModal({
 
         <div className="p-5 sm:p-7 overflow-y-auto bg-slate-100/80">
           <div className="bg-white border border-slate-300 rounded-lg p-6 sm:p-9 shadow-xs text-slate-900 text-xs sm:text-[13px] space-y-4 leading-relaxed">
-            <div className="font-bold text-xs">Lampiran 9</div>
+            <div className="font-bold text-xs">Lampiran</div>
 
             <div className="text-center font-bold text-sm uppercase tracking-wide">
               FORMULIR PENGGUGURAN MATA KULIAH
@@ -238,11 +249,33 @@ export function SuratTemplateModal({
                   </tr>
                   <tr>
                     <td className="py-0.5">UT Daerah</td>
-                    <td className="py-0.5">: {utDaerah || '........................................................'}</td>
+                    <td className="py-0.5">
+                      <span className="inline-flex items-center gap-1">
+                        <span>:</span>
+                        <input
+                          type="text"
+                          value={editableUtDaerah}
+                          onChange={(e) => setEditableUtDaerah(e.target.value)}
+                          placeholder="Isi UT Daerah (contoh: Jakarta)"
+                          className="w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs text-slate-900"
+                        />
+                      </span>
+                    </td>
                   </tr>
                   <tr>
                     <td className="py-0.5">Masa Registrasi</td>
-                    <td className="py-0.5">: {masaRegistrasi || '........................................................'}</td>
+                    <td className="py-0.5">
+                      <span className="inline-flex items-center gap-1">
+                        <span>:</span>
+                        <input
+                          type="text"
+                          value={editableMasa}
+                          onChange={(e) => setEditableMasa(e.target.value)}
+                          placeholder="Isi Masa Registrasi (contoh: 20261)"
+                          className="w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs text-slate-900"
+                        />
+                      </span>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -291,8 +324,17 @@ export function SuratTemplateModal({
             </p>
 
             <div className="flex justify-end pt-4 text-xs">
-              <div className="w-60 space-y-1">
-                <p>.............................., {formattedDate}</p>
+              <div className="w-64 space-y-1">
+                <p className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    value={editableKota}
+                    onChange={(e) => setEditableKota(e.target.value)}
+                    placeholder="Isi Kota"
+                    className="w-32 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs text-slate-900"
+                  />
+                  <span>, {formattedDate}</span>
+                </p>
                 <p>Hormat saya,</p>
                 {signatureData ? (
                   <img src={signatureData} alt="Tanda Tangan Mahasiswa" className="h-16 object-contain my-1" />
