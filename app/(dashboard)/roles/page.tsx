@@ -112,16 +112,17 @@ export default function RolesPage() {
       <PageBanner
         title="Manajemen Peran &amp; Hak Akses"
         description="Atur peran pengguna dan kewenangan masing-masing bagian di lingkungan FHISIP Universitas Terbuka."
-        actions={
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Tambah Peran</span>
-          </button>
-        }
       />
+
+      <div className="flex justify-end">
+        <button
+          onClick={openCreate}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold text-xs transition shadow-xs"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Tambah Peran</span>
+        </button>
+      </div>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">

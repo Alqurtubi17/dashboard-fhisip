@@ -535,16 +535,6 @@ export default function ApiConfigsPage() {
       <PageBanner
         title="Pengaturan Layanan &amp; Koneksi Data"
         description="Kelola koneksi layanan data akademik dan penyedia autentikasi eksternal FHISIP Universitas Terbuka."
-        actions={
-          <button
-            onClick={loadData}
-            disabled={loading}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-semibold transition"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            <span>Muat Ulang</span>
-          </button>
-        }
       />
 
       {/* Search & Tabs Header */}
@@ -585,28 +575,39 @@ export default function ApiConfigsPage() {
           </button>
         </div>
 
-        {/* Table Search Input Bar */}
-        <div className="relative mb-2 sm:mb-0 max-w-xs w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder={activeTab === 'configs' ? 'Cari nama API, kode, URL...' : 'Cari nama penyedia, URL...'}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setConfPage(1)
-              setProvPage(1)
-            }}
-            className="w-full pl-9 pr-8 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 focus:border-ut-navy transition shadow-xs"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
-            >
-              ✕
-            </button>
-          )}
+        {/* Table Search Input Bar & Refresh */}
+        <div className="flex items-center gap-2 mb-2 sm:mb-0 max-w-sm w-full">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder={activeTab === 'configs' ? 'Cari nama API, kode, URL...' : 'Cari nama penyedia, URL...'}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setConfPage(1)
+                setProvPage(1)
+              }}
+              className="w-full pl-9 pr-8 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 focus:border-ut-navy transition shadow-xs"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          <button
+            onClick={loadData}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition shrink-0"
+            title="Muat ulang"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Muat Ulang</span>
+          </button>
         </div>
       </div>
 

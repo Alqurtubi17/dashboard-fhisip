@@ -378,52 +378,53 @@ export default function UsersPage() {
       <PageBanner
         title="Manajemen Pengguna"
         description="Kelola akun petugas fakultas, program studi, serta akun mahasiswa pada Portal Mahasiswa."
-        actions={
-          activeTab === 'staff' ? (
-            <button
-              onClick={openCreate}
-              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Tambah Pengguna</span>
-            </button>
-          ) : (
-            <button
-              onClick={openCreateStudent}
-              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Tambah Akun Mahasiswa</span>
-            </button>
-          )
-        }
       />
 
-      {/* Tab Navigation */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl w-fit">
-        <button
-          onClick={() => setActiveTab('staff')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
-            activeTab === 'staff'
-              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-          }`}
-        >
-          <UserCog className="w-4 h-4 text-slate-600" />
-          <span>Pengguna Sistem (Staff &amp; Prodi)</span>
-        </button>
+      {/* Tab Navigation & Action */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl w-fit">
+          <button
+            onClick={() => setActiveTab('staff')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
+              activeTab === 'staff'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+            }`}
+          >
+            <UserCog className="w-4 h-4 text-slate-600" />
+            <span>Pengguna Sistem (Staff &amp; Prodi)</span>
+          </button>
 
-        <button
-          onClick={() => setActiveTab('mahasiswa')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
-            activeTab === 'mahasiswa'
-              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-          }`}
-        >
-          <GraduationCap className="w-4 h-4 text-blue-600" />
-          <span>Akun Portal Mahasiswa</span>
-        </button>
+          <button
+            onClick={() => setActiveTab('mahasiswa')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-150 ${
+              activeTab === 'mahasiswa'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+            }`}
+          >
+            <GraduationCap className="w-4 h-4 text-blue-600" />
+            <span>Akun Portal Mahasiswa</span>
+          </button>
+        </div>
+
+        {activeTab === 'staff' ? (
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold text-xs transition shadow-xs"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tambah Pengguna</span>
+          </button>
+        ) : (
+          <button
+            onClick={openCreateStudent}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold text-xs transition shadow-xs"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tambah Akun Mahasiswa</span>
+          </button>
+        )}
       </div>
 
       {activeTab === 'staff' && (
