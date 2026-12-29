@@ -1044,6 +1044,7 @@ export default function PengguguranMataKuliahPage() {
           pengajuanEnd: wibIso,
           verifikasiProdiEnd: wibIso,
           keputusanAkademikEnd: wibIso,
+          pengumumanDate: wibIso,
           alasanPerpanjangan: extendModal.reason.trim(),
         }),
       })
@@ -3589,7 +3590,7 @@ export default function PengguguranMataKuliahPage() {
                   <span className="font-semibold text-slate-800">{formatWIBDate(extendModal.period.pengajuanEnd)}</span>
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  Perpanjangan ini akan menyamakan tanggal berakhir seluruh tahapan (Pengajuan, Verifikasi Prodi, dan Keputusan Akademik).
+                  Perpanjangan ini akan menyamakan tanggal berakhir seluruh tahapan (Pengajuan, Verifikasi Prodi, Keputusan Akademik, hingga Pengumuman Hasil).
                 </div>
               </div>
 
