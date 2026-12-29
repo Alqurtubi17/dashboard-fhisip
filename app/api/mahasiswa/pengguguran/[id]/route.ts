@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { computeParentStatus } from '@/lib/pengguguran-status'
 import { compressText, decompressText } from '@/lib/db-compress'
-import { AcademicApiService } from '@/lib/academic-api'
+import { enrichPengajuanItemsWithGrades } from '@/lib/pengguguran-grades'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,33 +56,17 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       )
     }
 
-    const hasMissingGrades = pengajuan.items.some((it) => !it.grade)
-    const gradeMap = new Map<string, string>()
-    if (hasMissingGrades) {
-      try {
-        const curr = await AcademicApiService.getStudentCourses({
-          nim: pengajuan.nim,
-          prodiCode: pengajuan.prodiCode || 'FSIH',
-          kurikulum: pengajuan.kurikulum || '2024',
-        })
-        for (const c of curr.data || []) {
-          if (c.kode_mk && c.grade) {
-            gradeMap.set(c.kode_mk.split('(')[0].trim().toUpperCase(), c.grade)
-          }
-        }
-      } catch {
-        // ignore fallback failure
-      }
-    }
+    const enrichedItems = await enrichPengajuanItemsWithGrades(pengajuan.items, {
+      nim: pengajuan.nim,
+      prodiCode: pengajuan.prodiCode,
+      kurikulum: pengajuan.kurikulum,
+    })
 
     return NextResponse.json({
       success: true,
       data: {
         ...pengajuan,
-        items: pengajuan.items.map((it) => ({
-          ...it,
-          grade: it.grade || gradeMap.get(it.kodeMatkul.split('(')[0].trim().toUpperCase()) || null,
-        })),
+        items: enrichedItems,
         signatureData: decompressText(pengajuan.signatureData),
         suratPermohonanUrl: decompressText(pengajuan.suratPermohonanUrl),
         lampiranUrl: decompressText(pengajuan.lampiranUrl),
@@ -233,11 +217,18 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         }
       })
 
+      const enrichedItems = await enrichPengajuanItemsWithGrades(updated.items, {
+        nim: updated.nim,
+        prodiCode: updated.prodiCode,
+        kurikulum: updated.kurikulum,
+      })
+
       return NextResponse.json({
         success: true,
         message: 'Surat permohonan revisi (khusus mata kuliah yang disetujui) berhasil dikirim ulang.',
         data: {
           ...updated,
+          items: enrichedItems,
           signatureData: decompressText(updated.signatureData),
           suratPermohonanUrl: decompressText(updated.suratPermohonanUrl),
           lampiranUrl: decompressText(updated.lampiranUrl),

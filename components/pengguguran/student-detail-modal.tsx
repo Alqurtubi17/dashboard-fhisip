@@ -472,7 +472,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                 .map((it: any) => ({ kodeMatkul: it.kodeMatkul, namaMatkul: it.namaMatkul, sks: it.sks, grade: it.grade }))
             : isDitolakProdi || isDitolakAkademik
             ? []
-            : [{ kodeMatkul: selectedItem.kodeMatkul, namaMatkul: selectedItem.namaMatkul, sks: selectedItem.sks }]
+            : [{ kodeMatkul: selectedItem.kodeMatkul, namaMatkul: selectedItem.namaMatkul, sks: selectedItem.sks, grade: selectedItem.grade }]
         }
         signatureData={resubmitSignature || selectedItem.signatureData}
         readOnly={!canResubmit}
