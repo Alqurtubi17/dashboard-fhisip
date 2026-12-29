@@ -154,6 +154,7 @@ export default function PengguguranMataKuliahPage() {
 
   // Data states
   const [items, setItems] = useState<PengajuanItem[]>([])
+  const [initialLoaded, setInitialLoaded] = useState(false)
   const [summary, setSummary] = useState({
     total: 0,
     menungguProdi: 0,
@@ -369,6 +370,7 @@ export default function PengguguranMataKuliahPage() {
       console.error('Failed to fetch pengguguran:', err)
     } finally {
       setLoading(false)
+      setInitialLoaded(true)
     }
   }
 
@@ -1035,8 +1037,8 @@ export default function PengguguranMataKuliahPage() {
         description="Layanan pengelolaan, verifikasi Program Studi, dan penetapan permohonan pengguguran mata kuliah mahasiswa FHISIP Universitas Terbuka."
       />
 
-      {/* 2. Timeline Status Alert (Bebas flickering: skeleton loader saat loading, hanya render alert jika selesai dimuat) */}
-      {loading ? (
+      {/* 2. Timeline Status Alert (Skeleton hanya saat muat awal, tetap stabil saat pindah tab) */}
+      {!initialLoaded && loading ? (
         <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4 animate-pulse">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-3">
