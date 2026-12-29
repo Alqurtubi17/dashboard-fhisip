@@ -108,7 +108,44 @@ export async function GET(req: NextRequest) {
       prisma.pengajuanPengguguran.count({ where }),
       prisma.pengajuanPengguguran.findMany({
         where,
-        include: {
+        select: {
+          id: true,
+          nomorPengajuan: true,
+          periodeId: true,
+          pengajuId: true,
+          nim: true,
+          namaMahasiswa: true,
+          prodiCode: true,
+          prodiName: true,
+          mataKuliahId: true,
+          kodeMatkul: true,
+          namaMatkul: true,
+          sks: true,
+          kategoriMatkul: true,
+          kurikulum: true,
+          alasan: true,
+          lampiranNama: true,
+          suratPermohonanNama: true,
+          utDaerahSurat: true,
+          masaRegistrasiSurat: true,
+          kotaSurat: true,
+          totalSksDitempuh: true,
+          ipkSaatPengajuan: true,
+          status: true,
+          isArchived: true,
+          archivedAt: true,
+          archivedById: true,
+          archivedByName: true,
+          verifikatorProdiId: true,
+          verifikatorProdiName: true,
+          verifikasiProdiAt: true,
+          catatanProdi: true,
+          keputusanAkademikId: true,
+          keputusanAkademikName: true,
+          keputusanAkademikAt: true,
+          catatanAkademik: true,
+          createdAt: true,
+          updatedAt: true,
           periode: { select: { id: true, semester: true, tahunAkademik: true, nama: true } },
           mataKuliah: { select: { id: true, kodeMatkul: true, namaMatkul: true, sks: true, kategori: true } },
           pengaju: { select: { id: true, name: true, email: true } },
@@ -168,10 +205,10 @@ export async function GET(req: NextRequest) {
 
     const activeTimeline = activePeriode ? evaluatePeriodTimeline(activePeriode) : null
 
-    const lightItems = items.map(({ signatureData: _sig, suratPermohonanUrl: _url, ...rest }) => ({
-      ...rest,
-      hasSignature: Boolean(_sig),
-      hasSurat: Boolean(_url),
+    const lightItems = items.map((item) => ({
+      ...item,
+      hasSignature: true,
+      hasSurat: Boolean(item.suratPermohonanNama),
     }))
 
     return NextResponse.json({
