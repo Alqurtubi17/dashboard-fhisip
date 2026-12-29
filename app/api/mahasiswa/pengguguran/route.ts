@@ -178,6 +178,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    if (!utDaerahSurat?.trim() || !masaRegistrasiSurat?.trim() || !kotaSurat?.trim()) {
+      return NextResponse.json(
+        { error: 'UT Daerah, Masa Registrasi, dan Kota pada surat permohonan wajib diisi sebelum mengirim pengajuan.' },
+        { status: 400 }
+      )
+    }
+
     // Validasi Ketentuan IPK & Semester Prodi
     const prodiInfo = resolveProdiInfo(student.prodiCode) || resolveProdiInfo(student.prodi)
     const officialProdiCode = prodiInfo?.officialCode || student.prodiCode || 'FSIH'

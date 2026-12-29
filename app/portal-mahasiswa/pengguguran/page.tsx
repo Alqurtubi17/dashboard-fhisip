@@ -357,6 +357,14 @@ export default function StudentPengguguranPage() {
       return
     }
 
+    const effectiveMasa = (suratMasaRegistrasi || activePeriode?.semester || '').trim()
+    if (!suratUtDaerah.trim() || !effectiveMasa || !suratKota.trim()) {
+      setSubmitError(
+        'Harap lengkapi bagian yang masih kosong pada Surat Permohonan (UT Daerah, Masa Registrasi, dan Kota) melalui tombol "Lihat Surat" sebelum mengirim pengajuan.'
+      )
+      return
+    }
+
     const remainingSks = Math.max(0, totalSksDitempuh - totalSelectedSks)
     const isAboveMaxSem = prodiPolicy ? numericSemester > prodiPolicy.maxSemIpk : numericSemester > 7
     if (isAboveMaxSem && prodiPolicy && (totalSksDitempuh < prodiPolicy.minSks || remainingSks < prodiPolicy.minSks)) {
@@ -922,21 +930,46 @@ export default function StudentPengguguranPage() {
                   <SignaturePad value={signatureData} onChange={setSignatureData} />
 
                   {/* Pratinjau Surat Permohonan */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-slate-800 text-xs">Surat Permohonan</div>
-                      <div className="text-[11px] text-slate-500">
-                        Periksa kembali surat permohonan Anda sebelum dikirim atau simpan salinannya sebagai arsip.
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-slate-800 text-xs">Surat Permohonan *</div>
+                        <div className="text-[11px] text-slate-500">
+                          Lengkapi UT Daerah, Masa Registrasi, dan Kota pada surat permohonan sebelum dikirim.
+                        </div>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowTemplateModal(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition shrink-0"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Lihat Surat</span>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowTemplateModal(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition shrink-0"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>Lihat Surat</span>
-                    </button>
+                    {(!suratUtDaerah.trim() || !suratKota.trim() || !(suratMasaRegistrasi || activePeriode?.semester || '').trim()) ? (
+                      <div className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Belum lengkap:{' '}
+                          {[
+                            !suratUtDaerah.trim() && 'UT Daerah',
+                            !(suratMasaRegistrasi || activePeriode?.semester || '').trim() && 'Masa Registrasi',
+                            !suratKota.trim() && 'Kota',
+                          ]
+                            .filter(Boolean)
+                            .join(', ')}
+                          . Klik &ldquo;Lihat Surat&rdquo; untuk mengisi.
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Surat lengkap ({suratUtDaerah.trim()}, {(suratMasaRegistrasi || activePeriode?.semester || '').trim()}, {suratKota.trim()}).
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Berkas Pendukung Tambahan (Opsional) */}
@@ -944,7 +977,7 @@ export default function StudentPengguguranPage() {
                     <div>
                       <div className="font-bold text-slate-800 text-xs">Berkas Pendukung Tambahan (Opsional)</div>
                       <div className="text-[11px] text-slate-500">
-                        Unggah surat rekomendasi atau berkas pendukung lainnya jika ada (format PDF, maks. 2 MB).
+                        Unggah LKAM atau berkas pendukung lainnya jika ada (format PDF, maks. 2 MB).
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
