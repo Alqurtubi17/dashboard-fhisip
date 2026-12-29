@@ -5,19 +5,19 @@ import Link from 'next/link'
 import {
   History,
   BookX,
-  Search,
-  Filter,
   Eye,
   Loader2,
   Clock,
   CheckCircle2,
   XCircle,
-  ShieldCheck,
-  ArrowRight,
   RefreshCw,
+  FileText,
+  Calendar,
+  Filter,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
 import { STATUS_MAP, formatWIBDate } from '@/lib/pengguguran-utils'
+import { StudentDetailModal } from '@/components/pengguguran/student-detail-modal'
 
 export default function StudentRiwayatPage() {
   const [items, setItems] = useState<any[]>([])
@@ -26,6 +26,8 @@ export default function StudentRiwayatPage() {
   const [pageSize, setPageSize] = useState(10)
   const [totalItems, setTotalItems] = useState(0)
   const [selectedStatus, setSelectedStatus] = useState('ALL')
+  const [selectedItem, setSelectedItem] = useState<any>(null)
+  const [showDetailModal, setShowDetailModal] = useState(false)
 
   const fetchSubmissions = async () => {
     try {
@@ -55,6 +57,11 @@ export default function StudentRiwayatPage() {
   useEffect(() => {
     fetchSubmissions()
   }, [page, pageSize, selectedStatus])
+
+  const openDetailModal = (item: any) => {
+    setSelectedItem(item)
+    setShowDetailModal(true)
+  }
 
   return (
     <div className="space-y-6">
@@ -128,15 +135,16 @@ export default function StudentRiwayatPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[700px]">
+            <table className="w-full text-xs text-left min-w-[820px]">
               <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3.5">No. Pengajuan</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">No. Pengajuan</th>
                   <th className="px-4 py-3.5">Mata Kuliah</th>
                   <th className="px-4 py-3.5">Periode Akademik</th>
-                  <th className="px-4 py-3.5">Tanggal Pengajuan</th>
-                  <th className="px-4 py-3.5">Status Saat Ini</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Tanggal Pengajuan</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Status</th>
                   <th className="px-4 py-3.5">Keterangan</th>
+                  <th className="px-4 py-3.5 text-right whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -150,6 +158,7 @@ export default function StudentRiwayatPage() {
                     (it) => it.status === 'DITOLAK_PRODI' || it.status === 'DITOLAK_AKADEMIK'
                   )
                   const isParentRejected = item.status === 'DITOLAK_PRODI' || item.status === 'DITOLAK_AKADEMIK'
+                  const isApproved = item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI'
                   const hasRejection = rejectedItems.length > 0 || isParentRejected
 
                   const rejectionNotes =
@@ -164,70 +173,94 @@ export default function StudentRiwayatPage() {
                       : ''
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                      <td className="px-4 py-3.5">
-                        <Link
-                          href={`/portal-mahasiswa/pengguguran/${item.id}`}
-                          className="font-mono font-bold text-blue-700 hover:underline block"
+                    <tr key={item.id} className="hover:bg-slate-50/80 transition group">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openDetailModal(item)}
+                          className="inline-flex items-center gap-1.5 font-bold text-[#002B49] hover:text-blue-700 transition"
                         >
-                          {item.nomorPengajuan}
-                        </Link>
-                        {item.suratPermohonanUrl && (
-                          <span className="text-[10px] text-emerald-700 font-semibold">Surat Terunggah</span>
-                        )}
+                          <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <span>{item.nomorPengajuan}</span>
+                        </button>
                       </td>
                       <td className="px-4 py-3.5">
                         {subItems.length > 0 ? (
                           <div className="space-y-1">
                             {subItems.map((it) => (
-                              <div key={it.id} className="flex items-center gap-1.5">
-                                <span className="font-mono font-bold text-slate-800">{it.kodeMatkul}</span>
-                                <span className="text-[11px] text-slate-600 truncate max-w-[160px]">{it.namaMatkul}</span>
-                                <span className="text-[10px] text-slate-400">({it.sks} SKS)</span>
+                              <div key={it.id} className="text-slate-800 leading-snug">
+                                <span className="font-bold text-slate-900">{it.kodeMatkul}</span>{' '}
+                                <span className="text-slate-600">
+                                  &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                </span>{' '}
+                                <span className="text-[11px] text-slate-400 whitespace-nowrap">({it.sks} SKS)</span>
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <>
-                            <div className="font-bold text-slate-800">{item.kodeMatkul}</div>
-                            <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{item.namaMatkul}</div>
-                            <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
-                          </>
+                          <div className="text-slate-800 leading-snug">
+                            <span className="font-bold text-slate-900">{item.kodeMatkul}</span>{' '}
+                            <span className="text-slate-600">
+                              &ndash; {String(item.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                            </span>{' '}
+                            <span className="text-[11px] text-slate-400 whitespace-nowrap">({item.sks} SKS)</span>
+                          </div>
                         )}
                       </td>
                       <td className="px-4 py-3.5 text-slate-600">
-                        {item.periode?.nama || item.periodeId}
+                        <div className="inline-flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{item.periode?.nama || item.periodeId}</span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-500">{formatWIBDate(item.createdAt)}</td>
-                      <td className="px-4 py-3.5">
-                        <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${st.badgeBg}`}>
-                          {st.label}
+                      <td className="px-4 py-3.5 text-slate-500 whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{formatWIBDate(item.createdAt)}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-semibold ${
+                            isParentRejected
+                              ? 'text-rose-700'
+                              : isApproved
+                              ? 'text-emerald-700'
+                              : 'text-amber-700'
+                          }`}
+                        >
+                          {isParentRejected ? (
+                            <XCircle className="w-3.5 h-3.5 shrink-0" />
+                          ) : isApproved ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <Clock className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                          <span>{st.label}</span>
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 max-w-xs">
+                      <td className="px-4 py-3.5 max-w-[220px]">
                         {hasRejection ? (
-                          <div className="space-y-1">
-                            <p className="text-[11px] text-rose-700 font-semibold leading-snug">
-                              Ditolak: {rejectionNotes}
-                            </p>
-                            <Link
-                              href={`/portal-mahasiswa/pengguguran/${item.id}`}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline"
-                            >
-                              <span>Ajukan Kembali &rarr;</span>
-                            </Link>
-                          </div>
+                          <p className="text-[11px] text-rose-700 font-medium leading-snug">
+                            {rejectionNotes}
+                          </p>
                         ) : (
-                          <div className="flex items-center gap-3">
-                            <span className="text-slate-400 font-semibold">-</span>
-                            <Link
-                              href={`/portal-mahasiswa/pengguguran/${item.id}`}
-                              className="text-[11px] text-blue-700 hover:underline font-medium"
-                            >
-                              Detail
-                            </Link>
-                          </div>
+                          <span className="text-slate-400">-</span>
                         )}
+                      </td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openDetailModal(item)}
+                          title={hasRejection ? 'Lihat Detail & Ajukan Ulang' : 'Lihat Detail Pengajuan'}
+                          className={`w-8 h-8 inline-flex items-center justify-center rounded-xl transition active:scale-95 ${
+                            hasRejection
+                              ? 'bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100'
+                              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49]'
+                          }`}
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
                       </td>
                     </tr>
                   )
@@ -245,6 +278,13 @@ export default function StudentRiwayatPage() {
           onPageSizeChange={setPageSize}
         />
       </div>
+
+      <StudentDetailModal
+        open={showDetailModal}
+        item={selectedItem}
+        onClose={() => setShowDetailModal(false)}
+        onUpdated={fetchSubmissions}
+      />
     </div>
   )
 }

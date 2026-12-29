@@ -1,7 +1,7 @@
 'use client'
 
-import React from 'react'
-import { Printer, X, FileText } from 'lucide-react'
+import React, { useState, useEffect } from 'react'
+import { Printer, X, FileText, Download, Loader2 } from 'lucide-react'
 import { cleanStudentName } from '@/lib/pengguguran-utils'
 
 interface SuratCourseItem {
@@ -20,6 +20,7 @@ interface SuratTemplateModalProps {
   prodiName: string
   utDaerah?: string
   masaRegistrasi?: string
+  kota?: string
   semester?: number | string
   ipk?: string
   totalSksDitempuh?: number | null
@@ -27,6 +28,9 @@ interface SuratTemplateModalProps {
   courses: SuratCourseItem[]
   signatureData?: string | null
   tanggal?: string
+  readOnly?: boolean
+  viewerRole?: 'student' | 'staff'
+  onFieldsChange?: (fields: { utDaerah: string; masaRegistrasi: string; kota: string }) => void
 }
 
 export function SuratTemplateModal({
@@ -38,10 +42,27 @@ export function SuratTemplateModal({
   prodiName,
   utDaerah,
   masaRegistrasi,
+  kota,
   courses,
   signatureData,
   tanggal,
+  readOnly = false,
+  viewerRole = 'student',
+  onFieldsChange,
 }: SuratTemplateModalProps) {
+  const [editableUtDaerah, setEditableUtDaerah] = useState(utDaerah || '')
+  const [editableMasa, setEditableMasa] = useState(masaRegistrasi || '')
+  const [editableKota, setEditableKota] = useState(kota || '')
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setEditableUtDaerah(utDaerah || '')
+      setEditableMasa(masaRegistrasi || '')
+      setEditableKota(kota || '')
+    }
+  }, [open, utDaerah, masaRegistrasi, kota])
+
   if (!open) return null
 
   const formattedDate =
@@ -52,24 +73,23 @@ export function SuratTemplateModal({
       year: 'numeric',
     })
 
+  const cleanCourseName = (name?: string | null) =>
+    (name || '').replace(/\s*\([^)]*\)/g, '').trim()
+
   const displayCourses = courses.length > 0 ? courses : []
-  const minRows = Math.max(5, displayCourses.length)
 
   const handlePrint = () => {
     const printWindow = window.open('', '_blank', 'width=850,height=950')
     if (!printWindow) return
 
-    const rowsHtml = Array.from({ length: minRows })
-      .map((_, idx) => {
-        const c = displayCourses[idx]
-        return `
+    const rowsHtml = displayCourses
+      .map((c, idx) => `
       <tr>
-        <td style="border:1px solid #000;padding:7px 8px;text-align:center;height:28px;">${c ? idx + 1 : '&nbsp;'}</td>
-        <td style="border:1px solid #000;padding:7px 8px;text-align:center;font-family:monospace;">${c ? c.kodeMatkul : '&nbsp;'}</td>
-        <td style="border:1px solid #000;padding:7px 8px;">${c ? c.namaMatkul : '&nbsp;'}</td>
-        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c ? c.grade || '-' : '&nbsp;'}</td>
-      </tr>`
-      })
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;height:28px;">${idx + 1}</td>
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c.kodeMatkul}</td>
+        <td style="border:1px solid #000;padding:7px 8px;">${cleanCourseName(c.namaMatkul)}</td>
+        <td style="border:1px solid #000;padding:7px 8px;text-align:center;">${c.grade || '-'}</td>
+      </tr>`)
       .join('')
 
     printWindow.document.write(`
@@ -93,9 +113,8 @@ export function SuratTemplateModal({
           </style>
         </head>
         <body>
-          <div class="lampiran">Lampiran 9</div>
+          <div class="lampiran">Lampiran</div>
           <div class="title">FORMULIR PENGGUGURAN MATA KULIAH</div>
-          ${nomorPengajuan ? `<div style="text-align:center;font-size:9.5pt;color:#444;margin-top:-12px;margin-bottom:14px;font-family:monospace;">No. Pengajuan: ${nomorPengajuan}</div>` : ''}
 
           <table class="kepada-table">
             <tr><td colspan="2">Kepada</td></tr>
@@ -115,8 +134,8 @@ export function SuratTemplateModal({
             <tr><td style="width:140px;">Nama</td><td>: ${cleanStudentName(studentName)}</td></tr>
             <tr><td>NIM</td><td>: ${nim}</td></tr>
             <tr><td>Program Studi</td><td>: ${prodiName}</td></tr>
-            <tr><td>UT Daerah</td><td>: ${utDaerah || '........................................................'}</td></tr>
-            <tr><td>Masa Registrasi</td><td>: ${masaRegistrasi || '........................................................'}</td></tr>
+            <tr><td>UT Daerah</td><td>: ${editableUtDaerah.trim() || '........................................................'}</td></tr>
+            <tr><td>Masa Registrasi</td><td>: ${editableMasa.trim() || '........................................................'}</td></tr>
           </table>
 
           <p style="margin:12px 0 8px;">Mengajukan pengguguran mata kuliah yang pernah saya tempuh untuk memperbaiki IPK, yaitu:</p>
@@ -144,7 +163,7 @@ export function SuratTemplateModal({
 
           <div class="ttd-wrap">
             <div class="ttd-box">
-              <div>.............................., ${formattedDate}</div>
+              <div>${editableKota.trim() || '..............................'}, ${formattedDate}</div>
               <div>Hormat saya,</div>
               ${signatureData ? `<img src="${signatureData}" class="ttd-img" alt="TTD Mahasiswa" />` : '<div style="height:70px;"></div>'}
               <div style="border-top:1px dotted #000;padding-top:4px;font-weight:bold;">${cleanStudentName(studentName)}</div>
@@ -158,36 +177,107 @@ export function SuratTemplateModal({
     printWindow.document.close()
   }
 
+  const handleDownloadPdf = async () => {
+    try {
+      setDownloadingPdf(true)
+      const res = await fetch('/api/pengguguran/surat-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nomorPengajuan,
+          studentName,
+          nim,
+          prodiName,
+          utDaerah: editableUtDaerah.trim(),
+          masaRegistrasi: editableMasa.trim(),
+          kota: editableKota.trim(),
+          courses: displayCourses,
+          signatureData,
+          tanggal: formattedDate,
+        }),
+      })
+
+      if (!res.ok) {
+        handlePrint()
+        return
+      }
+
+      const blob = await res.blob()
+      const now = new Date()
+      const dd = String(now.getDate()).padStart(2, '0')
+      const mm = String(now.getMonth() + 1).padStart(2, '0')
+      const yyyy = now.getFullYear()
+      const cleanNim = String(nim || '').replace(/[^a-zA-Z0-9_-]/g, '')
+      const fileName = `lampiran-pengguguran-${cleanNim}-${dd}-${mm}-${yyyy}.pdf`
+
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch {
+      handlePrint()
+    } finally {
+      setDownloadingPdf(false)
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[9999999] p-4 overflow-y-auto flex items-center justify-center"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 my-auto max-h-[90vh] flex flex-col"
+        className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200 my-auto max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-2.5">
-            <FileText className="w-5 h-5 text-[#002B49]" />
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Lampiran 9 &ndash; Formulir Pengguguran Mata Kuliah</h3>
-              <p className="text-[11px] text-slate-500">Sesuai Katalog Sistem Penyelenggaraan Universitas Terbuka 2025/2026</p>
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <FileText className="w-5 h-5 text-[#002B49] shrink-0" />
+            <div className="min-w-0">
+              <h3 className="font-bold text-slate-900 text-sm truncate">Lampiran &ndash; Formulir Pengguguran Mata Kuliah</h3>
+              <p className="text-[11px] text-slate-500 truncate">
+                {viewerRole === 'staff'
+                  ? 'Pratinjau dokumen permohonan pengguguran mata kuliah yang diajukan oleh mahasiswa.'
+                  : readOnly
+                  ? 'Surat permohonan yang telah dikirim tidak dapat diubah. Tarik pengajuan jika ingin merevisi.'
+                  : 'Lengkapi bagian yang masih kosong sebelum mengirim atau menyimpan PDF.'}
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold transition"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Cetak / Simpan PDF</span>
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {viewerRole === 'student' && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold whitespace-nowrap shrink-0 transition active:scale-95"
+                >
+                  <Printer className="w-3.5 h-3.5 shrink-0" />
+                  <span>Cetak</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={downloadingPdf}
+                  className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs transition active:scale-95 disabled:opacity-60"
+                >
+                  {downloadingPdf ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{downloadingPdf ? 'Menyimpan...' : 'Simpan PDF'}</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -196,16 +286,11 @@ export function SuratTemplateModal({
 
         <div className="p-5 sm:p-7 overflow-y-auto bg-slate-100/80">
           <div className="bg-white border border-slate-300 rounded-lg p-6 sm:p-9 shadow-xs text-slate-900 text-xs sm:text-[13px] space-y-4 leading-relaxed">
-            <div className="font-bold text-xs">Lampiran 9</div>
+            <div className="font-bold text-xs">Lampiran</div>
 
             <div className="text-center font-bold text-sm uppercase tracking-wide">
               FORMULIR PENGGUGURAN MATA KULIAH
             </div>
-            {nomorPengajuan && (
-              <div className="text-center font-mono text-[11px] text-slate-500 -mt-2">
-                No. Pengajuan: {nomorPengajuan}
-              </div>
-            )}
 
             <div className="space-y-0.5 text-xs">
               <div>Kepada</div>
@@ -230,7 +315,7 @@ export function SuratTemplateModal({
                   </tr>
                   <tr>
                     <td className="py-0.5">NIM</td>
-                    <td className="py-0.5 font-mono">: {nim}</td>
+                    <td className="py-0.5">: {nim}</td>
                   </tr>
                   <tr>
                     <td className="py-0.5">Program Studi</td>
@@ -238,11 +323,49 @@ export function SuratTemplateModal({
                   </tr>
                   <tr>
                     <td className="py-0.5">UT Daerah</td>
-                    <td className="py-0.5">: {utDaerah || '........................................................'}</td>
+                    <td className="py-0.5">
+                      {readOnly ? (
+                        <span>: {editableUtDaerah.trim() || '-'}</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>:</span>
+                          <input
+                            type="text"
+                            value={editableUtDaerah}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setEditableUtDaerah(val)
+                              onFieldsChange?.({ utDaerah: val, masaRegistrasi: editableMasa, kota: editableKota })
+                            }}
+                            placeholder="Isi UT Daerah (contoh: Jakarta)"
+                            className="w-56 sm:w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs font-sans text-slate-900"
+                          />
+                        </span>
+                      )}
+                    </td>
                   </tr>
                   <tr>
                     <td className="py-0.5">Masa Registrasi</td>
-                    <td className="py-0.5">: {masaRegistrasi || '........................................................'}</td>
+                    <td className="py-0.5">
+                      {readOnly ? (
+                        <span>: {editableMasa.trim() || '-'}</span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>:</span>
+                          <input
+                            type="text"
+                            value={editableMasa}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setEditableMasa(val)
+                              onFieldsChange?.({ utDaerah: editableUtDaerah, masaRegistrasi: val, kota: editableKota })
+                            }}
+                            placeholder="Isi Masa Registrasi (contoh: 20261)"
+                            className="w-56 sm:w-60 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs font-sans text-slate-900"
+                          />
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -264,21 +387,18 @@ export function SuratTemplateModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from({ length: minRows }).map((_, idx) => {
-                    const c = displayCourses[idx]
-                    return (
-                      <tr key={idx} className="h-7">
-                        <td className="border border-slate-800 px-2.5 py-1.5 text-center">{c ? idx + 1 : ''}</td>
-                        <td className="border border-slate-800 px-2.5 py-1.5 text-center font-mono">
-                          {c ? c.kodeMatkul : ''}
-                        </td>
-                        <td className="border border-slate-800 px-2.5 py-1.5">{c ? c.namaMatkul : ''}</td>
-                        <td className="border border-slate-800 px-2.5 py-1.5 text-center font-semibold">
-                          {c ? c.grade || '-' : ''}
-                        </td>
-                      </tr>
-                    )
-                  })}
+                  {displayCourses.map((c, idx) => (
+                    <tr key={`${c.kodeMatkul}-${idx}`} className="h-7">
+                      <td className="border border-slate-800 px-2.5 py-1.5 text-center">{idx + 1}</td>
+                      <td className="border border-slate-800 px-2.5 py-1.5 text-center">
+                        {c.kodeMatkul}
+                      </td>
+                      <td className="border border-slate-800 px-2.5 py-1.5">{cleanCourseName(c.namaMatkul)}</td>
+                      <td className="border border-slate-800 px-2.5 py-1.5 text-center font-semibold">
+                        {c.grade || '-'}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -291,8 +411,27 @@ export function SuratTemplateModal({
             </p>
 
             <div className="flex justify-end pt-4 text-xs">
-              <div className="w-60 space-y-1">
-                <p>.............................., {formattedDate}</p>
+              <div className="w-64 space-y-1">
+                {readOnly ? (
+                  <p>
+                    {editableKota.trim() || '-'}, {formattedDate}
+                  </p>
+                ) : (
+                  <p className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={editableKota}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setEditableKota(val)
+                        onFieldsChange?.({ utDaerah: editableUtDaerah, masaRegistrasi: editableMasa, kota: val })
+                      }}
+                      placeholder="Isi Kota"
+                      className="w-32 px-1.5 py-0.5 border-b border-dashed border-slate-400 focus:border-blue-600 focus:outline-none bg-blue-50/40 rounded-t text-xs text-slate-900"
+                    />
+                    <span>, {formattedDate}</span>
+                  </p>
+                )}
                 <p>Hormat saya,</p>
                 {signatureData ? (
                   <img src={signatureData} alt="Tanda Tangan Mahasiswa" className="h-16 object-contain my-1" />

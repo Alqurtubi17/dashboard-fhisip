@@ -4,7 +4,8 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { sendVerificationEmail } from '@/lib/mail'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
-import { fetchUtApi } from '@/lib/ut-api-client'
+import { checkStudentSrsEligibility } from '@/lib/srs-student-lookup'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 export async function POST(req: NextRequest) {
   try {
@@ -70,66 +71,32 @@ export async function POST(req: NextRequest) {
       where: { nim: cleanNim },
     })
 
-    let detectedName = existingStudent?.name || ''
-    let detectedProdiRaw = existingStudent?.prodiCode || existingStudent?.prodi || ''
-    let detectedProdiInfo = detectedProdiRaw ? resolveProdiInfo(detectedProdiRaw) : null
+    const srsCheck = await checkStudentSrsEligibility(cleanNim)
 
-    if (existingStudent) {
-      // Jika sudah ada di DB lokal dan prodi terdeteksi bukan FHISIP -> tolak
-      if (detectedProdiRaw && !detectedProdiInfo) {
-        return NextResponse.json(
-          {
-            error:
-              'Pengajuan khusus mahasiswa FHISIP. NIM Anda terdeteksi bukan berasal dari Program Studi di FHISIP Universitas Terbuka.',
-            notFhisip: true,
-          },
-          { status: 403 }
-        )
-      }
-    } else {
-      // Deteksi otomatis data pribadi & prodi dari API SRS UT (LKAM) menggunakan NIM dari Email Ecampus
-      let foundInSrs = false
-      try {
-        const lkamRes = await fetchUtApi('UO_Z4X_MS_ZDE', { nim: cleanNim })
-        const header = lkamRes.data?.data?.[0]?.header
-        if (header) {
-          foundInSrs = true
-          detectedName = String(header.nama || header.nama_mahasiswa || '').trim()
-          const rawProdi = String(
-            header.kode_program_studi ||
-              header.nama_program_studi ||
-              header.prodi ||
-              header.namaprodi ||
-              ''
-          ).trim()
-          detectedProdiRaw = rawProdi
-          detectedProdiInfo = rawProdi ? resolveProdiInfo(rawProdi) : null
-
-          if (rawProdi && !detectedProdiInfo) {
-            return NextResponse.json(
-              {
-                error:
-                  'Pengajuan khusus mahasiswa FHISIP. NIM Anda terdeteksi bukan berasal dari Program Studi di FHISIP Universitas Terbuka.',
-                notFhisip: true,
-              },
-              { status: 403 }
-            )
-          }
-        }
-      } catch {
-        // Abaikan jika SRS sedang tidak dapat dijangkau
-      }
-
-      if (!foundInSrs) {
-        return NextResponse.json(
-          {
-            error:
-              'Data mahasiswa dengan Email Ecampus tersebut tidak ditemukan pada pangkalan data FHISIP Universitas Terbuka.',
-          },
-          { status: 404 }
-        )
-      }
+    if (srsCheck.notFhisip) {
+      return NextResponse.json(
+        {
+          error:
+            'Pengajuan khusus mahasiswa FHISIP. NIM Anda bukan berasal dari Program Studi di FHISIP Universitas Terbuka.',
+          notFhisip: true,
+        },
+        { status: 403 }
+      )
     }
+
+    if (!srsCheck.found) {
+      return NextResponse.json(
+        {
+          error:
+            'Data mahasiswa dengan Email Ecampus tersebut tidak ditemukan pada data akademik FHISIP Universitas Terbuka.',
+        },
+        { status: 404 }
+      )
+    }
+
+    const detectedName = srsCheck.name
+    const detectedProdiRaw = srsCheck.prodiCode || srsCheck.prodiName
+    const detectedProdiInfo = detectedProdiRaw ? resolveProdiInfo(detectedProdiRaw) : null
 
     const officialProdiCode = detectedProdiInfo?.officialCode || 'FSIH'
     const officialProdiName = detectedProdiInfo?.name || detectedProdiRaw || 'S1 Ilmu Hukum'
@@ -239,7 +206,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Error registering student:', error)
     return NextResponse.json(
-      { error: error?.message || 'Terjadi kesalahan sistem saat memproses registrasi.' },
+      { error: getSafeErrorMessage(error, 'Terjadi kendala saat memproses pendaftaran. Silakan coba kembali.') },
       { status: 500 }
     )
   }

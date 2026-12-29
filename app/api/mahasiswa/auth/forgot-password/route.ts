@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendPasswordResetEmail } from '@/lib/mail'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 function maskEmail(email: string): string {
   const parts = email.split('@')
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Error requesting password reset:', error)
     return NextResponse.json(
-      { error: error?.message || 'Gagal memproses permintaan reset password.' },
+      { error: getSafeErrorMessage(error, 'Gagal memproses permintaan pengaturan ulang kata sandi.') },
       { status: 500 }
     )
   }

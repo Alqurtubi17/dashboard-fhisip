@@ -6,7 +6,8 @@ import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { isGeneralUniversityCourse, resolveProdiInfo } from '@/lib/prodi-codes'
 import { ensureProdiPolicies } from '@/lib/prodi-policy'
-import { compressText } from '@/lib/db-compress'
+import { compressText, decompressText } from '@/lib/db-compress'
+import { buildStudentGradeMap, isValidGrade, resolveItemGrade } from '@/lib/pengguguran-grades'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,8 +62,22 @@ export async function GET(req: NextRequest) {
       }),
     ])
 
-    const lightItems = items.map(({ signatureData: _sig, suratPermohonanUrl: _url, ...rest }) => ({
+    const hasMissingGrades = items.some((p) => p.items.some((it) => !isValidGrade(it.grade)))
+    const gradeMap = hasMissingGrades
+      ? await buildStudentGradeMap({
+          nim: student.nim,
+          prodiCode: student.prodiCode,
+          kurikulum: student.kurikulum,
+        })
+      : new Map<string, string>()
+
+    const lightItems = items.map(({ signatureData: _sig, suratPermohonanUrl: _url, items: subItems, ...rest }) => ({
       ...rest,
+      items: subItems.map((it) => ({
+        ...it,
+        grade: resolveItemGrade(it, gradeMap),
+      })),
+      signatureData: decompressText(_sig),
       hasSurat: Boolean(_url),
     }))
 
@@ -104,9 +119,26 @@ export async function POST(req: NextRequest) {
       signatureData,
       suratPermohonanUrl,
       suratPermohonanNama,
+      utDaerahSurat,
+      masaRegistrasiSurat,
+      kotaSurat,
       totalSksDitempuh,
       ipkSaatPengajuan,
     } = body
+
+    if (suratPermohonanUrl && !String(suratPermohonanUrl).startsWith('data:application/pdf')) {
+      return NextResponse.json(
+        { error: 'File surat permohonan harus berformat PDF.' },
+        { status: 400 }
+      )
+    }
+
+    if (lampiranUrl && !String(lampiranUrl).startsWith('data:application/pdf')) {
+      return NextResponse.json(
+        { error: 'Berkas pendukung harus berformat PDF.' },
+        { status: 400 }
+      )
+    }
 
     // Mendukung pengajuan satu atau banyak mata kuliah sekaligus
     type CourseInput = {
@@ -115,6 +147,7 @@ export async function POST(req: NextRequest) {
       namaMatkul?: string
       nama_mk?: string
       sks?: number
+      grade?: string
     }
 
     let inputCourses: CourseInput[] = []
@@ -141,6 +174,13 @@ export async function POST(req: NextRequest) {
     if (!signatureData || String(signatureData).trim().length < 20) {
       return NextResponse.json(
         { error: 'Tanda tangan digital mahasiswa wajib dibubuhkan sebelum mengajukan permohonan.' },
+        { status: 400 }
+      )
+    }
+
+    if (!utDaerahSurat?.trim() || !masaRegistrasiSurat?.trim() || !kotaSurat?.trim()) {
+      return NextResponse.json(
+        { error: 'UT Daerah, Masa Registrasi, dan Kota pada surat permohonan wajib diisi sebelum mengirim pengajuan.' },
         { status: 400 }
       )
     }
@@ -290,7 +330,10 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      validatedCourses.push(course)
+      validatedCourses.push({
+        ...course,
+        grade: isValidGrade(cInput.grade) ? String(cInput.grade).trim() : null,
+      })
     }
 
     if (validatedCourses.length === 0) {
@@ -341,11 +384,14 @@ export async function POST(req: NextRequest) {
           kategoriMatkul: firstCourse.kategori,
           kurikulum: student.kurikulum || '2024',
           alasan: alasan.trim(),
-          lampiranUrl: lampiranUrl || null,
+          lampiranUrl: compressText(lampiranUrl ? String(lampiranUrl) : null),
           lampiranNama: lampiranNama || null,
           signatureData: compressText(String(signatureData)),
           suratPermohonanUrl: compressText(suratPermohonanUrl ? String(suratPermohonanUrl) : null),
           suratPermohonanNama: suratPermohonanNama || null,
+          utDaerahSurat: utDaerahSurat ? String(utDaerahSurat).trim() : null,
+          masaRegistrasiSurat: masaRegistrasiSurat ? String(masaRegistrasiSurat).trim() : null,
+          kotaSurat: kotaSurat ? String(kotaSurat).trim() : null,
           totalSksDitempuh: typeof totalSksDitempuh === 'number' ? totalSksDitempuh : null,
           ipkSaatPengajuan: ipkSaatPengajuan ? String(ipkSaatPengajuan) : student.ipk,
           status: 'MENUNGGU_VERIFIKASI_PRODI',
@@ -355,6 +401,7 @@ export async function POST(req: NextRequest) {
               kodeMatkul: course.kodeMatkul,
               namaMatkul: course.namaMatkul,
               sks: course.sks,
+              grade: course.grade || null,
               kategoriMatkul: course.kategori,
               status: 'MENUNGGU_VERIFIKASI_PRODI',
             })),
@@ -398,7 +445,10 @@ export async function POST(req: NextRequest) {
     )
   } catch (error: any) {
     console.error('Error submitting student pengguguran:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal menyimpan pengajuan' }, { status: 500 })
+    return NextResponse.json(
+      { error: 'Terjadi kendala saat menyimpan pengajuan. Silakan coba kembali.' },
+      { status: 500 }
+    )
   }
 }
 

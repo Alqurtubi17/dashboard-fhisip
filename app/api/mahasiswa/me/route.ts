@@ -5,6 +5,7 @@ import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
 import { ensureProdiPolicies } from '@/lib/prodi-policy'
+import { getStudentSrsSuratDefaults } from '@/lib/srs-student-lookup'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Sesi mahasiswa tidak ditemukan' }, { status: 401 })
     }
 
-    const [activePeriode, submissionStats] = await Promise.all([
+    const [activePeriode, submissionStats, srsSuratDefaults] = await Promise.all([
       prisma.periodePengguguran.findFirst({
         where: { isActive: true },
         orderBy: { createdAt: 'desc' },
@@ -45,6 +46,7 @@ export async function GET(req: NextRequest) {
         where: { nim: student.nim },
         _count: { _all: true },
       }),
+      getStudentSrsSuratDefaults(student.nim),
     ])
 
     const stats = {
@@ -88,6 +90,8 @@ export async function GET(req: NextRequest) {
         kurikulum: student.kurikulum || '2024',
         email: student.email,
         phone: student.phone,
+        utDaerah: srsSuratDefaults.utDaerah,
+        kota: srsSuratDefaults.kota,
         lastLoginAt: student.lastLoginAt,
       },
       prodiPolicy,

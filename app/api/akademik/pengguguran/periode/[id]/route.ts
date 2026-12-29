@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -94,7 +95,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     })
   } catch (error: any) {
     console.error('Error updating periode:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal memperbarui periode' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal memperbarui periode. Silakan coba kembali.') }, { status: 500 })
   }
 }
 
@@ -140,7 +141,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     })
   } catch (error: any) {
     console.error('Error deleting periode:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal menghapus periode' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal menghapus periode. Silakan coba kembali.') }, { status: 500 })
   }
 }
 

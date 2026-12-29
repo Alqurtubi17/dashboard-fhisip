@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sendVerificationEmail } from '@/lib/mail'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 export async function POST(req: NextRequest) {
   try {
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Error resending verification:', error)
     return NextResponse.json(
-      { error: error?.message || 'Gagal mengirim ulang kode verifikasi.' },
+      { error: getSafeErrorMessage(error, 'Gagal mengirim ulang kode verifikasi. Silakan coba kembali.') },
       { status: 500 }
     )
   }

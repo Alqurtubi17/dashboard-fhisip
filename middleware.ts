@@ -258,7 +258,24 @@ export async function middleware(req: NextRequest) {
       const res = NextResponse.json({ error: 'Forbidden: superadmin only' }, { status: 403 })
       return addSecurityHeaders(res)
     }
-    return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard?error=forbidden', req.url)))
+    return addSecurityHeaders(NextResponse.redirect(new URL('/akademik/pengguguran?error=forbidden', req.url)))
+  }
+
+  // Branch khusus: batasi akses halaman admin hanya ke Pengguguran Mata Kuliah dan Pengaturan Akses
+  const ALLOWED_DASHBOARD_PAGES = [
+    '/akademik/pengguguran',
+    '/roles',
+    '/menus',
+    '/users',
+    '/api-configs',
+    '/audit',
+  ]
+  if (
+    !pathname.startsWith('/api') &&
+    pathname !== '/' &&
+    !ALLOWED_DASHBOARD_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  ) {
+    return addSecurityHeaders(NextResponse.redirect(new URL('/akademik/pengguguran', req.url)))
   }
 
   const res = NextResponse.next({ request: { headers: requestHeaders } })

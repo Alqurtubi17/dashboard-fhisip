@@ -3,18 +3,19 @@
 import React, { useState, useEffect } from 'react'
 import {
   User,
-  GraduationCap,
   KeyRound,
-  ShieldCheck,
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Lock,
+  BookOpen,
+  Award,
 } from 'lucide-react'
 import { cleanStudentName, formatAcademicStatus } from '@/lib/pengguguran-utils'
 
 export default function StudentProfilePage() {
   const [student, setStudent] = useState<any>(null)
+  const [totalSks, setTotalSks] = useState<number | null>(null)
+  const [ipkValue, setIpkValue] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
 
   // Password state
@@ -26,11 +27,27 @@ export default function StudentProfilePage() {
 
   useEffect(() => {
     document.title = 'Profil Mahasiswa | Portal Mahasiswa FHISIP'
-    fetch('/api/mahasiswa/me')
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.success) {
-          setStudent(json.student)
+    Promise.all([
+      fetch('/api/mahasiswa/me').then((r) => r.json()),
+      fetch('/api/mahasiswa/mata-kuliah').then((r) => r.json()),
+    ])
+      .then(([meJson, mkJson]) => {
+        if (meJson.success) {
+          setStudent(meJson.student)
+          if (meJson.student?.ipk != null) {
+            setIpkValue(Number(meJson.student.ipk))
+          }
+        }
+        if (mkJson.success) {
+          if (mkJson.meta?.totalSksDitempuh != null) {
+            setTotalSks(Number(mkJson.meta.totalSksDitempuh))
+          } else if (Array.isArray(mkJson.data)) {
+            const sum = mkJson.data.reduce((acc: number, c: any) => acc + (Number(c.sks) || 0), 0)
+            setTotalSks(sum)
+          }
+          if (mkJson.student?.ipk != null) {
+            setIpkValue(Number(mkJson.student.ipk))
+          }
         }
       })
       .catch((err) => console.error(err))
@@ -120,29 +137,52 @@ export default function StudentProfilePage() {
               Program Studi
             </span>
             <p className="font-bold text-slate-900 text-sm">{student?.prodi}</p>
-            {student?.prodiCode && (
-              <p className="text-[11px] text-slate-500 font-normal">Kode: {student.prodiCode}</p>
-            )}
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-1">
             <span className="font-semibold text-slate-500 text-[11px] uppercase tracking-wider block">
               Status Akademik
             </span>
             {(() => {
               const statusInfo = formatAcademicStatus(student?.status)
               return (
-                <div>
-                  <span
-                    title={statusInfo.fullText}
-                    className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold border ${statusInfo.badgeBg} ${statusInfo.badgeText} ${statusInfo.badgeBorder}`}
-                  >
-                    {statusInfo.label}
-                  </span>
-                  <p className="text-[11px] text-slate-500 font-normal mt-1">Semester {student?.semester || 1}</p>
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-sm font-bold text-emerald-700" title={statusInfo.fullText}>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{statusInfo.label}</span>
+                  </div>
+                  <p className="text-xs text-slate-500 font-medium">Semester {student?.semester || 1}</p>
                 </div>
               )
             })()}
+          </div>
+
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              <span className="font-semibold text-slate-500 text-[11px] uppercase tracking-wider block">
+                SKS Ditempuh
+              </span>
+              <p className="font-bold text-slate-900 text-sm">
+                {totalSks !== null ? `${totalSks} SKS` : '-'}
+              </p>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+              <BookOpen className="w-4 h-4" />
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-between gap-3">
+            <div className="space-y-1">
+              <span className="font-semibold text-slate-500 text-[11px] uppercase tracking-wider block">
+                IPK Terakhir
+              </span>
+              <p className="font-bold text-slate-900 text-sm">
+                {ipkValue !== null ? ipkValue.toFixed(2) : '-'}
+              </p>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <Award className="w-4 h-4" />
+            </div>
           </div>
         </div>
 

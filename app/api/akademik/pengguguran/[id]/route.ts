@@ -3,6 +3,9 @@ import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { decompressText } from '@/lib/db-compress'
+import { enrichPengajuanItemsWithGrades } from '@/lib/pengguguran-grades'
+import { resolveProdiInfo } from '@/lib/prodi-codes'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -58,20 +61,32 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     const isKaprodi = user.role.slug === 'kaprodi'
 
     if (!isSuperAdmin && !isAkademik) {
-      if (isKaprodi && user.prodiCode && user.prodiCode !== pengajuan.prodiCode) {
-        return NextResponse.json({ error: 'Anda tidak memiliki hak akses pada pengajuan prodi ini' }, { status: 403 })
+      if (isKaprodi && user.prodiCode) {
+        const userProdi = resolveProdiInfo(user.prodiCode)?.officialCode || user.prodiCode.toUpperCase()
+        const itemProdi = resolveProdiInfo(pengajuan.prodiCode)?.officialCode || pengajuan.prodiCode.toUpperCase()
+        if (userProdi !== itemProdi) {
+          return NextResponse.json({ error: 'Anda tidak memiliki hak akses pada pengajuan prodi ini' }, { status: 403 })
+        }
       }
       if (!isKaprodi && pengajuan.pengajuId !== user.id) {
         return NextResponse.json({ error: 'Forbidden: Anda tidak berwenang melihat pengajuan ini' }, { status: 403 })
       }
     }
 
+    const enrichedItems = await enrichPengajuanItemsWithGrades(pengajuan.items, {
+      nim: pengajuan.nim,
+      prodiCode: pengajuan.prodiCode,
+      kurikulum: pengajuan.kurikulum,
+    })
+
     return NextResponse.json({
       success: true,
       data: {
         ...pengajuan,
+        items: enrichedItems,
         signatureData: decompressText(pengajuan.signatureData),
         suratPermohonanUrl: decompressText(pengajuan.suratPermohonanUrl),
+        lampiranUrl: decompressText(pengajuan.lampiranUrl),
       },
     })
   } catch (error) {
@@ -185,7 +200,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: 'Aksi tidak valid' }, { status: 400 })
   } catch (error: any) {
     console.error('Error modifying archive status:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal mengubah status arsip' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal mengubah status arsip. Silakan coba kembali.') }, { status: 500 })
   }
 }
 
@@ -271,7 +286,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     })
   } catch (error: any) {
     console.error('Error in DELETE pengajuan:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal menghapus pengajuan' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal menghapus pengajuan. Silakan coba kembali.') }, { status: 500 })
   }
 }
 

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -134,7 +135,7 @@ export async function POST(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error creating periode:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal membuat periode pengguguran' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal membuat periode pengguguran. Silakan coba kembali.') }, { status: 500 })
   }
 }
 

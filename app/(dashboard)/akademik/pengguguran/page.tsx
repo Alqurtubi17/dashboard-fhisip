@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import {
   BookX,
@@ -32,9 +32,14 @@ import {
   ArchiveRestore,
   RotateCcw,
   Trash2,
+  FileText,
+  Lock,
+  ShieldAlert,
 } from 'lucide-react'
 import { Pagination } from '@/components/ui/pagination'
 import { PageBanner } from '@/components/ui/page-banner'
+import { SuratTemplateModal } from '@/components/pengguguran/surat-template-modal'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 import {
   PRODI_OPTIONS,
   STATUS_MAP,
@@ -80,6 +85,11 @@ type PengajuanItem = {
   signatureData?: string | null
   suratPermohonanUrl?: string | null
   suratPermohonanNama?: string | null
+  utDaerahSurat?: string | null
+  masaRegistrasiSurat?: string | null
+  kotaSurat?: string | null
+  lampiranUrl?: string | null
+  lampiranNama?: string | null
   totalSksDitempuh?: number | null
   ipkSaatPengajuan?: string | null
   items?: any[]
@@ -139,12 +149,14 @@ type MataKuliahItem = {
 
 export default function PengguguranMataKuliahPage() {
   const [mounted, setMounted] = useState(false)
+  const tabBarRef = useRef<HTMLDivElement>(null)
 
   // Navigation tabs: 'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'arsip' | 'periode-master'
   const [activeTab, setActiveTab] = useState<'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'arsip' | 'periode-master'>('semua')
 
   // Data states
   const [items, setItems] = useState<PengajuanItem[]>([])
+  const [initialLoaded, setInitialLoaded] = useState(false)
   const [summary, setSummary] = useState({
     total: 0,
     menungguProdi: 0,
@@ -176,8 +188,8 @@ export default function PengguguranMataKuliahPage() {
   }
 
   // Modals state
-  const [showCreateModal, setShowCreateModal] = useState(false)
   const [showDetailModal, setShowDetailModal] = useState(false)
+  const [showSuratModal, setShowSuratModal] = useState(false)
   const [showActionModal, setShowActionModal] = useState(false)
   const [selectedItem, setSelectedItem] = useState<PengajuanItem | null>(null)
   const [actionType, setActionType] = useState<'PRODI' | 'AKADEMIK'>('PRODI')
@@ -298,7 +310,7 @@ export default function PengguguranMataKuliahPage() {
 
   // Lock body scroll when any modal is open
   const isAnyModalOpen =
-    showCreateModal || showDetailModal || showActionModal || showPeriodeModal || extendModal.open || archiveModal.open || bulkActionModal.open || deletePeriodeModal.open
+    showDetailModal || showActionModal || showPeriodeModal || extendModal.open || archiveModal.open || bulkActionModal.open || deletePeriodeModal.open
 
   useEffect(() => {
     if (isAnyModalOpen) {
@@ -315,9 +327,8 @@ export default function PengguguranMataKuliahPage() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showCreateModal && !formSubmitting) setShowCreateModal(false)
+        if (showActionModal && !actionSubmitting) setShowActionModal(false)
         else if (showDetailModal) setShowDetailModal(false)
-        else if (showActionModal && !actionSubmitting) setShowActionModal(false)
         else if (showPeriodeModal) setShowPeriodeModal(false)
         else if (archiveModal.open && !archiveModal.submitting) {
           setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
@@ -329,7 +340,7 @@ export default function PengguguranMataKuliahPage() {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [showCreateModal, showDetailModal, showActionModal, showPeriodeModal, extendModal, archiveModal, formSubmitting, actionSubmitting])
+  }, [showDetailModal, showActionModal, showPeriodeModal, extendModal, archiveModal, actionSubmitting])
 
   // Fetch data
   const fetchData = async () => {
@@ -361,6 +372,7 @@ export default function PengguguranMataKuliahPage() {
       console.error('Failed to fetch pengguguran:', err)
     } finally {
       setLoading(false)
+      setInitialLoaded(true)
     }
   }
 
@@ -368,6 +380,9 @@ export default function PengguguranMataKuliahPage() {
     setActiveTab(newTab)
     setSelectedIds([])
     setPage(1)
+    requestAnimationFrame(() => {
+      tabBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
   }
 
   // Load periodes list
@@ -542,7 +557,6 @@ export default function PengguguranMataKuliahPage() {
       }
 
       // Success
-      setShowCreateModal(false)
       setSelectedCourses([])
       setStudentLookupResult(null)
       setFormNim('')
@@ -556,21 +570,28 @@ export default function PengguguranMataKuliahPage() {
       )
       fetchData()
     } catch (err: any) {
-      setFormError(err?.message || 'Terjadi kesalahan sistem saat mengirim pengajuan.')
+      setFormError(getSafeErrorMessage(err, 'Terjadi kendala saat mengirim pengajuan. Silakan coba kembali.'))
     } finally {
       setFormSubmitting(false)
     }
   }
 
   // Open Action Modal (Prodi or Akademik approval/rejection — mendukung per-MK!)
-  const openActionDialog = (item: PengajuanItem, type: 'PRODI' | 'AKADEMIK', defaultDecision: 'SETUJU' | 'TOLAK') => {
+  const openActionDialog = (
+    item: PengajuanItem,
+    type: 'PRODI' | 'AKADEMIK',
+    defaultDecision: 'SETUJU' | 'TOLAK',
+    singleItemId?: string
+  ) => {
     setSelectedItem(item)
     setActionType(type)
     setActionDecision(defaultDecision)
     setActionNotes('')
 
     const targetStatus = type === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
-    const subItems = Array.isArray(item.items) ? item.items.filter((it) => it.status === targetStatus) : []
+    const subItems = Array.isArray(item.items)
+      ? item.items.filter((it) => it.status === targetStatus && (!singleItemId || it.id === singleItemId))
+      : []
     const initDec: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
     for (const it of subItems) {
       initDec[it.id] = { keputusan: defaultDecision, catatan: '' }
@@ -584,7 +605,9 @@ export default function PengguguranMataKuliahPage() {
     if (!selectedItem) return
 
     const targetStatus = actionType === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
-    const subItems = Array.isArray(selectedItem.items) ? selectedItem.items.filter((it) => it.status === targetStatus) : []
+    const subItems = Array.isArray(selectedItem.items)
+      ? selectedItem.items.filter((it) => it.status === targetStatus && itemDecisions[it.id] !== undefined)
+      : []
     const hasSubItems = subItems.length > 0
 
     if (hasSubItems) {
@@ -634,7 +657,20 @@ export default function PengguguranMataKuliahPage() {
       }
 
       setShowActionModal(false)
-      setSelectedItem(null)
+      setShowActionModal(false)
+      if (showDetailModal) {
+        try {
+          const detailRes = await fetch(`/api/akademik/pengguguran/${selectedItem.id}`)
+          const detailJson = await detailRes.json()
+          if (detailJson.success && detailJson.data) {
+            setSelectedItem(detailJson.data)
+          }
+        } catch {
+          // keep current item
+        }
+      } else {
+        setSelectedItem(null)
+      }
       showToast(
         actionType === 'PRODI'
           ? 'Verifikasi Program Studi berhasil disimpan.'
@@ -957,17 +993,20 @@ export default function PengguguranMataKuliahPage() {
 
     try {
       setExtendModal((prev) => ({ ...prev, submitting: true }))
+      const wibIso = extendModal.newEnd.length === 16 ? `${extendModal.newEnd}:00+07:00` : extendModal.newEnd
       const res = await fetch(`/api/akademik/pengguguran/periode/${extendModal.period.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          pengajuanEnd: extendModal.newEnd,
+          pengajuanEnd: wibIso,
+          verifikasiProdiEnd: wibIso,
+          keputusanAkademikEnd: wibIso,
           alasanPerpanjangan: extendModal.reason.trim(),
         }),
       })
       const json = await res.json()
       if (json.success) {
-        showToast('Periode pengajuan berhasil diperpanjang.', 'success')
+        showToast('Batas akhir seluruh tahapan periode berhasil diperpanjang.', 'success')
         setExtendModal({ open: false, period: null, newEnd: '', reason: '', submitting: false })
         fetchPeriodes()
         fetchData()
@@ -986,35 +1025,38 @@ export default function PengguguranMataKuliahPage() {
   const canDecideAkademik = currentUserRole === 'akademik' || currentUserRole === 'superadmin'
   const canManagePeriode = currentUserRole === 'superadmin' || currentUserRole === 'akademik'
 
+  const openPdfDataUrl = (dataUrl: string) => {
+    try {
+      if (dataUrl.startsWith('data:')) {
+        const [meta, base64] = dataUrl.split(',')
+        const mimeMatch = meta.match(/data:([^;]+)/)
+        const mime = mimeMatch ? mimeMatch[1] : 'application/pdf'
+        const binary = atob(base64)
+        const bytes = new Uint8Array(binary.length)
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i)
+        }
+        const blob = new Blob([bytes], { type: mime })
+        const blobUrl = URL.createObjectURL(blob)
+        window.open(blobUrl, '_blank', 'noopener,noreferrer')
+        return
+      }
+      window.open(dataUrl, '_blank', 'noopener,noreferrer')
+    } catch {
+      showToast('Gagal membuka berkas PDF.', 'error')
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* 1. Page Header Banner */}
       <PageBanner
         title="Pengguguran Mata Kuliah"
         description="Layanan pengelolaan, verifikasi Program Studi, dan penetapan permohonan pengguguran mata kuliah mahasiswa FHISIP Universitas Terbuka."
-        actions={
-          <button
-            onClick={() => {
-              setFormError(null)
-              setSelectedCourses([])
-              setStudentLookupResult(null)
-              setShowCreateModal(true)
-            }}
-            disabled={!activePeriode?.timeline.isPengajuanOpen}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-lg transition-all duration-150 ${
-              activePeriode?.timeline.isPengajuanOpen
-                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 active:scale-[0.98]'
-                : 'bg-white/10 text-white/40 cursor-not-allowed border border-white/10'
-            }`}
-          >
-            <Plus className="w-4 h-4 font-bold" />
-            <span>Ajukan Pengguguran</span>
-          </button>
-        }
       />
 
-      {/* 2. Timeline Status Alert (Bebas flickering: skeleton loader saat loading, hanya render alert jika selesai dimuat) */}
-      {loading ? (
+      {/* 2. Timeline Status Alert (Skeleton hanya saat muat awal, tetap stabil saat pindah tab) */}
+      {!initialLoaded && loading ? (
         <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4 animate-pulse">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div className="flex items-center gap-3">
@@ -1133,7 +1175,7 @@ export default function PengguguranMataKuliahPage() {
           <div>
             <p className="font-bold text-sm">Belum Ada Periode Pengguguran Aktif</p>
             <p className="mt-0.5 text-slate-600">
-              Saat ini tidak ada periode pengajuan pengguguran yang aktif. Administrator Fakultas dapat mengaktifkan atau menjadwalkan periode baru pada tab &quot;Pengaturan Periode & Master MK&quot;.
+              Saat ini belum ada periode pengajuan yang aktif. Silakan aktifkan atau jadwalkan periode baru pada tab &quot;Pengaturan Jadwal &amp; Mata Kuliah&quot;.
             </p>
           </div>
         </div>
@@ -1143,8 +1185,8 @@ export default function PengguguranMataKuliahPage() {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
           { label: 'Total Aktif', val: summary.total, icon: Layers, borderColor: 'border-t-slate-700', iconBg: 'bg-slate-100 text-slate-700' },
-          { label: 'Menunggu Prodi', val: summary.menungguProdi, icon: Clock, borderColor: 'border-t-amber-500', iconBg: 'bg-amber-50 text-amber-700' },
-          { label: 'Disetujui Prodi', val: summary.disetujuiProdi, icon: CheckCircle2, borderColor: 'border-t-blue-600', iconBg: 'bg-blue-50 text-blue-700' },
+          { label: 'Menunggu Program Studi', val: summary.menungguProdi, icon: Clock, borderColor: 'border-t-amber-500', iconBg: 'bg-amber-50 text-amber-700' },
+          { label: 'Disetujui Program Studi', val: summary.disetujuiProdi, icon: CheckCircle2, borderColor: 'border-t-blue-600', iconBg: 'bg-blue-50 text-blue-700' },
           { label: 'Disetujui Akhir', val: summary.disetujuiAkademik, icon: ShieldCheck, borderColor: 'border-t-emerald-600', iconBg: 'bg-emerald-50 text-emerald-700' },
           { label: 'Ditolak', val: summary.ditolak, icon: XCircle, borderColor: 'border-t-rose-500', iconBg: 'bg-rose-50 text-rose-700' },
           { label: 'Diarsipkan', val: summary.arsip, icon: Archive, borderColor: 'border-t-slate-400', iconBg: 'bg-slate-100 text-slate-600' },
@@ -1165,7 +1207,10 @@ export default function PengguguranMataKuliahPage() {
       </div>
 
       {/* 4. Nav Tabs (Desain satu sistem bar yang rapi dan seragam) */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl">
+      <div
+        ref={tabBarRef}
+        className="scroll-mt-20 flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl"
+      >
         <button
           onClick={() => handleTabChange('semua')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
@@ -1191,7 +1236,7 @@ export default function PengguguranMataKuliahPage() {
             }`}
           >
             <Clock className="w-3.5 h-3.5 text-amber-500" />
-            <span>Antrean Verifikasi Prodi</span>
+            <span>Verifikasi Program Studi</span>
             <span className="px-1.5 py-0.2 rounded-md bg-amber-50 text-[10px] font-bold text-amber-800 border border-amber-200">
               {summary.menungguProdi}
             </span>
@@ -1208,7 +1253,7 @@ export default function PengguguranMataKuliahPage() {
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-            <span>Antrean Akademik</span>
+            <span>Keputusan Akademik</span>
             <span className="px-1.5 py-0.2 rounded-md bg-blue-50 text-[10px] font-bold text-blue-800 border border-blue-200">
               {summary.disetujuiProdi}
             </span>
@@ -1255,7 +1300,7 @@ export default function PengguguranMataKuliahPage() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Cari NIM, Nama, Kode MK, No Pengajuan..."
+                  placeholder="Cari NIM, nama, kode mata kuliah, atau nomor pengajuan..."
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value)
@@ -1417,7 +1462,7 @@ export default function PengguguranMataKuliahPage() {
 
           {/* Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[840px]">
+            <table className="w-full text-xs text-left">
               <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                 <tr>
                   <th className="pl-4 pr-2 py-3 w-10">
@@ -1429,31 +1474,30 @@ export default function PengguguranMataKuliahPage() {
                       aria-label="Pilih semua pengajuan"
                     />
                   </th>
-                  <th className="px-4 py-3">No. Pengajuan</th>
-                  <th className="px-4 py-3">Mahasiswa</th>
-                  <th className="px-4 py-3">Program Studi</th>
-                  <th className="px-4 py-3">Mata Kuliah</th>
-                  <th className="px-4 py-3">Kategori</th>
-                  <th className="px-4 py-3">Tanggal Diajukan</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-center">Aksi</th>
+                  <th className="px-3 py-3">No. Pengajuan</th>
+                  <th className="px-3 py-3">Mahasiswa</th>
+                  <th className="px-3 py-3">Program Studi</th>
+                  <th className="px-3 py-3">Mata Kuliah</th>
+                  <th className="px-3 py-3">Tanggal Diajukan</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-12 text-slate-400">
+                    <td colSpan={8} className="text-center py-12 text-slate-400">
                       <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-ut-navy" />
                       <span>Memuat data pengajuan...</span>
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-12 text-slate-400">
+                    <td colSpan={8} className="text-center py-12 text-slate-400">
                       <BookX className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                       <p className="font-semibold text-slate-600">Belum ada pengajuan pengguguran mata kuliah</p>
                       <p className="text-xs text-slate-400 mt-1">
-                        Gunakan tombol &quot;Ajukan Pengguguran&quot; untuk membuat pengajuan baru.
+                        Pengajuan baru dari mahasiswa akan tampil di daftar ini.
                       </p>
                     </td>
                   </tr>
@@ -1464,6 +1508,7 @@ export default function PengguguranMataKuliahPage() {
                       badgeBg: 'bg-slate-50 text-slate-700 border-slate-200',
                     }
                     const isChecked = selectedIds.includes(item.id)
+                    const subItems: any[] = Array.isArray(item.items) && item.items.length > 0 ? item.items : []
 
                     return (
                       <tr key={item.id} className={`transition ${isChecked ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}>
@@ -1476,54 +1521,93 @@ export default function PengguguranMataKuliahPage() {
                             aria-label={`Pilih ${item.nomorPengajuan}`}
                           />
                         </td>
-                        <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
-                          <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="font-bold text-slate-800">{item.prodiCode}</span>
-                          <span className="text-[11px] text-slate-500 block truncate max-w-[140px]">{getProdiNameByCode(item.prodiCode)}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{item.namaMatkul}</div>
-                          <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          {item.kategoriMatkul === 'INTI' ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 inline-block">
-                              Inti
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-block">
-                              Non-Inti
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">{formatWIBDate(item.createdAt)}</td>
-                        <td className="px-4 py-3">
-                          <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${st.badgeBg}`}>
-                            {st.label}
+                        <td className="px-3 py-3 font-bold text-slate-900 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-ut-blue shrink-0" />
+                            <span>{item.nomorPengajuan}</span>
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-slate-900 leading-snug">{cleanStudentName(item.namaMahasiswa)}</div>
+                          <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className="font-semibold text-slate-800 leading-snug block">{getProdiNameByCode(item.prodiCode)}</span>
+                        </td>
+                        <td className="px-3 py-3 max-w-[260px]">
+                          {subItems.length > 0 ? (
+                            <div className="space-y-1">
+                              {subItems.slice(0, 3).map((it: any) => (
+                                <div key={it.id} className="text-slate-800 leading-snug">
+                                  <span className="font-bold text-slate-900">{it.kodeMatkul}</span>{' '}
+                                  <span className="text-slate-600">
+                                    &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                  </span>{' '}
+                                  <span className="text-[11px] text-slate-400 whitespace-nowrap">({it.sks} SKS)</span>
+                                </div>
+                              ))}
+                              {subItems.length > 3 && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDetailModal(item)}
+                                  className="text-[11px] font-semibold text-blue-700 hover:underline pt-0.5 inline-block"
+                                >
+                                  +{subItems.length - 3} mata kuliah lainnya (Lihat Detail)
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-slate-800 leading-snug">
+                              <span className="font-bold text-slate-900">{item.kodeMatkul}</span>{' '}
+                              <span className="text-slate-600">
+                                &ndash; {String(item.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                              </span>{' '}
+                              <span className="text-[11px] text-slate-400 whitespace-nowrap">({item.sks} SKS)</span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-slate-600 max-w-[140px]">
+                          <span className="inline-flex items-start gap-1.5 leading-snug">
+                            <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                            <span>{formatWIBDate(item.createdAt)}</span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 max-w-[145px]">
+                          <span
+                            className={`inline-flex items-start gap-1.5 text-xs font-semibold leading-snug ${
+                              item.status.includes('DITOLAK')
+                                ? 'text-rose-700'
+                                : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI'
+                                ? 'text-emerald-700'
+                                : 'text-amber-700'
+                            }`}
+                          >
+                            {item.status.includes('DITOLAK') ? (
+                              <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            ) : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI' ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            ) : (
+                              <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            )}
+                            <span>{st.label}</span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => openDetailModal(item)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
+                              title="Lihat Detail Pengajuan"
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
                             >
-                              <Eye className="w-3.5 h-3.5 text-slate-500" />
-                              <span>Detail</span>
+                              <Eye className="w-4 h-4" />
                             </button>
                             {['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'].includes(item.status) && (
                               <button
                                 onClick={() => handleArchiveConfirm(item)}
-                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-amber-800 hover:bg-amber-50 hover:border-amber-200 text-xs font-semibold transition"
-                                title="Pindahkan ke Arsip agar antrean aktif rapi (Data mahasiswa tetap tersimpan)"
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-amber-800 hover:bg-amber-50 hover:border-amber-200 transition active:scale-95"
+                                title="Pindahkan ke Arsip"
                               >
-                                <Archive className="w-3.5 h-3.5" />
-                                <span>Arsipkan</span>
+                                <Archive className="w-4 h-4" />
                               </button>
                             )}
                           </div>
@@ -1594,7 +1678,7 @@ export default function PengguguranMataKuliahPage() {
               )
             })()}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[840px]">
+              <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
@@ -1606,12 +1690,12 @@ export default function PengguguranMataKuliahPage() {
                         aria-label="Pilih semua pengajuan verifikasi prodi"
                       />
                     </th>
-                    <th className="px-4 py-3">No. Pengajuan</th>
-                    <th className="px-4 py-3">Mahasiswa</th>
-                    <th className="px-4 py-3">Prodi</th>
-                    <th className="px-4 py-3">Mata Kuliah</th>
-                    <th className="px-4 py-3">Alasan Pengguguran</th>
-                    <th className="px-4 py-3 text-center">Tindakan Prodi</th>
+                    <th className="px-3 py-3">No. Pengajuan</th>
+                    <th className="px-3 py-3">Mahasiswa</th>
+                    <th className="px-3 py-3">Program Studi</th>
+                    <th className="px-3 py-3">Mata Kuliah</th>
+                    <th className="px-3 py-3">Alasan</th>
+                    <th className="px-3 py-3 text-center">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1619,12 +1703,13 @@ export default function PengguguranMataKuliahPage() {
                     <tr>
                       <td colSpan={7} className="text-center py-12 text-slate-400">
                         <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500" />
-                        <p className="font-semibold text-slate-600">Tidak ada pengajuan yang menunggu verifikasi Prodi saat ini.</p>
+                        <p className="font-semibold text-slate-600">Tidak ada pengajuan yang menunggu verifikasi Program Studi saat ini.</p>
                       </td>
                     </tr>
                   ) : (
                     prodiPendingItems.map((item) => {
                       const isChecked = selectedIds.includes(item.id)
+                      const subItems: any[] = Array.isArray(item.items) && item.items.length > 0 ? item.items : []
                       return (
                       <tr key={item.id} className={`transition ${isChecked ? 'bg-amber-50/50' : 'hover:bg-slate-50/80'}`}>
                         <td className="pl-4 pr-2 py-3">
@@ -1635,43 +1720,63 @@ export default function PengguguranMataKuliahPage() {
                             className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
                           />
                         </td>
-                        <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
+                        <td className="px-3 py-3 font-bold text-slate-900 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-ut-blue shrink-0" />
+                            <span>{item.nomorPengajuan}</span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-slate-900 leading-snug">{cleanStudentName(item.namaMahasiswa)}</div>
                           <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
                         </td>
-                        <td className="px-4 py-3">
-                          <span className="font-bold text-slate-800">{item.prodiCode}</span>
+                        <td className="px-3 py-3">
+                          <span className="font-semibold text-slate-800 leading-snug block">{getProdiNameByCode(item.prodiCode)}</span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{item.namaMatkul}</div>
-                          <span className="text-[10px] text-emerald-700 font-bold">Non-Inti ({item.sks} SKS)</span>
+                        <td className="px-3 py-3 max-w-[260px]">
+                          {subItems.length > 0 ? (
+                            <div className="space-y-1">
+                              {subItems.slice(0, 3).map((it: any) => (
+                                <div key={it.id} className="text-slate-800 leading-snug">
+                                  <span className="font-bold text-slate-900">{it.kodeMatkul}</span>{' '}
+                                  <span className="text-slate-600">
+                                    &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                  </span>{' '}
+                                  <span className="text-[11px] text-slate-400 whitespace-nowrap">({it.sks} SKS)</span>
+                                </div>
+                              ))}
+                              {subItems.length > 3 && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDetailModal(item)}
+                                  className="text-[11px] font-semibold text-blue-700 hover:underline pt-0.5 inline-block"
+                                >
+                                  +{subItems.length - 3} mata kuliah lainnya (Lihat Detail)
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-slate-800 leading-snug">
+                              <span className="font-bold text-slate-900">{item.kodeMatkul}</span>{' '}
+                              <span className="text-slate-600">
+                                &ndash; {String(item.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                              </span>{' '}
+                              <span className="text-[11px] text-slate-400 whitespace-nowrap">({item.sks} SKS)</span>
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-3 max-w-xs">
-                          <p className="text-slate-600 line-clamp-2 italic">&ldquo;{item.alasan}&rdquo;</p>
+                        <td className="px-3 py-3 max-w-[200px]">
+                          <p className="text-slate-600 line-clamp-2 leading-snug">{item.alasan}</p>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              onClick={() => openDetailModal(item)}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
-                            >
-                              Detail
-                            </button>
-                            <button
-                              onClick={() => openActionDialog(item, 'PRODI', 'SETUJU')}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs"
-                            >
-                              Setujui
-                            </button>
-                            <button
-                              onClick={() => openActionDialog(item, 'PRODI', 'TOLAK')}
-                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs"
-                            >
-                              Tolak
-                            </button>
-                          </div>
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(item)}
+                            title="Lihat Detail Pengajuan"
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
                         </td>
                       </tr>
                       )
@@ -1732,7 +1837,7 @@ export default function PengguguranMataKuliahPage() {
               )
             })()}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[840px]">
+              <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
@@ -1744,12 +1849,12 @@ export default function PengguguranMataKuliahPage() {
                         aria-label="Pilih semua pengajuan keputusan akademik"
                       />
                     </th>
-                    <th className="px-4 py-3">No. Pengajuan</th>
-                    <th className="px-4 py-3">Mahasiswa</th>
-                    <th className="px-4 py-3">Prodi</th>
-                    <th className="px-4 py-3">Mata Kuliah</th>
-                    <th className="px-4 py-3">Verifikasi Prodi</th>
-                    <th className="px-4 py-3 text-center">Keputusan Akademik</th>
+                    <th className="px-3 py-3">No. Pengajuan</th>
+                    <th className="px-3 py-3">Mahasiswa</th>
+                    <th className="px-3 py-3">Program Studi</th>
+                    <th className="px-3 py-3">Mata Kuliah</th>
+                    <th className="px-3 py-3">Status Program Studi</th>
+                    <th className="px-3 py-3 text-center">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1763,6 +1868,7 @@ export default function PengguguranMataKuliahPage() {
                   ) : (
                     akademikPendingItems.map((item) => {
                       const isChecked = selectedIds.includes(item.id)
+                      const subItems: any[] = Array.isArray(item.items) && item.items.length > 0 ? item.items : []
                       return (
                       <tr key={item.id} className={`transition ${isChecked ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}>
                         <td className="pl-4 pr-2 py-3">
@@ -1773,49 +1879,69 @@ export default function PengguguranMataKuliahPage() {
                             className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
                           />
                         </td>
-                        <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
+                        <td className="px-3 py-3 font-bold text-slate-900 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-ut-blue shrink-0" />
+                            <span>{item.nomorPengajuan}</span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-slate-900 leading-snug">{cleanStudentName(item.namaMahasiswa)}</div>
                           <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
                         </td>
-                        <td className="px-4 py-3">
-                          <span className="font-bold text-slate-800">{item.prodiCode}</span>
+                        <td className="px-3 py-3">
+                          <span className="font-semibold text-slate-800 leading-snug block">{getProdiNameByCode(item.prodiCode)}</span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{item.namaMatkul}</div>
-                          <span className="text-[10px] text-emerald-700 font-bold">Non-Inti ({item.sks} SKS)</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-emerald-700 flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" /> Disetujui Prodi
-                          </div>
-                          <div className="text-[10px] text-slate-500">Oleh: {item.verifikatorProdiName || 'Petugas Prodi'}</div>
-                          {item.catatanProdi && (
-                            <div className="text-[10px] text-slate-600 italic mt-0.5">&ldquo;{item.catatanProdi}&rdquo;</div>
+                        <td className="px-3 py-3 max-w-[260px]">
+                          {subItems.length > 0 ? (
+                            <div className="space-y-1">
+                              {subItems.slice(0, 3).map((it: any) => (
+                                <div key={it.id} className="text-slate-800 leading-snug">
+                                  <span className="font-bold text-slate-900">{it.kodeMatkul}</span>{' '}
+                                  <span className="text-slate-600">
+                                    &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                  </span>{' '}
+                                  <span className="text-[11px] text-slate-400 whitespace-nowrap">({it.sks} SKS)</span>
+                                </div>
+                              ))}
+                              {subItems.length > 3 && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDetailModal(item)}
+                                  className="text-[11px] font-semibold text-blue-700 hover:underline pt-0.5 inline-block"
+                                >
+                                  +{subItems.length - 3} mata kuliah lainnya (Lihat Detail)
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-slate-800 leading-snug">
+                              <span className="font-bold text-slate-900">{item.kodeMatkul}</span>{' '}
+                              <span className="text-slate-600">
+                                &ndash; {String(item.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                              </span>{' '}
+                              <span className="text-[11px] text-slate-400 whitespace-nowrap">({item.sks} SKS)</span>
+                            </div>
                           )}
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              onClick={() => openDetailModal(item)}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
-                            >
-                              Detail
-                            </button>
-                            <button
-                              onClick={() => openActionDialog(item, 'AKADEMIK', 'SETUJU')}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs"
-                            >
-                              Setujui Akhir
-                            </button>
-                            <button
-                              onClick={() => openActionDialog(item, 'AKADEMIK', 'TOLAK')}
-                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs"
-                            >
-                              Tolak
-                            </button>
+                        <td className="px-3 py-3 max-w-[160px]">
+                          <div className="font-semibold text-emerald-700 inline-flex items-center gap-1 leading-snug">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Disetujui Program Studi</span>
                           </div>
+                          {item.catatanProdi && (
+                            <div className="text-[11px] text-slate-600 mt-0.5 leading-snug">{item.catatanProdi}</div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(item)}
+                            title="Lihat Detail Pengajuan"
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
                         </td>
                       </tr>
                       )
@@ -1940,7 +2066,7 @@ export default function PengguguranMataKuliahPage() {
 
             {/* Table Arsip */}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[880px]">
+              <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
@@ -1952,13 +2078,13 @@ export default function PengguguranMataKuliahPage() {
                         aria-label="Pilih semua arsip"
                       />
                     </th>
-                    <th className="px-4 py-3">No. Pengajuan</th>
-                    <th className="px-4 py-3">Mahasiswa</th>
-                    <th className="px-4 py-3">Program Studi</th>
-                    <th className="px-4 py-3">Mata Kuliah</th>
-                    <th className="px-4 py-3">Status Keputusan</th>
-                    <th className="px-4 py-3">Informasi Arsip</th>
-                    <th className="px-4 py-3 text-center">Aksi</th>
+                    <th className="px-3 py-3">No. Pengajuan</th>
+                    <th className="px-3 py-3">Mahasiswa</th>
+                    <th className="px-3 py-3">Program Studi</th>
+                    <th className="px-3 py-3">Mata Kuliah</th>
+                    <th className="px-3 py-3">Status</th>
+                    <th className="px-3 py-3">Tanggal Arsip</th>
+                    <th className="px-3 py-3 text-center">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1986,6 +2112,7 @@ export default function PengguguranMataKuliahPage() {
                         badgeBg: 'bg-slate-50 text-slate-700 border-slate-200',
                       }
                       const isChecked = selectedIds.includes(item.id)
+                      const subItems: any[] = Array.isArray(item.items) && item.items.length > 0 ? item.items : []
 
                       return (
                         <tr key={item.id} className={`transition ${isChecked ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}>
@@ -1997,57 +2124,101 @@ export default function PengguguranMataKuliahPage() {
                               className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
                             />
                           </td>
-                          <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
-                          <td className="px-4 py-3">
-                            <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
+                          <td className="px-3 py-3 font-bold text-slate-900 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5">
+                              <FileText className="w-3.5 h-3.5 text-ut-blue shrink-0" />
+                              <span>{item.nomorPengajuan}</span>
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="font-bold text-slate-900 leading-snug">{cleanStudentName(item.namaMahasiswa)}</div>
                             <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
                           </td>
-                          <td className="px-4 py-3">
-                            <span className="font-bold text-slate-800">{item.prodiCode}</span>
-                            <span className="text-[11px] text-slate-500 block truncate max-w-[140px]">
+                          <td className="px-3 py-3">
+                            <span className="font-semibold text-slate-800 leading-snug block">
                               {getProdiNameByCode(item.prodiCode)}
                             </span>
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
-                            <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{item.namaMatkul}</div>
-                            <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${st.badgeBg}`}>
-                              {st.label}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-slate-600">
-                            <div>Diarsipkan: {formatWIBDate(item.archivedAt || item.updatedAt)}</div>
-                            {item.archivedByName && (
-                              <div className="text-[11px] text-slate-400">Oleh: {item.archivedByName}</div>
+                          <td className="px-3 py-3 max-w-[250px]">
+                            {subItems.length > 0 ? (
+                              <div className="space-y-1">
+                                {subItems.slice(0, 3).map((it: any) => (
+                                  <div key={it.id} className="text-slate-800 leading-snug">
+                                    <span className="font-bold text-slate-900">{it.kodeMatkul}</span>{' '}
+                                    <span className="text-slate-600">
+                                      &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                    </span>{' '}
+                                    <span className="text-[11px] text-slate-400 whitespace-nowrap">({it.sks} SKS)</span>
+                                  </div>
+                                ))}
+                                {subItems.length > 3 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openDetailModal(item)}
+                                    className="text-[11px] font-semibold text-blue-700 hover:underline pt-0.5 inline-block"
+                                  >
+                                    +{subItems.length - 3} mata kuliah lainnya (Lihat Detail)
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-slate-800 leading-snug">
+                                <span className="font-bold text-slate-900">{item.kodeMatkul}</span>{' '}
+                                <span className="text-slate-600">
+                                  &ndash; {String(item.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                </span>{' '}
+                                <span className="text-[11px] text-slate-400 whitespace-nowrap">({item.sks} SKS)</span>
+                              </div>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-center">
-                            <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <td className="px-3 py-3 max-w-[140px]">
+                            <span
+                              className={`inline-flex items-start gap-1.5 text-xs font-semibold leading-snug ${
+                                item.status.includes('DITOLAK')
+                                  ? 'text-rose-700'
+                                  : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI'
+                                  ? 'text-emerald-700'
+                                  : 'text-amber-700'
+                              }`}
+                            >
+                              {item.status.includes('DITOLAK') ? (
+                                <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              ) : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI' ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              ) : (
+                                <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              )}
+                              <span>{st.label}</span>
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-slate-600 max-w-[145px]">
+                            <div className="inline-flex items-start gap-1.5 leading-snug">
+                              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                              <span>{formatWIBDate(item.archivedAt || item.updatedAt)}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1.5">
                               <button
                                 onClick={() => openDetailModal(item)}
-                                className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
+                                title="Lihat Detail Pengajuan"
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
                               >
-                                <Eye className="w-3.5 h-3.5 text-slate-500" />
-                                <span>Detail</span>
+                                <Eye className="w-4 h-4" />
                               </button>
                               <button
                                 onClick={() => handleRestoreConfirm(item)}
-                                className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
-                                title="Pulihkan kembali ke daftar pengajuan aktif"
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition active:scale-95"
+                                title="Pulihkan ke daftar aktif"
                               >
-                                <ArchiveRestore className="w-3.5 h-3.5" />
-                                <span>Pulihkan</span>
+                                <ArchiveRestore className="w-4 h-4" />
                               </button>
                               <button
                                 onClick={() => handleDeleteArchivedConfirm(item)}
-                                className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
-                                title="Hapus pengajuan secara permanen dari arsip"
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition active:scale-95"
+                                title="Hapus permanen dari arsip"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Hapus</span>
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
                           </td>
@@ -2075,11 +2246,11 @@ export default function PengguguranMataKuliahPage() {
         <div className="space-y-6">
           {/* Section 1: Daftar Periode & Timeline */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Pengaturan Periode & Timeline Pengguguran</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-bold text-slate-900 text-base">Pengaturan Periode Pengguguran</h3>
                 <p className="text-xs text-slate-500">
-                  Tentukan tanggal dan waktu pembukaan pengajuan, verifikasi Prodi, serta keputusan Akademik (WIB).
+                  Atur jadwal pembukaan pengajuan mahasiswa, verifikasi Program Studi, dan keputusan Bagian Akademik (WIB).
                 </p>
               </div>
 
@@ -2103,9 +2274,9 @@ export default function PengguguranMataKuliahPage() {
                     })
                     setShowPeriodeModal(true)
                   }}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-ut-navy hover:bg-ut-navy/90 text-white text-xs font-semibold shadow-xs transition"
+                  className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-ut-navy hover:bg-ut-navy/90 text-white text-xs font-semibold shadow-xs transition whitespace-nowrap shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5 text-amber-400" />
+                  <Plus className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>Tambah Periode Baru</span>
                 </button>
               )}
@@ -2138,20 +2309,22 @@ export default function PengguguranMataKuliahPage() {
                       <td className="px-4 py-3 text-slate-600">
                         {formatWIBDateShort(p.keputusanAkademikStart)} s/d {formatWIBDateShort(p.keputusanAkademikEnd)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         {p.isActive ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            Aktif
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Aktif</span>
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                            Nonaktif
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>Nonaktif</span>
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         {currentUserRole === 'superadmin' && (
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <div className="flex items-center justify-center gap-1.5 flex-nowrap">
                             <button
                               onClick={() => {
                                 const toLocalInput = (val?: string | null) =>
@@ -2201,7 +2374,7 @@ export default function PengguguranMataKuliahPage() {
                             <button
                               onClick={() => {
                                 const defaultDate = p.pengajuanEnd
-                                  ? new Date(p.pengajuanEnd).toISOString().slice(0, 16)
+                                  ? new Date(new Date(p.pengajuanEnd).getTime() + 7 * 3600 * 1000).toISOString().slice(0, 16)
                                   : '2026-12-31T23:59'
                                 setExtendModal({
                                   open: true,
@@ -2261,9 +2434,9 @@ export default function PengguguranMataKuliahPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {prodiPolicies.map((pol) => (
-                    <tr key={pol.prodiCode} className="hover:bg-slate-50/70">
+                    <tr key={pol.prodiCode} className="hover:bg-slate-50/70 transition">
                       <td className="px-4 py-2.5 font-bold text-slate-800">
-                        {pol.prodiName} <span className="font-mono text-slate-400">({pol.prodiCode})</span>
+                        {pol.prodiName}
                       </td>
                       <td className="px-4 py-2.5">
                         <input
@@ -2278,7 +2451,7 @@ export default function PengguguranMataKuliahPage() {
                               )
                             )
                           }
-                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium"
                         />
                       </td>
                       <td className="px-4 py-2.5">
@@ -2295,7 +2468,7 @@ export default function PengguguranMataKuliahPage() {
                               )
                             )
                           }
-                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium"
                         />
                       </td>
                       <td className="px-4 py-2.5">
@@ -2311,7 +2484,7 @@ export default function PengguguranMataKuliahPage() {
                               )
                             )
                           }
-                          className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
+                          className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium"
                         />
                       </td>
                       <td className="px-4 py-2.5 text-center">
@@ -2321,7 +2494,11 @@ export default function PengguguranMataKuliahPage() {
                           disabled={savingPolicyCode === pol.prodiCode}
                           className="h-8 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
                         >
-                          {savingPolicyCode === pol.prodiCode && <Loader2 className="w-3 h-3 animate-spin" />}
+                          {savingPolicyCode === pol.prodiCode ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Check className="w-3.5 h-3.5" />
+                          )}
                           <span>Simpan</span>
                         </button>
                       </td>
@@ -2332,20 +2509,20 @@ export default function PengguguranMataKuliahPage() {
             </div>
           </div>
 
-          {/* Section 2: Master Mata Kuliah & Kategori */}
+          {/* Section 2: Daftar Kategori Mata Kuliah */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Master Data Kategori Mata Kuliah (Inti / Non-Inti)</h3>
+                <h3 className="font-bold text-slate-900 text-base">Daftar Kategori Mata Kuliah</h3>
                 <p className="text-xs text-slate-500">
-                  Data resmi ketetapan kategori mata kuliah. Mata kuliah <strong>Inti</strong> tidak dapat digugurkan.
+                  Kelola ketetapan kategori mata kuliah. Mata kuliah <strong>Inti</strong> dan <strong>Dikecualikan</strong> tidak dapat diajukan untuk pengguguran.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  placeholder="Cari Kode / Nama MK..."
+                  placeholder="Cari kode atau nama mata kuliah..."
                   value={courseSearch}
                   onChange={(e) => {
                     setCourseSearch(e.target.value)
@@ -2365,50 +2542,65 @@ export default function PengguguranMataKuliahPage() {
                     <th className="px-4 py-2.5">SKS</th>
                     <th className="px-4 py-2.5">Program Studi</th>
                     <th className="px-4 py-2.5">Kategori</th>
-                    {canManagePeriode && <th className="px-4 py-2.5 text-center">Kelola Kategori</th>}
+                    {canManagePeriode && <th className="px-4 py-2.5 text-center">Tindakan</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {mataKuliahList.slice(0, 30).map((mk) => (
-                    <tr key={mk.id} className="hover:bg-slate-50/80">
-                      <td className="px-4 py-2.5 font-mono font-bold text-slate-900">{mk.kodeMatkul}</td>
+                    <tr key={mk.id} className="hover:bg-slate-50/80 transition">
+                      <td className="px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap">{mk.kodeMatkul}</td>
                       <td className="px-4 py-2.5 font-medium text-slate-800">{mk.namaMatkul}</td>
-                      <td className="px-4 py-2.5 text-slate-500">{mk.sks} SKS</td>
-                      <td className="px-4 py-2.5 text-slate-700 font-medium">{mk.prodiCode}</td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{mk.sks} SKS</td>
+                      <td className="px-4 py-2.5 text-slate-700 font-medium">{getProdiNameByCode(mk.prodiCode)}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
                         {mk.kategori === 'INTI' ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 inline-block">
-                            Inti (Wajib / Tidak Dapat Digugurkan)
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Inti</span>
                           </span>
                         ) : mk.canDrop === false ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 inline-block">
-                            Non-Inti (Tidak Bisa Dibebaskan - Kebijakan Prodi)
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            <span>Dikecualikan</span>
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-block">
-                            Non-Inti (Dapat Diajukan)
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Non-Inti</span>
                           </span>
                         )}
                       </td>
                       {canManagePeriode && (
                         <td className="px-4 py-2.5 text-center">
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <div className="flex items-center justify-center gap-1.5 flex-nowrap">
                             <button
                               onClick={() => handleToggleKategori(mk)}
-                              className="h-8 inline-flex items-center justify-center px-3 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
+                              title={`Ubah kategori menjadi ${mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}`}
+                              className="h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
                             >
-                              Ubah ke {mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}
+                              <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                              <span>{mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}</span>
                             </button>
                             {mk.kategori === 'NON_INTI' && (
                               <button
                                 onClick={() => handleToggleCanDrop(mk)}
-                                className={`h-8 inline-flex items-center justify-center px-3 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95 ${
+                                title={
+                                  mk.canDrop === false
+                                    ? 'Izinkan mata kuliah ini diajukan untuk pengguguran'
+                                    : 'Kecualikan mata kuliah ini dari pengajuan pengguguran'
+                                }
+                                className={`h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95 ${
                                   mk.canDrop === false
                                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                     : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                                 }`}
                               >
-                                {mk.canDrop === false ? 'Izinkan Bebas' : 'Kunci Kebijakan'}
+                                {mk.canDrop === false ? (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Lock className="w-3.5 h-3.5" />
+                                )}
+                                <span>{mk.canDrop === false ? 'Izinkan' : 'Kecualikan'}</span>
                               </button>
                             )}
                           </div>
@@ -2426,336 +2618,6 @@ export default function PengguguranMataKuliahPage() {
         </div>
       )}
 
-      {/* MODAL 1: Form Pengajuan Pengguguran Baru (createPortal document.body) */}
-      {mounted && showCreateModal && createPortal(
-        <div
-          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => {
-            if (!formSubmitting) setShowCreateModal(false)
-          }}
-        >
-          <div
-            className="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 my-auto animate-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-blue-50 text-ut-navy">
-                  <BookX className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base">Ajukan Pengguguran Mata Kuliah</h3>
-                  <p className="text-xs text-slate-500">Pilih mata kuliah & lengkapi data permohonan</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSubmit} className="p-5 space-y-4 text-xs overflow-y-auto">
-              {formError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              {/* Data Mahasiswa (Auto-lookup dari NIM ke Database) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    NIM Mahasiswa *
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: 045130359"
-                      value={formNim}
-                      onChange={(e) => setFormNim(e.target.value)}
-                      className="w-full px-3 py-2 pr-9 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20 font-mono font-medium"
-                    />
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
-                      {studentLookupLoading && (
-                        <Loader2 className="w-4 h-4 animate-spin text-ut-navy" />
-                      )}
-                      {!studentLookupLoading && studentLookupResult && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      )}
-                    </div>
-                  </div>
-                  {studentLookupLoading && (
-                    <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
-                      <Loader2 className="w-3 h-3 animate-spin" /> Memeriksa data mahasiswa...
-                    </p>
-                  )}
-                  {!studentLookupLoading && studentLookupResult && (
-                    <p className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1">
-                      <Check className="w-3.5 h-3.5 text-emerald-600" /> Terdaftar: {studentLookupResult.prodiName}
-                    </p>
-                  )}
-                  {!studentLookupLoading && studentLookupError && (
-                    <p className="text-[11px] text-rose-600 mt-1 font-medium">
-                      {studentLookupError}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>Nama Mahasiswa *</span>
-                    {studentLookupResult && (
-                      <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 inline-flex items-center gap-1">
-                        <Check className="w-3 h-3 text-emerald-600" /> Terverifikasi
-                      </span>
-                    )}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Nama Lengkap"
-                    value={formNama}
-                    onChange={(e) => setFormNama(e.target.value)}
-                    className={`w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20 font-medium ${
-                      studentLookupResult ? 'bg-slate-50/80 text-slate-900 font-bold' : ''
-                    }`}
-                  />
-                </div>
-              </div>
-
-              {/* Identitas Mahasiswa Terverifikasi Info Card */}
-              {studentLookupResult && (() => {
-                const statusInfo = formatAcademicStatus(studentLookupResult.status)
-                return (
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5 text-ut-navy" />
-                        Data Mahasiswa
-                      </span>
-                      <span
-                        title={statusInfo.fullText}
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${statusInfo.badgeBg} ${statusInfo.badgeText} ${statusInfo.badgeBorder}`}
-                      >
-                        Status: {statusInfo.label}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-900 text-sm">
-                        {cleanStudentName(studentLookupResult.name)}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        NIM: <span className="font-mono font-bold text-slate-700">{studentLookupResult.nim}</span> &bull; {studentLookupResult.prodiName} ({studentLookupResult.officialProdiCode}) &bull; Semester {studentLookupResult.semester}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })()}
-
-              {/* Pilih Mata Kuliah Non-Inti (Multi-select) */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <div>
-                    <label className="block font-semibold text-slate-700">
-                      Pilih Mata Kuliah Non-Inti *
-                    </label>
-                    <span className="text-[11px] text-slate-500 block">
-                      Pilih satu atau beberapa mata kuliah yang diajukan untuk digugurkan
-                    </span>
-                  </div>
-                  {selectedCourses.length > 0 && (
-                    <span className="text-[11px] font-bold text-ut-navy shrink-0">
-                      {selectedCourses.length} mata kuliah dipilih
-                    </span>
-                  )}
-                </div>
-
-                <div className="space-y-2 mt-1.5">
-                  <input
-                    type="text"
-                    placeholder="Cari kode atau nama mata kuliah..."
-                    value={courseSearch}
-                    onChange={(e) => setCourseSearch(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
-                  />
-
-                  {/* Course Suggestions Checklist */}
-                  <div className="border border-slate-200 rounded-xl max-h-48 overflow-y-auto divide-y divide-slate-100 bg-white">
-                    {mataKuliahList.filter((c) => {
-                      if (!courseSearch.trim()) return true
-                      const q = courseSearch.toLowerCase()
-                      return c.kodeMatkul.toLowerCase().includes(q) || c.namaMatkul.toLowerCase().includes(q)
-                    }).length === 0 ? (
-                      <div className="p-4 text-center text-slate-400">
-                        Tidak ada mata kuliah yang sesuai dengan kriteria pencarian.
-                      </div>
-                    ) : (
-                      mataKuliahList
-                        .filter((c) => {
-                          if (!courseSearch.trim()) return true
-                          const q = courseSearch.toLowerCase()
-                          return c.kodeMatkul.toLowerCase().includes(q) || c.namaMatkul.toLowerCase().includes(q)
-                        })
-                        .map((c) => {
-                          const isSelected = selectedCourses.some((sc) => sc.id === c.id)
-                          const isInti = c.kategori === 'INTI'
-
-                          return (
-                            <div
-                              key={c.id}
-                              onClick={() => {
-                                if (!isInti) toggleCourseSelection(c)
-                              }}
-                              className={`p-2.5 flex items-center justify-between gap-3 transition ${
-                                isInti
-                                  ? 'bg-slate-50/70 opacity-60 cursor-not-allowed'
-                                  : isSelected
-                                  ? 'bg-blue-50/90 cursor-pointer font-medium'
-                                  : 'hover:bg-slate-50 cursor-pointer'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <input
-                                  type="checkbox"
-                                  disabled={isInti}
-                                  checked={isSelected}
-                                  onChange={() => toggleCourseSelection(c)}
-                                  className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
-                                />
-                                <div className="truncate">
-                                  <span className="font-bold text-slate-900 font-mono">{c.kodeMatkul}</span> &ndash;{' '}
-                                  <span className="text-slate-700">{c.namaMatkul}</span>
-                                  <span className="text-[10px] text-slate-400 block">
-                                    {c.sks} SKS
-                                    {c.grade && c.grade !== '-' ? ` • Nilai: ${c.grade}` : ''}
-                                    {c.masa && c.masa !== '-' ? ` • Masa: ${c.masa}` : ''}
-                                    {c.kelompok ? ` • Kelompok: ${c.kelompok}` : ''}
-                                    {' '}&bull; {getProdiNameByCode(c.prodiCode)}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="shrink-0">
-                                {isInti ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
-                                    Mata Kuliah Inti
-                                  </span>
-                                ) : isSelected ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                    Terpilih
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                    Dapat Diajukan
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          )
-                        })
-                    )}
-                  </div>
-
-                  {/* Selected Courses Summary Box */}
-                  {selectedCourses.length > 0 && (
-                    <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-emerald-950 text-xs">
-                          Mata Kuliah Terpilih ({selectedCourses.length} MK &bull; Total {selectedCourses.reduce((sum, c) => sum + c.sks, 0)} SKS)
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCourses([])}
-                          className="text-[10px] text-emerald-700 hover:text-emerald-900 underline font-semibold"
-                        >
-                          Hapus Semua
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedCourses.map((c) => (
-                          <span
-                            key={c.id}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 text-[11px] font-medium shadow-2xs"
-                          >
-                            <span className="font-bold">{c.kodeMatkul}</span> &ndash; {c.namaMatkul} ({c.sks} SKS)
-                            <button
-                              type="button"
-                              onClick={() => toggleCourseSelection(c)}
-                              className="text-slate-400 hover:text-rose-600 transition"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Alasan Pengguguran */}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Alasan Pengguguran *
-                </label>
-                <textarea
-                  required
-                  rows={3}
-                  placeholder="Jelaskan alasan akademik atau administrasi mahasiswa mengajukan pengguguran mata kuliah ini..."
-                  value={formAlasan}
-                  onChange={(e) => setFormAlasan(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
-                />
-              </div>
-
-              {/* Periode Aktif Info */}
-              {activePeriode && (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-[11px]">
-                  Diajukan pada periode: <strong>{activePeriode.nama}</strong> ({activePeriode.semester})
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  disabled={formSubmitting}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-semibold"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={formSubmitting || selectedCourses.length === 0}
-                  className={`px-5 py-2 rounded-xl font-semibold shadow-xs flex items-center gap-1.5 transition ${
-                    formSubmitting || selectedCourses.length === 0
-                      ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      : 'bg-ut-navy hover:bg-ut-navy/90 text-white'
-                  }`}
-                >
-                  {formSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Mengirim Permohonan...</span>
-                    </>
-                  ) : (
-                    <span>
-                      Kirim Permohonan Pengguguran {selectedCourses.length > 0 ? `(${selectedCourses.length} Mata Kuliah)` : ''}
-                    </span>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
-      )}
-
       {/* MODAL 2: Detail Pengajuan (createPortal document.body) */}
       {mounted && showDetailModal && selectedItem && createPortal(
         <div
@@ -2765,13 +2627,13 @@ export default function PengguguranMataKuliahPage() {
           onClick={() => setShowDetailModal(false)}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 my-auto max-h-[90vh] flex flex-col animate-in zoom-in-95 duration-150"
+            className="bg-white rounded-3xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200 my-auto max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 sticky top-0 bg-white z-10">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
               <div>
-                <span className="font-mono text-xs text-ut-blue font-bold">{selectedItem.nomorPengajuan}</span>
-                <h3 className="font-bold text-slate-900 text-base">Detail & Progres Pengajuan Pengguguran</h3>
+                <span className="text-xs text-ut-blue font-bold">No. {selectedItem.nomorPengajuan}</span>
+                <h3 className="font-bold text-slate-900 text-base">Detail Pengajuan Pengguguran</h3>
               </div>
               <button
                 onClick={() => setShowDetailModal(false)}
@@ -2781,7 +2643,7 @@ export default function PengguguranMataKuliahPage() {
               </button>
             </div>
 
-            <div className="p-6 space-y-6 overflow-y-auto">
+            <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
               {/* Status Arsip Banner */}
               {selectedItem.isArchived && (
                 <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs flex items-center justify-between shadow-2xs">
@@ -2911,163 +2773,185 @@ export default function PengguguranMataKuliahPage() {
                 </div>
               </div>
 
-              {/* Rincian Per Mata Kuliah (Multi-MK) */}
-              {Array.isArray(selectedItem.items) && selectedItem.items.length > 0 && (
-                <div className="space-y-2">
-                  <p className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
-                    Daftar Mata Kuliah Yang Diajukan ({selectedItem.items.length} MK)
-                  </p>
-                  <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-xs">
-                    {selectedItem.items.map((it: any) => {
-                      const itSt = STATUS_MAP[it.status] || { label: it.status, badgeBg: 'bg-slate-50 text-slate-700' }
-                      return (
-                        <div key={it.id} className="p-3 flex items-center justify-between gap-2">
-                          <div>
-                            <div className="font-bold text-slate-900">
-                              <span className="font-mono">{it.kodeMatkul}</span> &ndash; {it.namaMatkul} ({it.sks} SKS)
-                            </div>
-                            {(it.catatanProdi || it.catatanAkademik) && (
-                              <div className="text-[11px] text-slate-500 mt-0.5">
-                                Catatan: {it.catatanAkademik || it.catatanProdi}
+              {/* 2-Column Content Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Left Column: Daftar Mata Kuliah & Alasan */}
+                <div className="lg:col-span-7 space-y-4">
+                  {/* Daftar Mata Kuliah */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">
+                        Daftar Mata Kuliah ({Array.isArray(selectedItem.items) && selectedItem.items.length > 0 ? selectedItem.items.length : 1} Mata Kuliah &bull; {selectedItem.sks} SKS)
+                      </p>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Non-Inti
+                      </span>
+                    </div>
+
+                    {Array.isArray(selectedItem.items) && selectedItem.items.length > 0 ? (
+                      <div className="border border-slate-200 rounded-2xl divide-y divide-slate-100 text-xs overflow-hidden">
+                        {selectedItem.items.map((it: any) => {
+                          const itSt = STATUS_MAP[it.status] || { label: it.status, badgeBg: 'bg-slate-50 text-slate-700' }
+                          const isRej = it.status === 'DITOLAK_PRODI' || it.status === 'DITOLAK_AKADEMIK'
+                          const isApp = it.status === 'DISETUJUI_AKADEMIK' || it.status === 'DISETUJUI_PRODI'
+                          const canProdiItem = !selectedItem.isArchived && canVerifyProdi && it.status === 'MENUNGGU_VERIFIKASI_PRODI'
+                          const canAkademikItem = !selectedItem.isArchived && canDecideAkademik && it.status === 'DISETUJUI_PRODI'
+                          return (
+                            <div key={it.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white">
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900">
+                                  {it.kodeMatkul} &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}{' '}
+                                  <span className="font-normal text-slate-500">({it.sks} SKS)</span>
+                                </div>
+                                {(it.catatanProdi || it.catatanAkademik) && (
+                                  <div className="text-[11px] text-slate-500 mt-0.5">
+                                    Catatan: {it.catatanAkademik || it.catatanProdi}
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 ${itSt.badgeBg}`}>
-                            {itSt.label}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* TTD & Surat Permohonan Mahasiswa */}
-              {(selectedItem.signatureData || selectedItem.suratPermohonanUrl) && (
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex flex-wrap items-center justify-between gap-4">
-                  {selectedItem.signatureData && (
-                    <div>
-                      <span className="font-bold text-slate-700 block mb-1">Tanda Tangan Digital Mahasiswa:</span>
-                      <img src={selectedItem.signatureData} alt="TTD Mahasiswa" className="h-14 bg-white border border-slate-200 rounded-lg p-1 object-contain" />
-                    </div>
-                  )}
-                  {selectedItem.suratPermohonanUrl && (
-                    <div>
-                      <span className="font-bold text-slate-700 block mb-1">Surat Permohonan Terunggah:</span>
-                      <a
-                        href={selectedItem.suratPermohonanUrl}
-                        download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
-                      >
-                        <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat Permohonan'})</span>
-                      </a>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Data Detail Cards */}
-              <div className="grid grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-xl border border-slate-200 space-y-2">
-                  <p className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Data Mahasiswa & Prodi</p>
-                  <div>
-                    <span className="text-slate-400 block">Nama Mahasiswa:</span>
-                    <span className="font-bold text-slate-800">{cleanStudentName(selectedItem.namaMahasiswa)}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">NIM:</span>
-                    <span className="font-mono text-slate-700">{selectedItem.nim}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Program Studi:</span>
-                    <span className="font-semibold text-slate-700">
-                      {selectedItem.prodiName} ({selectedItem.prodiCode})
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl border border-slate-200 space-y-2">
-                  <p className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Data Mata Kuliah</p>
-                  <div>
-                    <span className="text-slate-400 block">Mata Kuliah:</span>
-                    <span className="font-bold text-slate-800">
-                      {selectedItem.kodeMatkul} - {selectedItem.namaMatkul}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Bobot SKS:</span>
-                    <span className="text-slate-700">{selectedItem.sks} SKS</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Kategori:</span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 inline-block">
-                      {selectedItem.kategoriMatkul} (Dapat Diajukan)
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Rincian Per Mata Kuliah (Multi-MK) */}
-              {Array.isArray(selectedItem.items) && selectedItem.items.length > 0 && (
-                <div className="space-y-2">
-                  <p className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
-                    Daftar Mata Kuliah Yang Diajukan ({selectedItem.items.length} MK)
-                  </p>
-                  <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-xs">
-                    {selectedItem.items.map((it: any) => {
-                      const itSt = STATUS_MAP[it.status] || { label: it.status, badgeBg: 'bg-slate-50 text-slate-700' }
-                      return (
-                        <div key={it.id} className="p-3 flex items-center justify-between gap-2">
-                          <div>
-                            <div className="font-bold text-slate-900">
-                              <span className="font-mono">{it.kodeMatkul}</span> &ndash; {it.namaMatkul} ({it.sks} SKS)
-                            </div>
-                            {(it.catatanProdi || it.catatanAkademik) && (
-                              <div className="text-[11px] text-slate-500 mt-0.5">
-                                Catatan: {it.catatanAkademik || it.catatanProdi}
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span
+                                  className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                                    isRej ? 'text-rose-700' : isApp ? 'text-emerald-700' : 'text-amber-700'
+                                  }`}
+                                >
+                                  {isRej ? (
+                                    <XCircle className="w-3.5 h-3.5" />
+                                  ) : isApp ? (
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Clock className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{itSt.label}</span>
+                                </span>
+                                {(canProdiItem || canAkademikItem) && (
+                                  <div className="flex items-center gap-1 pl-2 border-l border-slate-200">
+                                    <button
+                                      type="button"
+                                      onClick={() => openActionDialog(selectedItem, canProdiItem ? 'PRODI' : 'AKADEMIK', 'SETUJU', it.id)}
+                                      title={`Setujui ${it.kodeMatkul}`}
+                                      className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition"
+                                    >
+                                      <Check className="w-3 h-3" />
+                                      <span>Setujui</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openActionDialog(selectedItem, canProdiItem ? 'PRODI' : 'AKADEMIK', 'TOLAK', it.id)}
+                                      title={`Tolak ${it.kodeMatkul}`}
+                                      className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition"
+                                    >
+                                      <X className="w-3 h-3" />
+                                      <span>Tolak</span>
+                                    </button>
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 ${itSt.badgeBg}`}>
-                            {itSt.label}
-                          </span>
-                        </div>
-                      )
-                    })}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <div className="p-3.5 border border-slate-200 rounded-2xl text-xs font-bold text-slate-900">
+                        {selectedItem.kodeMatkul} &ndash; {selectedItem.namaMatkul} <span className="font-normal text-slate-500">({selectedItem.sks} SKS)</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Alasan Pengguguran */}
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                    <span className="font-bold text-slate-600 uppercase tracking-wider text-[11px] block">
+                      Alasan Pengguguran
+                    </span>
+                    <p className="text-slate-800 leading-relaxed">{selectedItem.alasan}</p>
+                    <div className="text-[11px] text-slate-400 pt-1">
+                      Diajukan pada {formatWIBDate(selectedItem.createdAt)}
+                    </div>
                   </div>
                 </div>
-              )}
 
-              {/* TTD & Surat Permohonan Mahasiswa */}
-              {(selectedItem.signatureData || selectedItem.suratPermohonanUrl) && (
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex flex-wrap items-center justify-between gap-4">
-                  {selectedItem.signatureData && (
+                {/* Right Column: Identitas Mahasiswa & Dokumen */}
+                <div className="lg:col-span-5 space-y-4">
+                  {/* Data Mahasiswa & Prodi */}
+                  <div className="p-4 rounded-2xl border border-slate-200 space-y-2.5 text-xs">
+                    <p className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">Identitas Mahasiswa</p>
                     <div>
-                      <span className="font-bold text-slate-700 block mb-1">Tanda Tangan Digital Mahasiswa:</span>
-                      <img src={selectedItem.signatureData} alt="TTD Mahasiswa" className="h-14 bg-white border border-slate-200 rounded-lg p-1 object-contain" />
+                      <span className="text-slate-400 block text-[11px]">Nama Mahasiswa</span>
+                      <span className="font-bold text-slate-900 text-sm">{cleanStudentName(selectedItem.namaMahasiswa)}</span>
                     </div>
-                  )}
-                  {selectedItem.suratPermohonanUrl && (
-                    <div>
-                      <span className="font-bold text-slate-700 block mb-1">Surat Permohonan Terunggah:</span>
-                      <a
-                        href={selectedItem.suratPermohonanUrl}
-                        download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition"
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">NIM</span>
+                        <span className="font-semibold text-slate-800">{selectedItem.nim}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Program Studi</span>
+                        <span className="font-semibold text-slate-800">{selectedItem.prodiName}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Dokumen Pengajuan & Berkas Pendukung */}
+                  <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 text-xs space-y-3">
+                    <p className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">Dokumen Pengajuan</p>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowSuratModal(true)}
+                        className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition whitespace-nowrap"
                       >
-                        <span>Unduh ({selectedItem.suratPermohonanNama || 'Surat Permohonan'})</span>
-                      </a>
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Lihat Surat Permohonan</span>
+                      </button>
+                      {selectedItem.suratPermohonanUrl && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openPdfDataUrl(selectedItem.suratPermohonanUrl!)}
+                            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition whitespace-nowrap"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Buka PDF</span>
+                          </button>
+                          <a
+                            href={selectedItem.suratPermohonanUrl}
+                            download={selectedItem.suratPermohonanNama || `surat-${selectedItem.nim}.pdf`}
+                            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition whitespace-nowrap"
+                          >
+                            <span>Unduh</span>
+                          </a>
+                        </>
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
 
-              {/* Alasan Pengguguran */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <span className="font-bold text-slate-700 block mb-1">Alasan Pengguguran dari Pengaju:</span>
-                <p className="text-slate-700 italic">&ldquo;{selectedItem.alasan}&rdquo;</p>
-                <div className="text-[10px] text-slate-400 mt-2">
-                  Diajukan oleh {selectedItem.pengaju?.name} pada {formatWIBDate(selectedItem.createdAt)}
+                    {(selectedItem.lampiranUrl || selectedItem.lampiranNama) && (
+                      <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+                        <span className="font-semibold text-slate-700 block">Berkas Pendukung Tambahan</span>
+                        {selectedItem.lampiranUrl ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openPdfDataUrl(selectedItem.lampiranUrl!)}
+                              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-xl bg-ut-navy text-white font-semibold hover:bg-ut-navy/90 transition whitespace-nowrap"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Buka PDF</span>
+                            </button>
+                            <a
+                              href={selectedItem.lampiranUrl}
+                              download={selectedItem.lampiranNama || `lampiran-${selectedItem.nim}.pdf`}
+                              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition whitespace-nowrap"
+                            >
+                              <span>Unduh ({selectedItem.lampiranNama || 'Lampiran.pdf'})</span>
+                            </a>
+                          </div>
+                        ) : (
+                          <span className="text-slate-600">{selectedItem.lampiranNama}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -3125,10 +3009,52 @@ export default function PengguguranMataKuliahPage() {
               )}
             </div>
 
-            <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-end">
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                {!selectedItem.isArchived && canVerifyProdi && selectedItem.status === 'MENUNGGU_VERIFIKASI_PRODI' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openActionDialog(selectedItem, 'PRODI', 'SETUJU')}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Setujui (Prodi)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openActionDialog(selectedItem, 'PRODI', 'TOLAK')}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tolak (Prodi)</span>
+                    </button>
+                  </>
+                )}
+                {!selectedItem.isArchived && canDecideAkademik && selectedItem.status === 'DISETUJUI_PRODI' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openActionDialog(selectedItem, 'AKADEMIK', 'SETUJU')}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Setujui (Akademik)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openActionDialog(selectedItem, 'AKADEMIK', 'TOLAK')}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Tolak (Akademik)</span>
+                    </button>
+                  </>
+                )}
+              </div>
               <button
                 onClick={() => setShowDetailModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700"
+                className="h-9 px-5 rounded-xl bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700 transition ml-auto"
               >
                 Tutup
               </button>
@@ -3141,7 +3067,7 @@ export default function PengguguranMataKuliahPage() {
       {/* MODAL 3: Dialog Konfirmasi Aksi (Setujui / Tolak oleh Prodi atau Akademik) */}
       {mounted && showActionModal && selectedItem && createPortal(
         <div
-          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
+          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[9999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
           role="dialog"
           aria-modal="true"
           onClick={() => {
@@ -3167,47 +3093,49 @@ export default function PengguguranMataKuliahPage() {
             <div className="p-5 space-y-4 text-xs overflow-y-auto">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                 <div className="font-bold text-slate-900 text-sm">{cleanStudentName(selectedItem.namaMahasiswa)}</div>
-                <div className="text-slate-600">NIM: {selectedItem.nim} &bull; {selectedItem.prodiCode}</div>
+                <div className="text-slate-600">NIM: {selectedItem.nim} &bull; {getProdiNameByCode(selectedItem.prodiCode)}</div>
                 <div className="text-slate-700 font-medium">
-                  No. Pengajuan: <span className="font-mono font-bold">{selectedItem.nomorPengajuan}</span>
+                  No. Pengajuan: <span className="font-bold">{selectedItem.nomorPengajuan}</span>
                 </div>
               </div>
 
               {(() => {
                 const targetStatus = actionType === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
                 const subItems = Array.isArray(selectedItem.items)
-                  ? selectedItem.items.filter((it) => it.status === targetStatus)
+                  ? selectedItem.items.filter((it) => it.status === targetStatus && itemDecisions[it.id] !== undefined)
                   : []
 
                 if (subItems.length > 0) {
                   return (
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <label className="font-semibold text-slate-700">Keputusan Per Mata Kuliah ({subItems.length} MK) *</label>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
-                              for (const it of subItems) next[it.id] = { keputusan: 'SETUJU', catatan: itemDecisions[it.id]?.catatan || '' }
-                              setItemDecisions(next)
-                            }}
-                            className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100"
-                          >
-                            Setujui Semua
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
-                              for (const it of subItems) next[it.id] = { keputusan: 'TOLAK', catatan: itemDecisions[it.id]?.catatan || '' }
-                              setItemDecisions(next)
-                            }}
-                            className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-100"
-                          >
-                            Tolak Semua
-                          </button>
-                        </div>
+                        <label className="font-semibold text-slate-700">Keputusan Mata Kuliah ({subItems.length} MK) *</label>
+                        {subItems.length > 1 && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
+                                for (const it of subItems) next[it.id] = { keputusan: 'SETUJU', catatan: itemDecisions[it.id]?.catatan || '' }
+                                setItemDecisions(next)
+                              }}
+                              className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100"
+                            >
+                              Setujui Semua
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
+                                for (const it of subItems) next[it.id] = { keputusan: 'TOLAK', catatan: itemDecisions[it.id]?.catatan || '' }
+                                setItemDecisions(next)
+                              }}
+                              className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-100"
+                            >
+                              Tolak Semua
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -3551,7 +3479,7 @@ export default function PengguguranMataKuliahPage() {
             <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-ut-navy" />
-                <h3 className="font-bold text-slate-900 text-base">Perpanjang Masa Pengajuan</h3>
+                <h3 className="font-bold text-slate-900 text-base">Perpanjang Periode</h3>
               </div>
               <button
                 onClick={() => setExtendModal({ open: false, period: null, newEnd: '', reason: '', submitting: false })}
@@ -3562,17 +3490,20 @@ export default function PengguguranMataKuliahPage() {
             </div>
 
             <form onSubmit={handleExtendSubmit} className="p-5 space-y-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 space-y-1">
                 <div className="font-bold text-slate-900">{extendModal.period.nama}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  Batas pengajuan saat ini:{' '}
+                <div className="text-[11px] text-slate-500">
+                  Batas berakhir saat ini:{' '}
                   <span className="font-semibold text-slate-800">{formatWIBDate(extendModal.period.pengajuanEnd)}</span>
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  Perpanjangan ini akan menyamakan tanggal berakhir seluruh tahapan (Pengajuan, Verifikasi Prodi, dan Keputusan Akademik).
                 </div>
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Batas Tanggal & Jam Pengajuan Baru (WIB) *
+                  Batas Tanggal & Jam Berakhir Baru (WIB) *
                 </label>
                 <input
                   type="datetime-local"
@@ -4016,6 +3947,31 @@ export default function PengguguranMataKuliahPage() {
           </div>
         </div>,
         document.body
+      )}
+
+      {/* Modal Template Surat Permohonan untuk Admin / Akademik / Prodi */}
+      {selectedItem && (
+        <SuratTemplateModal
+          open={showSuratModal}
+          onClose={() => setShowSuratModal(false)}
+          nomorPengajuan={selectedItem.nomorPengajuan}
+          studentName={selectedItem.namaMahasiswa}
+          nim={selectedItem.nim}
+          prodiName={selectedItem.prodiName}
+          utDaerah={selectedItem.utDaerahSurat || undefined}
+          masaRegistrasi={selectedItem.masaRegistrasiSurat || selectedItem.periode?.semester}
+          kota={selectedItem.kotaSurat || undefined}
+          courses={
+            Array.isArray(selectedItem.items) && selectedItem.items.length > 0
+              ? selectedItem.items
+                  .filter((it: any) => it.status !== 'DITOLAK_PRODI' && it.status !== 'DITOLAK_AKADEMIK')
+                  .map((it: any) => ({ kodeMatkul: it.kodeMatkul, namaMatkul: it.namaMatkul, sks: it.sks, grade: it.grade }))
+              : [{ kodeMatkul: selectedItem.kodeMatkul, namaMatkul: selectedItem.namaMatkul, sks: selectedItem.sks }]
+          }
+          signatureData={selectedItem.signatureData}
+          readOnly={true}
+          viewerRole="staff"
+        />
       )}
 
       {/* Floating Toast Notification Container (createPortal document.body) */}

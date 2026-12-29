@@ -5,6 +5,7 @@ import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { computeParentStatus } from '@/lib/pengguguran-status'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -217,7 +218,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     })
   } catch (error: any) {
     console.error('Error during keputusan akademik:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal menyimpan keputusan Akademik' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal menyimpan keputusan Akademik. Silakan coba kembali.') }, { status: 500 })
   }
 }
 

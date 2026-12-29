@@ -67,9 +67,21 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
   useEffect(() => {
     if (isPublicPage) return
 
+    try {
+      const cached = sessionStorage.getItem('pm_student_header')
+      if (cached && !student) {
+        setStudent(JSON.parse(cached))
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     fetch('/api/mahasiswa/me')
       .then((res) => {
         if (!res.ok) {
+          try {
+            sessionStorage.removeItem('pm_student_header')
+          } catch {}
           router.replace('/portal-mahasiswa/login')
           return null
         }
@@ -78,6 +90,9 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
       .then((json) => {
         if (json && json.success) {
           setStudent(json.student)
+          try {
+            sessionStorage.setItem('pm_student_header', JSON.stringify(json.student))
+          } catch {}
         }
       })
       .catch(() => {
@@ -88,6 +103,9 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
   const handleLogout = async () => {
     try {
       setLoggingOut(true)
+      try {
+        sessionStorage.removeItem('pm_student_header')
+      } catch {}
       await fetch('/api/mahasiswa/auth/logout', { method: 'POST' })
       router.replace('/portal-mahasiswa/login')
     } catch {
@@ -113,9 +131,9 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 bg-[#00223A] text-white shadow-md border-b border-white/10 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
           {/* Logo & Portal Brand */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 md:justify-self-start">
             <Link href="/portal-mahasiswa/dashboard" className="flex items-center gap-3 group">
               <FhisipLogo className="w-9 h-9" variant="gold" />
               <div className="flex flex-col">
@@ -130,7 +148,7 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
           </div>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
+          <nav className="hidden md:flex items-center gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10 md:justify-self-center">
             {navLinks.map((link) => {
               const isActive = pathname === link.href || (link.href !== '/portal-mahasiswa/dashboard' && pathname.startsWith(link.href))
               return (
@@ -151,16 +169,18 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
           </nav>
 
           {/* User Profile & Logout */}
-          <div className="hidden md:flex items-center gap-2">
-            {student && (
+          <div className="hidden md:flex items-center gap-2 md:justify-self-end">
+            {student ? (
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10">
-                <div className="w-6 h-6 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center shadow-sm">
+                <div className="w-6 h-6 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center shadow-sm shrink-0">
                   {cleanStudentName(student.name).charAt(0).toUpperCase()}
                 </div>
                 <span className="text-xs font-semibold text-white max-w-[150px] truncate">
                   {cleanStudentName(student.name)}
                 </span>
               </div>
+            ) : (
+              <div className="w-36 h-9 rounded-xl bg-white/5 border border-white/10 animate-pulse" />
             )}
             <button
               onClick={handleLogout}

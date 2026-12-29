@@ -333,6 +333,9 @@ model PengajuanPengguguran {
   signatureData         String?             @db.Text
   suratPermohonanUrl    String?             @db.Text
   suratPermohonanNama   String?
+  utDaerahSurat         String?
+  masaRegistrasiSurat   String?
+  kotaSurat             String?
   totalSksDitempuh      Int?
   ipkSaatPengajuan      String?
   status                StatusPengguguran   @default(MENUNGGU_VERIFIKASI_PRODI)
@@ -379,6 +382,7 @@ model PengajuanMatkulItem {
   kodeMatkul            String
   namaMatkul            String
   sks                   Int                  @default(3)
+  grade                 String?
   kategoriMatkul        MataKuliahKategori   @default(NON_INTI)
   status                StatusPengguguran    @default(MENUNGGU_VERIFIKASI_PRODI)
 

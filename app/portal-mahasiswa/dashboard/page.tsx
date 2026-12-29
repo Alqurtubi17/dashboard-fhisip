@@ -15,18 +15,19 @@ import {
   Loader2,
   AlertCircle,
   Layers,
-  Sparkles,
-  Info,
+  FileText,
 } from 'lucide-react'
 import { STATUS_MAP, formatWIBDate, formatWIBDateShort, cleanStudentName } from '@/lib/pengguguran-utils'
+import { StudentDetailModal } from '@/components/pengguguran/student-detail-modal'
 
 export default function StudentDashboardPage() {
   const [data, setData] = useState<any>(null)
   const [recentSubmissions, setRecentSubmissions] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [selectedItem, setSelectedItem] = useState<any>(null)
+  const [showDetailModal, setShowDetailModal] = useState(false)
 
-  useEffect(() => {
-    document.title = 'Dashboard | Portal Mahasiswa FHISIP'
+  const loadDashboard = () => {
     Promise.all([
       fetch('/api/mahasiswa/me').then((r) => r.json()),
       fetch('/api/mahasiswa/pengguguran?limit=5').then((r) => r.json()),
@@ -41,13 +42,18 @@ export default function StudentDashboardPage() {
       })
       .catch((err) => console.error('Dashboard load error:', err))
       .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    document.title = 'Dashboard | Portal Mahasiswa FHISIP'
+    loadDashboard()
   }, [])
 
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-slate-400">
         <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-3" />
-        <p className="text-xs font-semibold">Memuat dashboard mahasiswa...</p>
+        <p className="text-xs font-semibold">Memuat data...</p>
       </div>
     )
   }
@@ -60,39 +66,35 @@ export default function StudentDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Student Welcome Hero Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#00223A] via-[#002B49] to-[#013B63] text-white p-6 sm:p-8 rounded-3xl border border-white/10 shadow-xl shadow-blue-950/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-3 relative z-10">
-          <div className="space-y-1">
-            <span className="text-[11px] font-semibold text-amber-300 tracking-wider uppercase">Layanan Akademik Mahasiswa</span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Selamat Datang, {cleanStudentName(student?.name)}
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-3 py-1 rounded-xl bg-white/10 border border-white/10 text-white font-medium">
-              NIM: <strong className="text-amber-300">{student?.nim}</strong>
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#00223A] via-[#002B49] to-[#013B63] text-white p-6 sm:p-7 rounded-2xl border border-white/10 shadow-lg shadow-blue-950/10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="space-y-1.5 relative z-10">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Selamat Datang,{' '}
+            {cleanStudentName(student?.name)
+              .toLowerCase()
+              .replace(/\b\w/g, (ch) => ch.toUpperCase())}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-slate-200 font-normal">
+            <span>
+              NIM <span className="font-semibold text-amber-300">{student?.nim}</span>
             </span>
-            <span className="px-3 py-1 rounded-xl bg-white/10 border border-white/10 text-white font-medium">
-              {student?.prodi}
-            </span>
-            <span className="px-3 py-1 rounded-xl bg-white/10 border border-white/10 text-slate-200">
-              Semester {student?.semester}
-            </span>
+            <span className="text-white/30">&bull;</span>
+            <span>{student?.prodi}</span>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 relative z-10">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 relative z-10 shrink-0">
           <Link
             href="/portal-mahasiswa/pengguguran"
-            className={`flex items-center justify-center gap-2.5 px-6 py-3 rounded-2xl text-xs font-bold shadow-lg transition-all ${
+            className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold shadow-md transition-all ${
               timeline?.isPengajuanOpen
                 ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-amber-500/20 active:scale-95'
                 : 'bg-white/10 text-white/50 cursor-not-allowed border border-white/10'
             }`}
           >
-            <BookX className="w-4 h-4" />
+            <BookX className="w-4 h-4 shrink-0" />
             <span>Ajukan Pengguguran Mata Kuliah</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
       </div>
@@ -106,29 +108,24 @@ export default function StudentDashboardPage() {
                 <CalendarClock className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-slate-800 text-sm sm:text-base">{activePeriode.nama}</h3>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Aktif
-                  </span>
-                </div>
+                <h3 className="font-bold text-slate-900 text-sm sm:text-base">{activePeriode.nama}</h3>
                 <p className="text-xs text-slate-500">
-                  Semester {activePeriode.semester} • Tahun Akademik {activePeriode.tahunAkademik}
+                  Tahun Akademik {activePeriode.tahunAkademik}
                 </p>
               </div>
             </div>
 
             {/* Countdown / Stage status */}
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               {timeline?.isPengajuanOpen ? (
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                <div className="inline-flex items-center gap-1.5 text-emerald-700 text-xs font-semibold">
                   <Clock className="w-4 h-4 text-emerald-600" />
-                  <span>Pengajuan Terbuka ({timeline.daysRemainingPengajuan} Hari Lagi)</span>
+                  <span>Pengajuan dibuka ({timeline.daysRemainingPengajuan} hari lagi)</span>
                 </div>
               ) : (
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
+                <div className="inline-flex items-center gap-1.5 text-slate-500 text-xs font-semibold">
                   <Clock className="w-4 h-4" />
-                  <span>Tahap Pengajuan Ditutup</span>
+                  <span>Tahap pengajuan telah ditutup</span>
                 </div>
               )}
             </div>
@@ -136,62 +133,53 @@ export default function StudentDashboardPage() {
 
           {/* Stepper Timeline Visual */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div
-              className={`p-3.5 rounded-xl border ${
-                timeline?.isPengajuanOpen
-                  ? 'bg-emerald-50/70 border-emerald-300 text-emerald-900 font-bold'
-                  : 'bg-slate-50 border-slate-200 text-slate-600'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span>1. Pengajuan Mahasiswa</span>
-                {timeline?.isPengajuanOpen && <span className="text-[10px] text-emerald-700 uppercase">Aktif</span>}
+            {[
+              {
+                title: '1. Pengajuan Mahasiswa',
+                date: `${formatWIBDateShort(activePeriode.pengajuanStart)} \u2013 ${formatWIBDateShort(activePeriode.pengajuanEnd)}`,
+                isOpen: Boolean(timeline?.isPengajuanOpen),
+                statusText: timeline?.isPengajuanOpen ? 'Buka' : 'Tutup',
+              },
+              {
+                title: '2. Verifikasi Program Studi',
+                date: `${formatWIBDateShort(activePeriode.verifikasiProdiStart)} \u2013 ${formatWIBDateShort(activePeriode.verifikasiProdiEnd)}`,
+                isOpen: Boolean(timeline?.isVerifikasiProdiOpen),
+                statusText: timeline?.isVerifikasiProdiOpen ? 'Buka' : 'Tutup',
+              },
+              {
+                title: '3. Keputusan Akademik',
+                date: `${formatWIBDateShort(activePeriode.keputusanAkademikStart)} \u2013 ${formatWIBDateShort(activePeriode.keputusanAkademikEnd)}`,
+                isOpen: Boolean(timeline?.isKeputusanAkademikOpen),
+                statusText: timeline?.isKeputusanAkademikOpen ? 'Buka' : 'Tutup',
+              },
+              {
+                title: '4. Pengumuman Hasil',
+                date: formatWIBDateShort(activePeriode.pengumumanDate),
+                isOpen: false,
+                statusText: 'Terjadwal',
+              },
+            ].map((stage) => (
+              <div
+                key={stage.title}
+                className={`p-3.5 rounded-xl border transition ${
+                  stage.isOpen
+                    ? 'bg-emerald-50/40 border-emerald-200'
+                    : 'bg-slate-50/60 border-slate-200/80'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-800">{stage.title}</span>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      stage.isOpen ? 'text-emerald-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {stage.statusText}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">{stage.date}</p>
               </div>
-              <p className="mt-1 text-[11px] font-normal text-slate-500">
-                {formatWIBDateShort(activePeriode.pengajuanStart)} s/d {formatWIBDateShort(activePeriode.pengajuanEnd)}
-              </p>
-            </div>
-
-            <div
-              className={`p-3.5 rounded-xl border ${
-                timeline?.isVerifikasiProdiOpen
-                  ? 'bg-blue-50/70 border-blue-300 text-blue-900 font-bold'
-                  : 'bg-slate-50 border-slate-200 text-slate-600'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span>2. Verifikasi Prodi</span>
-                {timeline?.isVerifikasiProdiOpen && <span className="text-[10px] text-blue-700 uppercase">Aktif</span>}
-              </div>
-              <p className="mt-1 text-[11px] font-normal text-slate-500">
-                {formatWIBDateShort(activePeriode.verifikasiProdiStart)} s/d {formatWIBDateShort(activePeriode.verifikasiProdiEnd)}
-              </p>
-            </div>
-
-            <div
-              className={`p-3.5 rounded-xl border ${
-                timeline?.isKeputusanAkademikOpen
-                  ? 'bg-purple-50/70 border-purple-300 text-purple-900 font-bold'
-                  : 'bg-slate-50 border-slate-200 text-slate-600'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span>3. Keputusan Akademik</span>
-                {timeline?.isKeputusanAkademikOpen && <span className="text-[10px] text-purple-700 uppercase">Aktif</span>}
-              </div>
-              <p className="mt-1 text-[11px] font-normal text-slate-500">
-                {formatWIBDateShort(activePeriode.keputusanAkademikStart)} s/d {formatWIBDateShort(activePeriode.keputusanAkademikEnd)}
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl border bg-slate-50 border-slate-200 text-slate-600">
-              <div className="flex items-center justify-between">
-                <span>4. Pengumuman Hasil</span>
-              </div>
-              <p className="mt-1 text-[11px] font-normal text-slate-500">
-                {formatWIBDateShort(activePeriode.pengumumanDate)}
-              </p>
-            </div>
+            ))}
           </div>
         </div>
       )}
@@ -199,10 +187,10 @@ export default function StudentDashboardPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         {[
-          { label: 'Total Pengajuan Saya', val: stats.total, icon: Layers, color: 'text-slate-700 bg-slate-100' },
-          { label: 'Menunggu Prodi', val: stats.menungguProdi, icon: Clock, color: 'text-amber-700 bg-amber-50' },
-          { label: 'Disetujui Prodi', val: stats.disetujuiProdi, icon: CheckCircle2, color: 'text-blue-700 bg-blue-50' },
-          { label: 'Sah Digugurkan', val: stats.disetujuiAkademik, icon: ShieldCheck, color: 'text-emerald-700 bg-emerald-50' },
+          { label: 'Total Pengajuan', val: stats.total, icon: Layers, color: 'text-slate-700 bg-slate-100' },
+          { label: 'Menunggu Program Studi', val: stats.menungguProdi, icon: Clock, color: 'text-amber-700 bg-amber-50' },
+          { label: 'Disetujui Program Studi', val: stats.disetujuiProdi, icon: CheckCircle2, color: 'text-blue-700 bg-blue-50' },
+          { label: 'Disetujui Akademik', val: stats.disetujuiAkademik, icon: ShieldCheck, color: 'text-emerald-700 bg-emerald-50' },
           { label: 'Ditolak', val: stats.ditolak, icon: XCircle, color: 'text-rose-700 bg-rose-50' },
         ].map((s) => (
           <div key={s.label} className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center justify-between">
@@ -221,8 +209,8 @@ export default function StudentDashboardPage() {
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h2 className="font-bold text-slate-800 text-sm sm:text-base">Pengajuan Terakhir Saya</h2>
-            <p className="text-xs text-slate-500">Pantau progres verifikasi pengguguran mata kuliah Anda</p>
+            <h2 className="font-bold text-slate-800 text-sm sm:text-base">Riwayat Pengajuan Terbaru</h2>
+            <p className="text-xs text-slate-500">Pantau status permohonan pengguguran mata kuliah yang telah diajukan</p>
           </div>
           <Link
             href="/portal-mahasiswa/riwayat"
@@ -238,7 +226,7 @@ export default function StudentDashboardPage() {
             <BookX className="w-8 h-8 mx-auto mb-2 text-slate-300" />
             <p className="font-semibold text-slate-600">Belum ada pengajuan pengguguran mata kuliah</p>
             <p className="text-xs text-slate-400 mt-1">
-              Gunakan tombol &quot;Ajukan Pengguguran Mata Kuliah&quot; di atas untuk memulai permohonan.
+              Silakan pilih tombol Ajukan Pengguguran Mata Kuliah di atas untuk membuat permohonan baru.
             </p>
           </div>
         ) : (
@@ -263,31 +251,63 @@ export default function StudentDashboardPage() {
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                      <td className="px-4 py-3.5 font-mono font-bold text-slate-800">{item.nomorPengajuan}</td>
+                      <td className="px-4 py-3.5 font-bold text-[#002B49] whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedItem(item)
+                            setShowDetailModal(true)
+                          }}
+                          className="inline-flex items-center gap-1.5 hover:text-blue-700 transition"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <span>{item.nomorPengajuan}</span>
+                        </button>
+                      </td>
                       <td className="px-4 py-3.5">
                         <div className="font-bold text-slate-800">{item.kodeMatkul}</div>
                         <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{item.namaMatkul}</div>
                         <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Non-Inti
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Non-Inti</span>
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-500">{formatWIBDate(item.createdAt)}</td>
-                      <td className="px-4 py-3.5">
-                        <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${st.badgeBg}`}>
-                          {st.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-center">
-                        <Link
-                          href={`/portal-mahasiswa/pengguguran/${item.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
+                      <td className="px-4 py-3.5 text-slate-500 whitespace-nowrap">{formatWIBDate(item.createdAt)}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                            item.status.includes('DITOLAK')
+                              ? 'text-rose-700'
+                              : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI'
+                              ? 'text-emerald-700'
+                              : 'text-amber-700'
+                          }`}
                         >
-                          <Eye className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Detail</span>
-                        </Link>
+                          {item.status.includes('DITOLAK') ? (
+                            <XCircle className="w-3.5 h-3.5" />
+                          ) : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI' ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : (
+                            <Clock className="w-3.5 h-3.5" />
+                          )}
+                          <span>{st.label}</span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedItem(item)
+                            setShowDetailModal(true)
+                          }}
+                          title="Lihat Detail Pengajuan"
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
                       </td>
                     </tr>
                   )
@@ -297,6 +317,13 @@ export default function StudentDashboardPage() {
           </div>
         )}
       </div>
+
+      <StudentDetailModal
+        open={showDetailModal}
+        item={selectedItem}
+        onClose={() => setShowDetailModal(false)}
+        onUpdated={loadDashboard}
+      />
     </div>
   )
 }
