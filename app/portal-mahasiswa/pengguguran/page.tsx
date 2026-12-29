@@ -1037,77 +1037,98 @@ export default function StudentPengguguranPage() {
                 {/* Kolom Kiri: Identitas, Daftar Mata Kuliah, & Alasan */}
                 <div className="space-y-4">
                   {/* Data Mahasiswa (Otomatis) */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-0.5">
-                    <span className="font-bold text-[10px] text-slate-400 uppercase tracking-wider block">
-                      Identitas Pengaju
-                    </span>
-                    <div className="font-bold text-slate-800 text-sm">{cleanStudentName(student?.name)}</div>
-                    <div className="text-slate-600">
-                      NIM: <span className="font-mono font-semibold">{student?.nim}</span> &bull; {student?.prodi}
+                  <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/90 flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-[#002B49] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
+                      {cleanStudentName(student?.name).charAt(0).toUpperCase() || 'M'}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="font-semibold text-[10px] text-slate-400 uppercase tracking-wider block">
+                        Identitas Pengaju
+                      </span>
+                      <div className="font-bold text-slate-900 text-sm truncate">
+                        {cleanStudentName(student?.name)
+                          .toLowerCase()
+                          .replace(/\b\w/g, (ch) => ch.toUpperCase())}
+                      </div>
+                      <div className="text-xs text-slate-600">
+                        NIM <span className="font-semibold text-slate-800">{student?.nim}</span> &bull; {student?.prodi}
+                      </div>
                     </div>
                   </div>
 
                   {/* Data Mata Kuliah yang Dipilih */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[10px] text-blue-700 uppercase tracking-wider">
-                        Mata Kuliah Diajukan ({selectedCourses.length} MK &bull; Total {totalSelectedSks} SKS)
+                      <span className="font-bold text-[11px] text-slate-700">
+                        Mata Kuliah Diajukan ({selectedCourses.length} MK &bull; {totalSelectedSks} SKS)
                       </span>
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Non-Inti
                       </span>
                     </div>
 
-                    <div className="max-h-44 overflow-y-auto space-y-2 pr-1">
-                      {selectedCourses.map((c) => (
-                        <div
-                          key={c.kode_mk}
-                          className="p-3 rounded-2xl bg-blue-50/60 border border-blue-200 flex items-center justify-between gap-3"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold text-slate-900 text-xs">
-                              {c.kode_mk} &ndash; {c.nama_mk}
+                    <div className="max-h-48 overflow-y-auto bg-white border border-slate-200/90 rounded-2xl divide-y divide-slate-100 shadow-xs">
+                      {selectedCourses.map((c) => {
+                        const cleanName = (c.nama_mk || '').replace(/\s*\([^)]*\)/g, '').trim()
+                        return (
+                          <div
+                            key={c.kode_mk}
+                            className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="font-semibold text-slate-900 text-xs leading-snug">
+                                <span className="text-[#002B49] font-bold">{c.kode_mk}</span> &ndash; {cleanName}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                                <span>{c.sks} SKS</span>
+                                {c.grade && c.grade !== '-' && (
+                                  <>
+                                    <span className="text-slate-300">&bull;</span>
+                                    <span className="font-semibold text-emerald-700">Nilai {c.grade}</span>
+                                  </>
+                                )}
+                                {c.masa && c.masa !== '-' && (
+                                  <>
+                                    <span className="text-slate-300">&bull;</span>
+                                    <span>Masa {c.masa}</span>
+                                  </>
+                                )}
+                                {c.isKesetaraan && (
+                                  <>
+                                    <span className="text-slate-300">&bull;</span>
+                                    <span className="text-slate-600 font-medium">{c.kesetaraanKet || 'Kesetaraan'}</span>
+                                  </>
+                                )}
+                              </div>
                             </div>
-                            <div className="text-[11px] text-slate-600 mt-0.5">
-                              Bobot: <strong>{c.sks} SKS</strong>
-                              {c.grade && c.grade !== '-' && (
-                                <> &bull; Nilai: <strong className="text-slate-900 font-mono">{c.grade}</strong></>
-                              )}
-                              {c.masa && c.masa !== '-' && (
-                                <> &bull; Masa: <strong className="text-slate-900 font-mono">{c.masa}</strong></>
-                              )}
-                              {c.isKesetaraan && (
-                                <> &bull; <span className="text-slate-600 font-medium">{c.kesetaraanKet || 'Kesetaraan'}</span></>
-                              )}
-                            </div>
+                            {selectedCourses.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedCourses((prev) => prev.filter((item) => item.kode_mk !== c.kode_mk))}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
+                                title="Hapus mata kuliah ini dari pengajuan"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
-                          {selectedCourses.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedCourses((prev) => prev.filter((item) => item.kode_mk !== c.kode_mk))}
-                              className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
-                              title="Hapus mata kuliah ini dari pengajuan"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   </div>
 
                   {/* Input Alasan */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Alasan Pengajuan Pengguguran *
+                    <label className="block font-bold text-slate-700 text-xs mb-1.5">
+                      Alasan Pengajuan Pengguguran <span className="text-rose-500">*</span>
                     </label>
                     <textarea
-                      rows={4}
+                      rows={3}
                       required
-                      placeholder="Tuliskan alasan akademik atau administrasi secara jelas mengapa mata kuliah ini diajukan untuk digugurkan..."
+                      placeholder="Tuliskan alasan pengajuan pengguguran mata kuliah..."
                       value={alasan}
                       onChange={(e) => setAlasan(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:border-[#002B49] focus:ring-2 focus:ring-[#002B49]/15 focus:outline-none transition"
                     />
                   </div>
                 </div>
