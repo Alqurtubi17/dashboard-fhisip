@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { AcademicCourse } from '@/lib/academic-api'
 import { formatWIBDateShort, cleanStudentName } from '@/lib/pengguguran-utils'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 import { Pagination } from '@/components/ui/pagination'
 import { SignaturePad } from '@/components/pengguguran/signature-pad'
 import { SuratTemplateModal } from '@/components/pengguguran/surat-template-modal'
@@ -413,7 +414,7 @@ export default function StudentPengguguranPage() {
         router.push('/portal-mahasiswa/riwayat')
       }, 900)
     } catch (err: any) {
-      setSubmitError(err?.message || 'Terjadi kesalahan sistem saat mengirim pengajuan.')
+      setSubmitError(getSafeErrorMessage(err, 'Terjadi kendala saat mengirim pengajuan. Silakan coba kembali.'))
     } finally {
       setSubmitting(false)
     }

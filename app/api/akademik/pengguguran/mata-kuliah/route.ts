@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -134,7 +135,7 @@ export async function PATCH(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error updating mata kuliah kategori:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal mengubah kebijakan mata kuliah' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal mengubah kebijakan mata kuliah. Silakan coba kembali.') }, { status: 500 })
   }
 }
 

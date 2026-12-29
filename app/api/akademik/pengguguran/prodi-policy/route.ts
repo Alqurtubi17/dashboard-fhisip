@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { ensureProdiPolicies } from '@/lib/prodi-policy'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -92,7 +93,7 @@ export async function PATCH(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error updating prodi policy:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal memperbarui ketentuan prodi' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal memperbarui ketentuan program studi. Silakan coba kembali.') }, { status: 500 })
   }
 }
 

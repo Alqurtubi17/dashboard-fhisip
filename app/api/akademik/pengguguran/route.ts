@@ -5,6 +5,7 @@ import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline, getProdiNameByCode } from '@/lib/pengguguran-utils'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -417,7 +418,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Error creating pengajuan pengguguran:', error)
     return NextResponse.json(
-      { error: error?.message || 'Terjadi kesalahan server saat memproses pengajuan' },
+      { error: getSafeErrorMessage(error, 'Terjadi kendala saat memproses pengajuan. Silakan coba kembali.') },
       { status: 500 }
     )
   }
@@ -838,7 +839,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Aksi batch tidak dikenali' }, { status: 400 })
   } catch (error: any) {
     console.error('Error handling batch action:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal memproses aksi massal' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal memproses aksi massal. Silakan coba kembali.') }, { status: 500 })
   }
 }
 

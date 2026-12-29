@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 export async function POST(req: NextRequest) {
   try {
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Error resetting password:', error)
     return NextResponse.json(
-      { error: error?.message || 'Terjadi kesalahan sistem saat memperbarui password.' },
+      { error: getSafeErrorMessage(error, 'Terjadi kendala saat memperbarui kata sandi. Silakan coba kembali.') },
       { status: 500 }
     )
   }

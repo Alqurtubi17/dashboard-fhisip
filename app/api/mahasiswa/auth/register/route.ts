@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { sendVerificationEmail } from '@/lib/mail'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
 import { checkStudentSrsEligibility } from '@/lib/srs-student-lookup'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 export async function POST(req: NextRequest) {
   try {
@@ -205,7 +206,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Error registering student:', error)
     return NextResponse.json(
-      { error: error?.message || 'Terjadi kesalahan sistem saat memproses registrasi.' },
+      { error: getSafeErrorMessage(error, 'Terjadi kendala saat memproses pendaftaran. Silakan coba kembali.') },
       { status: 500 }
     )
   }

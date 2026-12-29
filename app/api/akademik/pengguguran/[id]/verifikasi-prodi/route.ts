@@ -6,6 +6,7 @@ import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { computeParentStatus } from '@/lib/pengguguran-status'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -228,7 +229,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     })
   } catch (error: any) {
     console.error('Error during verifikasi prodi:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal menyimpan verifikasi Prodi' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal menyimpan verifikasi Prodi. Silakan coba kembali.') }, { status: 500 })
   }
 }
 

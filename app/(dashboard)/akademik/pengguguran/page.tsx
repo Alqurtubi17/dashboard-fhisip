@@ -39,6 +39,7 @@ import {
 import { Pagination } from '@/components/ui/pagination'
 import { PageBanner } from '@/components/ui/page-banner'
 import { SuratTemplateModal } from '@/components/pengguguran/surat-template-modal'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 import {
   PRODI_OPTIONS,
   STATUS_MAP,
@@ -569,7 +570,7 @@ export default function PengguguranMataKuliahPage() {
       )
       fetchData()
     } catch (err: any) {
-      setFormError(err?.message || 'Terjadi kesalahan sistem saat mengirim pengajuan.')
+      setFormError(getSafeErrorMessage(err, 'Terjadi kendala saat mengirim pengajuan. Silakan coba kembali.'))
     } finally {
       setFormSubmitting(false)
     }

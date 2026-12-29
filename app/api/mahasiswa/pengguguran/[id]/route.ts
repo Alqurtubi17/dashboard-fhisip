@@ -5,6 +5,7 @@ import { verifyStudentToken, STUDENT_COOKIE } from '@/lib/auth'
 import { computeParentStatus } from '@/lib/pengguguran-status'
 import { compressText, decompressText } from '@/lib/db-compress'
 import { enrichPengajuanItemsWithGrades } from '@/lib/pengguguran-grades'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -244,11 +245,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: 'Aksi tidak dikenali' }, { status: 400 })
   } catch (error: any) {
     console.error('Error updating student pengajuan:', error)
-    const msg = String(error?.message || '')
-    const isPrismaOrInternal =
-      msg.includes('Prisma') || msg.includes('prisma.') || msg.includes('Invalid `') || msg.length > 180
     return NextResponse.json(
-      { error: isPrismaOrInternal || !msg ? 'Terjadi kendala saat memperbarui pengajuan. Silakan coba kembali.' : msg },
+      { error: getSafeErrorMessage(error, 'Terjadi kendala saat memperbarui pengajuan. Silakan coba kembali.') },
       { status: 500 }
     )
   }
@@ -293,7 +291,10 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     })
   } catch (error: any) {
     console.error('Error withdrawing student pengajuan:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal menarik pengajuan' }, { status: 500 })
+    return NextResponse.json(
+      { error: getSafeErrorMessage(error, 'Terjadi kendala saat menarik pengajuan. Silakan coba kembali.') },
+      { status: 500 }
+    )
   }
 }
 

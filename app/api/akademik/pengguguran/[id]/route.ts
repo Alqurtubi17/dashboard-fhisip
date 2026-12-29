@@ -5,6 +5,7 @@ import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { decompressText } from '@/lib/db-compress'
 import { enrichPengajuanItemsWithGrades } from '@/lib/pengguguran-grades'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
+import { getSafeErrorMessage } from '@/lib/error-utils'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -199,7 +200,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: 'Aksi tidak valid' }, { status: 400 })
   } catch (error: any) {
     console.error('Error modifying archive status:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal mengubah status arsip' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal mengubah status arsip. Silakan coba kembali.') }, { status: 500 })
   }
 }
 
@@ -285,7 +286,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     })
   } catch (error: any) {
     console.error('Error in DELETE pengajuan:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal menghapus pengajuan' }, { status: 500 })
+    return NextResponse.json({ error: getSafeErrorMessage(error, 'Gagal menghapus pengajuan. Silakan coba kembali.') }, { status: 500 })
   }
 }
 
