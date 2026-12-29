@@ -325,8 +325,8 @@ export default function PengguguranMataKuliahPage() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showDetailModal) setShowDetailModal(false)
-        else if (showActionModal && !actionSubmitting) setShowActionModal(false)
+        if (showActionModal && !actionSubmitting) setShowActionModal(false)
+        else if (showDetailModal) setShowDetailModal(false)
         else if (showPeriodeModal) setShowPeriodeModal(false)
         else if (archiveModal.open && !archiveModal.submitting) {
           setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, submitting: false })
@@ -652,7 +652,20 @@ export default function PengguguranMataKuliahPage() {
       }
 
       setShowActionModal(false)
-      setSelectedItem(null)
+      setShowActionModal(false)
+      if (showDetailModal) {
+        try {
+          const detailRes = await fetch(`/api/akademik/pengguguran/${selectedItem.id}`)
+          const detailJson = await detailRes.json()
+          if (detailJson.success && detailJson.data) {
+            setSelectedItem(detailJson.data)
+          }
+        } catch {
+          // keep current item
+        }
+      } else {
+        setSelectedItem(null)
+      }
       showToast(
         actionType === 'PRODI'
           ? 'Verifikasi Program Studi berhasil disimpan.'
@@ -2807,10 +2820,7 @@ export default function PengguguranMataKuliahPage() {
                                   <div className="flex items-center gap-1 pl-2 border-l border-slate-200">
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setShowDetailModal(false)
-                                        openActionDialog(selectedItem, canProdiItem ? 'PRODI' : 'AKADEMIK', 'SETUJU', it.id)
-                                      }}
+                                      onClick={() => openActionDialog(selectedItem, canProdiItem ? 'PRODI' : 'AKADEMIK', 'SETUJU', it.id)}
                                       title={`Setujui ${it.kodeMatkul}`}
                                       className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition"
                                     >
@@ -2819,10 +2829,7 @@ export default function PengguguranMataKuliahPage() {
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setShowDetailModal(false)
-                                        openActionDialog(selectedItem, canProdiItem ? 'PRODI' : 'AKADEMIK', 'TOLAK', it.id)
-                                      }}
+                                      onClick={() => openActionDialog(selectedItem, canProdiItem ? 'PRODI' : 'AKADEMIK', 'TOLAK', it.id)}
                                       title={`Tolak ${it.kodeMatkul}`}
                                       className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition"
                                     >
@@ -3000,10 +3007,7 @@ export default function PengguguranMataKuliahPage() {
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowDetailModal(false)
-                        openActionDialog(selectedItem, 'PRODI', 'SETUJU')
-                      }}
+                      onClick={() => openActionDialog(selectedItem, 'PRODI', 'SETUJU')}
                       className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -3011,10 +3015,7 @@ export default function PengguguranMataKuliahPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowDetailModal(false)
-                        openActionDialog(selectedItem, 'PRODI', 'TOLAK')
-                      }}
+                      onClick={() => openActionDialog(selectedItem, 'PRODI', 'TOLAK')}
                       className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -3026,10 +3027,7 @@ export default function PengguguranMataKuliahPage() {
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowDetailModal(false)
-                        openActionDialog(selectedItem, 'AKADEMIK', 'SETUJU')
-                      }}
+                      onClick={() => openActionDialog(selectedItem, 'AKADEMIK', 'SETUJU')}
                       className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -3037,10 +3035,7 @@ export default function PengguguranMataKuliahPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowDetailModal(false)
-                        openActionDialog(selectedItem, 'AKADEMIK', 'TOLAK')
-                      }}
+                      onClick={() => openActionDialog(selectedItem, 'AKADEMIK', 'TOLAK')}
                       className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -3064,7 +3059,7 @@ export default function PengguguranMataKuliahPage() {
       {/* MODAL 3: Dialog Konfirmasi Aksi (Setujui / Tolak oleh Prodi atau Akademik) */}
       {mounted && showActionModal && selectedItem && createPortal(
         <div
-          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
+          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[9999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
           role="dialog"
           aria-modal="true"
           onClick={() => {
@@ -3090,9 +3085,9 @@ export default function PengguguranMataKuliahPage() {
             <div className="p-5 space-y-4 text-xs overflow-y-auto">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                 <div className="font-bold text-slate-900 text-sm">{cleanStudentName(selectedItem.namaMahasiswa)}</div>
-                <div className="text-slate-600">NIM: {selectedItem.nim} &bull; {selectedItem.prodiCode}</div>
+                <div className="text-slate-600">NIM: {selectedItem.nim} &bull; {getProdiNameByCode(selectedItem.prodiCode)}</div>
                 <div className="text-slate-700 font-medium">
-                  No. Pengajuan: <span className="font-mono font-bold">{selectedItem.nomorPengajuan}</span>
+                  No. Pengajuan: <span className="font-bold">{selectedItem.nomorPengajuan}</span>
                 </div>
               </div>
 
