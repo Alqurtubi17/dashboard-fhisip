@@ -1156,19 +1156,26 @@ export default function StudentPengguguranPage() {
                         <span>Lihat Surat</span>
                       </button>
                     </div>
-                    {(!suratUtDaerah.trim() || !suratKota.trim() || !(suratMasaRegistrasi || activePeriode?.semester || '').trim()) && (
+                    {(!signatureData || !suratUtDaerah.trim() || !suratKota.trim() || !(suratMasaRegistrasi || activePeriode?.semester || '').trim()) && (
                       <div className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          Bagian{' '}
                           {[
-                            !suratUtDaerah.trim() && 'UT Daerah',
-                            !(suratMasaRegistrasi || activePeriode?.semester || '').trim() && 'Masa Registrasi',
-                            !suratKota.trim() && 'Kota',
+                            !signatureData && 'Tanda tangan belum dibubuhkan',
+                            (!suratUtDaerah.trim() ||
+                              !suratKota.trim() ||
+                              !(suratMasaRegistrasi || activePeriode?.semester || '').trim()) &&
+                              `Bagian ${[
+                                !suratUtDaerah.trim() && 'UT Daerah',
+                                !(suratMasaRegistrasi || activePeriode?.semester || '').trim() && 'Masa Registrasi',
+                                !suratKota.trim() && 'Kota',
+                              ]
+                                .filter(Boolean)
+                                .join(', ')} pada surat belum lengkap`,
                           ]
                             .filter(Boolean)
-                            .join(', ')}{' '}
-                          perlu dilengkapi terlebih dahulu melalui tombol &ldquo;Lihat Surat&rdquo;.
+                            .join(' dan ')}{' '}
+                          sebelum pengajuan dapat dikirim.
                         </span>
                       </div>
                     )}
@@ -1221,8 +1228,14 @@ export default function StudentPengguguranPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md transition"
+                  disabled={
+                    submitting ||
+                    !signatureData ||
+                    !suratUtDaerah.trim() ||
+                    !suratKota.trim() ||
+                    !(suratMasaRegistrasi || activePeriode?.semester || '').trim()
+                  }
+                  className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>
