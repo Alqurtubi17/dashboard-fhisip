@@ -1430,7 +1430,7 @@ export default function PengguguranMataKuliahPage() {
 
           {/* Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[840px]">
+            <table className="w-full text-xs text-left">
               <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                 <tr>
                   <th className="pl-4 pr-2 py-3 w-10">
@@ -1442,27 +1442,26 @@ export default function PengguguranMataKuliahPage() {
                       aria-label="Pilih semua pengajuan"
                     />
                   </th>
-                  <th className="px-4 py-3">No. Pengajuan</th>
-                  <th className="px-4 py-3">Mahasiswa</th>
-                  <th className="px-4 py-3">Program Studi</th>
-                  <th className="px-4 py-3">Mata Kuliah</th>
-                  <th className="px-4 py-3">Kategori</th>
-                  <th className="px-4 py-3">Tanggal Diajukan</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-center">Aksi</th>
+                  <th className="px-3 py-3">No. Pengajuan</th>
+                  <th className="px-3 py-3">Mahasiswa</th>
+                  <th className="px-3 py-3">Program Studi</th>
+                  <th className="px-3 py-3">Mata Kuliah</th>
+                  <th className="px-3 py-3">Tanggal Diajukan</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-12 text-slate-400">
+                    <td colSpan={8} className="text-center py-12 text-slate-400">
                       <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-ut-navy" />
                       <span>Memuat data pengajuan...</span>
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-12 text-slate-400">
+                    <td colSpan={8} className="text-center py-12 text-slate-400">
                       <BookX className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                       <p className="font-semibold text-slate-600">Belum ada pengajuan pengguguran mata kuliah</p>
                       <p className="text-xs text-slate-400 mt-1">
@@ -1477,6 +1476,7 @@ export default function PengguguranMataKuliahPage() {
                       badgeBg: 'bg-slate-50 text-slate-700 border-slate-200',
                     }
                     const isChecked = selectedIds.includes(item.id)
+                    const subItems: any[] = Array.isArray(item.items) && item.items.length > 0 ? item.items : []
 
                     return (
                       <tr key={item.id} className={`transition ${isChecked ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}>
@@ -1489,46 +1489,60 @@ export default function PengguguranMataKuliahPage() {
                             aria-label={`Pilih ${item.nomorPengajuan}`}
                           />
                         </td>
-                        <td className="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
+                        <td className="px-3 py-3 font-bold text-slate-900 whitespace-nowrap">
                           <span className="inline-flex items-center gap-1.5">
                             <FileText className="w-3.5 h-3.5 text-ut-blue shrink-0" />
                             <span>{item.nomorPengajuan}</span>
                           </span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-slate-900 leading-snug">{cleanStudentName(item.namaMahasiswa)}</div>
                           <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
                         </td>
-                        <td className="px-4 py-3">
-                          <span className="font-semibold text-slate-800 block">{getProdiNameByCode(item.prodiCode)}</span>
+                        <td className="px-3 py-3">
+                          <span className="font-semibold text-slate-800 leading-snug block">{getProdiNameByCode(item.prodiCode)}</span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{item.namaMatkul}</div>
-                          <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          {item.kategoriMatkul === 'INTI' ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700">
-                              <XCircle className="w-3.5 h-3.5" />
-                              <span>Inti</span>
-                            </span>
+                        <td className="px-3 py-3 max-w-[260px]">
+                          {subItems.length > 0 ? (
+                            <div className="space-y-1">
+                              {subItems.slice(0, 3).map((it: any) => (
+                                <div key={it.id} className="text-slate-800 leading-snug">
+                                  <span className="font-bold text-slate-900">{it.kodeMatkul}</span>{' '}
+                                  <span className="text-slate-600">
+                                    &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                  </span>{' '}
+                                  <span className="text-[11px] text-slate-400 whitespace-nowrap">({it.sks} SKS)</span>
+                                </div>
+                              ))}
+                              {subItems.length > 3 && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDetailModal(item)}
+                                  className="text-[11px] font-semibold text-blue-700 hover:underline pt-0.5 inline-block"
+                                >
+                                  +{subItems.length - 3} mata kuliah lainnya (Lihat Detail)
+                                </button>
+                              )}
+                            </div>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Non-Inti</span>
-                            </span>
+                            <div className="text-slate-800 leading-snug">
+                              <span className="font-bold text-slate-900">{item.kodeMatkul}</span>{' '}
+                              <span className="text-slate-600">
+                                &ndash; {String(item.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                              </span>{' '}
+                              <span className="text-[11px] text-slate-400 whitespace-nowrap">({item.sks} SKS)</span>
+                            </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <td className="px-3 py-3 text-slate-600 max-w-[140px]">
+                          <span className="inline-flex items-start gap-1.5 leading-snug">
+                            <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
                             <span>{formatWIBDate(item.createdAt)}</span>
                           </span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="px-3 py-3 max-w-[145px]">
                           <span
-                            className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                            className={`inline-flex items-start gap-1.5 text-xs font-semibold leading-snug ${
                               item.status.includes('DITOLAK')
                                 ? 'text-rose-700'
                                 : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI'
@@ -1537,32 +1551,31 @@ export default function PengguguranMataKuliahPage() {
                             }`}
                           >
                             {item.status.includes('DITOLAK') ? (
-                              <XCircle className="w-3.5 h-3.5 shrink-0" />
+                              <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                             ) : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI' ? (
-                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                             ) : (
-                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                             )}
                             <span>{st.label}</span>
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => openDetailModal(item)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
+                              title="Lihat Detail Pengajuan"
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
                             >
-                              <Eye className="w-3.5 h-3.5 text-slate-500" />
-                              <span>Detail</span>
+                              <Eye className="w-4 h-4" />
                             </button>
                             {['DISETUJUI_AKADEMIK', 'DITOLAK_PRODI', 'DITOLAK_AKADEMIK'].includes(item.status) && (
                               <button
                                 onClick={() => handleArchiveConfirm(item)}
-                                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-amber-800 hover:bg-amber-50 hover:border-amber-200 text-xs font-semibold transition"
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-amber-800 hover:bg-amber-50 hover:border-amber-200 transition active:scale-95"
                                 title="Pindahkan ke Arsip"
                               >
-                                <Archive className="w-3.5 h-3.5" />
-                                <span>Arsipkan</span>
+                                <Archive className="w-4 h-4" />
                               </button>
                             )}
                           </div>
