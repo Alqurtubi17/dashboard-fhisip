@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import * as Icons from 'lucide-react'
 import { Plus, Trash2, Pencil, X, ChevronRight } from 'lucide-react'
+import { PageBanner } from '@/components/ui/page-banner'
 
 type Menu = {
   id: string
@@ -124,13 +125,17 @@ export default function MenusPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-800">Manajemen Menu</h1>
-          <p className="text-slate-500 text-sm">Atur struktur sidebar dan permission key yang mengontrol visibilitasnya</p>
-        </div>
-        <button onClick={() => openCreate()} className="btn-primary">
-          <Plus className="w-4 h-4 text-amber-400 stroke-[2.5]" />
+      <PageBanner
+        title="Manajemen Menu"
+        description="Atur susunan navigasi serta hak akses tampilan menu pada sistem administrasi FHISIP Universitas Terbuka."
+      />
+
+      <div className="flex justify-end">
+        <button
+          onClick={() => openCreate()}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold text-xs transition shadow-xs"
+        >
+          <Plus className="w-4 h-4" />
           <span>Tambah Menu Induk</span>
         </button>
       </div>
