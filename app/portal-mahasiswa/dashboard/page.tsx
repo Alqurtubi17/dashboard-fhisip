@@ -15,18 +15,19 @@ import {
   Loader2,
   AlertCircle,
   Layers,
-  Sparkles,
-  Info,
+  FileText,
 } from 'lucide-react'
 import { STATUS_MAP, formatWIBDate, formatWIBDateShort, cleanStudentName } from '@/lib/pengguguran-utils'
+import { StudentDetailModal } from '@/components/pengguguran/student-detail-modal'
 
 export default function StudentDashboardPage() {
   const [data, setData] = useState<any>(null)
   const [recentSubmissions, setRecentSubmissions] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [selectedItem, setSelectedItem] = useState<any>(null)
+  const [showDetailModal, setShowDetailModal] = useState(false)
 
-  useEffect(() => {
-    document.title = 'Dashboard | Portal Mahasiswa FHISIP'
+  const loadDashboard = () => {
     Promise.all([
       fetch('/api/mahasiswa/me').then((r) => r.json()),
       fetch('/api/mahasiswa/pengguguran?limit=5').then((r) => r.json()),
@@ -41,6 +42,11 @@ export default function StudentDashboardPage() {
       })
       .catch((err) => console.error('Dashboard load error:', err))
       .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    document.title = 'Dashboard | Portal Mahasiswa FHISIP'
+    loadDashboard()
   }, [])
 
   if (loading) {
@@ -238,31 +244,63 @@ export default function StudentDashboardPage() {
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                      <td className="px-4 py-3.5 font-mono font-bold text-slate-800">{item.nomorPengajuan}</td>
+                      <td className="px-4 py-3.5 font-bold text-[#002B49] whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedItem(item)
+                            setShowDetailModal(true)
+                          }}
+                          className="inline-flex items-center gap-1.5 hover:text-blue-700 transition"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <span>{item.nomorPengajuan}</span>
+                        </button>
+                      </td>
                       <td className="px-4 py-3.5">
                         <div className="font-bold text-slate-800">{item.kodeMatkul}</div>
                         <div className="text-[11px] text-slate-500 truncate max-w-[200px]">{item.namaMatkul}</div>
                         <span className="text-[10px] text-slate-400">{item.sks} SKS</span>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Non-Inti
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Non-Inti</span>
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-500">{formatWIBDate(item.createdAt)}</td>
-                      <td className="px-4 py-3.5">
-                        <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${st.badgeBg}`}>
-                          {st.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-center">
-                        <Link
-                          href={`/portal-mahasiswa/pengguguran/${item.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
+                      <td className="px-4 py-3.5 text-slate-500 whitespace-nowrap">{formatWIBDate(item.createdAt)}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                            item.status.includes('DITOLAK')
+                              ? 'text-rose-700'
+                              : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI'
+                              ? 'text-emerald-700'
+                              : 'text-amber-700'
+                          }`}
                         >
-                          <Eye className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Detail</span>
-                        </Link>
+                          {item.status.includes('DITOLAK') ? (
+                            <XCircle className="w-3.5 h-3.5" />
+                          ) : item.status === 'DISETUJUI_AKADEMIK' || item.status === 'DISETUJUI_PRODI' ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : (
+                            <Clock className="w-3.5 h-3.5" />
+                          )}
+                          <span>{st.label}</span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedItem(item)
+                            setShowDetailModal(true)
+                          }}
+                          title="Lihat Detail Pengajuan"
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
                       </td>
                     </tr>
                   )
@@ -272,6 +310,13 @@ export default function StudentDashboardPage() {
           </div>
         )}
       </div>
+
+      <StudentDetailModal
+        open={showDetailModal}
+        item={selectedItem}
+        onClose={() => setShowDetailModal(false)}
+        onUpdated={loadDashboard}
+      />
     </div>
   )
 }
