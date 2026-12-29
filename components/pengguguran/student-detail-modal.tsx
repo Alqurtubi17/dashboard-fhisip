@@ -466,7 +466,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
           subItems.length > 0
             ? subItems
                 .filter((it: any) => it.status !== 'DITOLAK_PRODI' && it.status !== 'DITOLAK_AKADEMIK')
-                .map((it: any) => ({ kodeMatkul: it.kodeMatkul, namaMatkul: it.namaMatkul, sks: it.sks }))
+                .map((it: any) => ({ kodeMatkul: it.kodeMatkul, namaMatkul: it.namaMatkul, sks: it.sks, grade: it.grade }))
             : isDitolakProdi || isDitolakAkademik
             ? []
             : [{ kodeMatkul: selectedItem.kodeMatkul, namaMatkul: selectedItem.namaMatkul, sks: selectedItem.sks }]

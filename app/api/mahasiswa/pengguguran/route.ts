@@ -7,6 +7,7 @@ import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { isGeneralUniversityCourse, resolveProdiInfo } from '@/lib/prodi-codes'
 import { ensureProdiPolicies } from '@/lib/prodi-policy'
 import { compressText, decompressText } from '@/lib/db-compress'
+import { AcademicApiService } from '@/lib/academic-api'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,8 +62,31 @@ export async function GET(req: NextRequest) {
       }),
     ])
 
-    const lightItems = items.map(({ signatureData: _sig, suratPermohonanUrl: _url, ...rest }) => ({
+    const hasMissingGrades = items.some((p) => p.items.some((it) => !it.grade))
+    let gradeMap = new Map<string, string>()
+    if (hasMissingGrades) {
+      try {
+        const curr = await AcademicApiService.getStudentCourses({
+          nim: student.nim,
+          prodiCode: student.prodiCode || 'FSIH',
+          kurikulum: student.kurikulum || '2024',
+        })
+        for (const c of curr.data || []) {
+          if (c.kode_mk && c.grade) {
+            gradeMap.set(c.kode_mk.split('(')[0].trim().toUpperCase(), c.grade)
+          }
+        }
+      } catch {
+        // ignore fallback failure
+      }
+    }
+
+    const lightItems = items.map(({ signatureData: _sig, suratPermohonanUrl: _url, items: subItems, ...rest }) => ({
       ...rest,
+      items: subItems.map((it) => ({
+        ...it,
+        grade: it.grade || gradeMap.get(it.kodeMatkul.split('(')[0].trim().toUpperCase()) || null,
+      })),
       signatureData: decompressText(_sig),
       hasSurat: Boolean(_url),
     }))
@@ -133,6 +157,7 @@ export async function POST(req: NextRequest) {
       namaMatkul?: string
       nama_mk?: string
       sks?: number
+      grade?: string
     }
 
     let inputCourses: CourseInput[] = []
@@ -308,7 +333,10 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      validatedCourses.push(course)
+      validatedCourses.push({
+        ...course,
+        grade: cInput.grade ? String(cInput.grade).trim() : null,
+      })
     }
 
     if (validatedCourses.length === 0) {
@@ -376,6 +404,7 @@ export async function POST(req: NextRequest) {
               kodeMatkul: course.kodeMatkul,
               namaMatkul: course.namaMatkul,
               sks: course.sks,
+              grade: course.grade || null,
               kategoriMatkul: course.kategori,
               status: 'MENUNGGU_VERIFIKASI_PRODI',
             })),

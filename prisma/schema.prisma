@@ -382,6 +382,7 @@ model PengajuanMatkulItem {
   kodeMatkul            String
   namaMatkul            String
   sks                   Int                  @default(3)
+  grade                 String?
   kategoriMatkul        MataKuliahKategori   @default(NON_INTI)
   status                StatusPengguguran    @default(MENUNGGU_VERIFIKASI_PRODI)
 

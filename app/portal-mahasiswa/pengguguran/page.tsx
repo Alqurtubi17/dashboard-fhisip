@@ -295,6 +295,7 @@ export default function StudentPengguguranPage() {
             kode_mk: c.kode_mk,
             nama_mk: c.nama_mk,
             sks: c.sks,
+            grade: c.grade,
           })),
           alasan: alasan.trim(),
           lampiranNama: lampiranNama.trim() || undefined,
