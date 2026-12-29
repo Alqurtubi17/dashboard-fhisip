@@ -147,6 +147,20 @@ type MataKuliahItem = {
   alreadyApplied?: boolean
 }
 
+const PENGGUGURAN_CACHE_TTL_MS = 2 * 60 * 1000
+const pengguguranTabCache = new Map<
+  string,
+  {
+    data: PengajuanItem[]
+    total: number
+    summary: any
+    activePeriode: any
+    currentUserRole: string
+    userProdiCode: string | null
+    ts: number
+  }
+>()
+
 export default function PengguguranMataKuliahPage() {
   const [mounted, setMounted] = useState(false)
   const tabBarRef = useRef<HTMLDivElement>(null)
@@ -343,9 +357,24 @@ export default function PengguguranMataKuliahPage() {
   }, [showDetailModal, showActionModal, showPeriodeModal, extendModal, archiveModal, actionSubmitting])
 
   // Fetch data
-  const fetchData = async () => {
+  const fetchData = async (force = false) => {
+    const cacheKey = `${activeTab}|${page}|${pageSize}|${searchQuery}|${selectedProdi}|${selectedStatus}|${selectedPeriodeId}`
+    const cached = pengguguranTabCache.get(cacheKey)
+    if (!force && cached && Date.now() - cached.ts < PENGGUGURAN_CACHE_TTL_MS) {
+      setItems(cached.data)
+      setSelectedIds([])
+      setTotalItems(cached.total)
+      setSummary(cached.summary)
+      setActivePeriode(cached.activePeriode)
+      setCurrentUserRole(cached.currentUserRole)
+      setUserProdiCode(cached.userProdiCode)
+      setLoading(false)
+      setInitialLoaded(true)
+      return
+    }
+
     try {
-      setLoading(true)
+      if (!initialLoaded) setLoading(true)
       const params = new URLSearchParams({
         page: String(page),
         limit: String(pageSize),
@@ -367,6 +396,15 @@ export default function PengguguranMataKuliahPage() {
         setActivePeriode(json.activePeriode)
         setCurrentUserRole(json.currentUserRole)
         setUserProdiCode(json.userProdiCode)
+        pengguguranTabCache.set(cacheKey, {
+          data: json.data,
+          total: json.meta.total,
+          summary: json.summary,
+          activePeriode: json.activePeriode,
+          currentUserRole: json.currentUserRole,
+          userProdiCode: json.userProdiCode,
+          ts: Date.now(),
+        })
       }
     } catch (err) {
       console.error('Failed to fetch pengguguran:', err)
@@ -618,7 +656,8 @@ export default function PengguguranMataKuliahPage() {
         return
       }
       showToast(json.message || 'Keputusan berhasil dibatalkan.', 'success')
-      fetchData()
+      pengguguranTabCache.clear()
+      fetchData(true)
       // Refresh detail modal state
       const detailRes = await fetch(`/api/akademik/pengguguran/${item.id}`, { cache: 'no-store' })
       if (detailRes.ok) {
@@ -720,7 +759,8 @@ export default function PengguguranMataKuliahPage() {
           : 'Keputusan Akademik berhasil disimpan.',
         'success'
       )
-      fetchData()
+      pengguguranTabCache.clear()
+      fetchData(true)
     } catch (err) {
       console.error('Action submit error:', err)
       showToast('Terjadi kesalahan koneksi ke server.', 'error')
@@ -872,7 +912,8 @@ export default function PengguguranMataKuliahPage() {
       showToast(json.message || 'Pengajuan terpilih berhasil diproses.', 'success')
       setBulkActionModal({ open: false, type: 'PRODI', decision: 'SETUJU', ids: [], notes: '', submitting: false })
       setSelectedIds([])
-      fetchData()
+      pengguguranTabCache.clear()
+      fetchData(true)
     } catch {
       showToast('Terjadi kesalahan koneksi saat memproses pengajuan.', 'error')
     } finally {
