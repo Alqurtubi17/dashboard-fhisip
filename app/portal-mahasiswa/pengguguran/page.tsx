@@ -42,6 +42,8 @@ export default function StudentPengguguranPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'INTI' | 'NON_INTI'>('ALL')
+  const [gradeFilter, setGradeFilter] = useState<string>('ALL')
+  const [sortBy, setSortBy] = useState<'CODE' | 'GRADE_ASC' | 'GRADE_DESC'>('CODE')
   const [activePeriode, setActivePeriode] = useState<any>(null)
   const [student, setStudent] = useState<any>(null)
   const [prodiPolicy, setProdiPolicy] = useState<{ prodiCode: string; prodiName: string; minSks: number; minIpk: number; maxSemIpk: number } | null>(null)
@@ -148,9 +150,54 @@ export default function StudentPengguguranPage() {
     loadCourses()
   }, [])
 
-  // Filter courses
+  const GRADE_WEIGHT: Record<string, number> = {
+    A: 4.0,
+    'A-': 3.7,
+    'B+': 3.3,
+    B: 3.0,
+    'B-': 2.7,
+    'C+': 2.3,
+    C: 2.0,
+    'C-': 1.7,
+    D: 1.0,
+    E: 0.0,
+  }
+
+  const normalizeGrade = (g?: string | null) => {
+    const val = String(g || '').trim().toUpperCase()
+    if (!val || val === '-' || val === '**' || val === 'BL') return ''
+    return val
+  }
+
+  const gradeStats = useMemo(() => {
+    const counts = new Map<string, number>()
+    let lowCount = 0 // <= C (C, C-, D, E)
+    let bMinusBelowCount = 0 // <= B- (B-, C+, C, C-, D, E)
+
+    for (const c of courses) {
+      const g = normalizeGrade(c.grade)
+      if (!g) continue
+      counts.set(g, (counts.get(g) || 0) + 1)
+      const w = GRADE_WEIGHT[g]
+      if (typeof w === 'number') {
+        if (w <= 2.0) lowCount++
+        if (w <= 2.7) bMinusBelowCount++
+      }
+    }
+
+    const orderedGrades = Array.from(counts.entries()).sort((a, b) => {
+      const wa = GRADE_WEIGHT[a[0]] ?? -1
+      const wb = GRADE_WEIGHT[b[0]] ?? -1
+      if (wa !== wb) return wb - wa
+      return a[0].localeCompare(b[0])
+    })
+
+    return { orderedGrades, lowCount, bMinusBelowCount }
+  }, [courses])
+
+  // Filter & sort courses
   const filteredCourses = useMemo(() => {
-    return courses.filter((c) => {
+    const list = courses.filter((c) => {
       const matchSearch =
         c.kode_mk.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.nama_mk.toLowerCase().includes(searchQuery.toLowerCase())
@@ -158,9 +205,35 @@ export default function StudentPengguguranPage() {
       const matchCategory =
         categoryFilter === 'ALL' || c.kategori_mk === categoryFilter
 
-      return matchSearch && matchCategory
+      const g = normalizeGrade(c.grade)
+      const w = g ? GRADE_WEIGHT[g] : undefined
+      let matchGrade = true
+      if (gradeFilter === 'LOW_GRADES') {
+        matchGrade = typeof w === 'number' && w <= 2.0
+      } else if (gradeFilter === 'B_MINUS_BELOW') {
+        matchGrade = typeof w === 'number' && w <= 2.7
+      } else if (gradeFilter !== 'ALL') {
+        matchGrade = g === gradeFilter
+      }
+
+      return matchSearch && matchCategory && matchGrade
     })
-  }, [courses, searchQuery, categoryFilter])
+
+    if (sortBy === 'CODE') return list
+
+    return [...list].sort((a, b) => {
+      const ga = normalizeGrade(a.grade)
+      const gb = normalizeGrade(b.grade)
+      const wa = ga && typeof GRADE_WEIGHT[ga] === 'number' ? GRADE_WEIGHT[ga] : -1
+      const wb = gb && typeof GRADE_WEIGHT[gb] === 'number' ? GRADE_WEIGHT[gb] : -1
+
+      if (wa === -1 && wb === -1) return a.kode_mk.localeCompare(b.kode_mk)
+      if (wa === -1) return 1
+      if (wb === -1) return -1
+      if (wa !== wb) return sortBy === 'GRADE_ASC' ? wa - wb : wb - wa
+      return a.kode_mk.localeCompare(b.kode_mk)
+    })
+  }, [courses, searchQuery, categoryFilter, gradeFilter, sortBy])
 
   // Paginated courses for the current view
   const paginatedCourses = useMemo(() => {
@@ -535,35 +608,144 @@ export default function StudentPengguguranPage() {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative flex-1 w-full sm:max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Cari kode atau nama mata kuliah..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setCurrentPage(1)
-            }}
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-sm space-y-3">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="relative flex-1 w-full sm:max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Cari kode atau nama mata kuliah..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setCurrentPage(1)
+              }}
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select
+              value={categoryFilter}
+              onChange={(e: any) => {
+                setCategoryFilter(e.target.value)
+                setCurrentPage(1)
+              }}
+              className="flex-1 sm:flex-initial px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">Semua Kategori ({courses.length})</option>
+              <option value="NON_INTI">Hanya Non-Inti (Dapat Diajukan)</option>
+              <option value="INTI">Hanya Inti (Tidak Dapat Digugurkan)</option>
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e: any) => {
+                setSortBy(e.target.value)
+                setCurrentPage(1)
+              }}
+              className="flex-1 sm:flex-initial px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="CODE">Urutkan: Kode MK</option>
+              <option value="GRADE_ASC">Nilai Terendah Dulu</option>
+              <option value="GRADE_DESC">Nilai Tertinggi Dulu</option>
+            </select>
+
+            {(searchQuery || categoryFilter !== 'ALL' || gradeFilter !== 'ALL' || sortBy !== 'CODE') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('')
+                  setCategoryFilter('ALL')
+                  setGradeFilter('ALL')
+                  setSortBy('CODE')
+                  setCurrentPage(1)
+                }}
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap"
+              >
+                Reset
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <select
-            value={categoryFilter}
-            onChange={(e: any) => {
-              setCategoryFilter(e.target.value)
-              setCurrentPage(1)
-            }}
-            className="w-full sm:w-auto px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="ALL">Semua Kategori ({courses.length})</option>
-            <option value="NON_INTI">Hanya Non-Inti (Dapat Diajukan)</option>
-            <option value="INTI">Hanya Inti (Tidak Dapat Digugurkan)</option>
-          </select>
-        </div>
+        {/* Smart Filter Nilai */}
+        {gradeStats.orderedGrades.length > 0 && (
+          <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 mr-1">
+              <Filter className="w-3 h-3" />
+              Filter Nilai:
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setGradeFilter('ALL')
+                setCurrentPage(1)
+              }}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                gradeFilter === 'ALL'
+                  ? 'bg-[#002B49] text-white border-[#002B49]'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Semua Nilai
+            </button>
+
+            {gradeStats.lowCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGradeFilter('LOW_GRADES')
+                  setCurrentPage(1)
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                  gradeFilter === 'LOW_GRADES'
+                    ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                    : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                }`}
+              >
+                Perlu Perbaikan IPK (&le; C) &bull; {gradeStats.lowCount}
+              </button>
+            )}
+
+            {gradeStats.bMinusBelowCount > gradeStats.lowCount && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGradeFilter('B_MINUS_BELOW')
+                  setCurrentPage(1)
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                  gradeFilter === 'B_MINUS_BELOW'
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                }`}
+              >
+                Nilai &le; B- &bull; {gradeStats.bMinusBelowCount}
+              </button>
+            )}
+
+            <span className="text-slate-300 mx-0.5 hidden sm:inline">|</span>
+
+            {gradeStats.orderedGrades.map(([grade, count]) => (
+              <button
+                key={grade}
+                type="button"
+                onClick={() => {
+                  setGradeFilter(gradeFilter === grade ? 'ALL' : grade)
+                  setCurrentPage(1)
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                  gradeFilter === grade
+                    ? 'bg-slate-800 text-white border-slate-800'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {grade} <span className="opacity-70">({count})</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Courses Table */}
