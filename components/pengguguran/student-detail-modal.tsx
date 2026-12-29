@@ -186,36 +186,43 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70 shrink-0">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-                  <span className="font-bold text-[#002B49]">No. {selectedItem.nomorPengajuan}</span>
-                  <span className="text-slate-300">&bull;</span>
-                  <span
-                    className={`inline-flex items-center gap-1 font-semibold ${
-                      isDisetujuiAkademik
-                        ? 'text-emerald-700'
-                        : isDitolakProdi || isDitolakAkademik
-                        ? 'text-rose-700'
-                        : 'text-amber-700'
-                    }`}
-                  >
-                    {isDisetujuiAkademik ? (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    ) : isDitolakProdi || isDitolakAkademik ? (
-                      <XCircle className="w-3.5 h-3.5" />
-                    ) : (
-                      <Clock className="w-3.5 h-3.5" />
-                    )}
-                    <span>{st.label}</span>
-                  </span>
+            <div className="px-5 py-4 bg-gradient-to-r from-[#00223A] via-[#002B49] to-[#013B63] text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-amber-300 shrink-0">
+                  <FileText className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-slate-900 text-base mt-0.5">Detail Pengajuan Pengguguran</h3>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-white text-base leading-tight truncate">
+                    Detail Pengajuan Pengguguran
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs mt-1">
+                    <span className="font-semibold text-amber-300">No. {selectedItem.nomorPengajuan}</span>
+                    <span className="text-white/30">&bull;</span>
+                    <span
+                      className={`inline-flex items-center gap-1 font-semibold ${
+                        isDisetujuiAkademik
+                          ? 'text-emerald-300'
+                          : isDitolakProdi || isDitolakAkademik
+                          ? 'text-rose-300'
+                          : 'text-amber-200'
+                      }`}
+                    >
+                      {isDisetujuiAkademik ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      ) : isDitolakProdi || isDitolakAkademik ? (
+                        <XCircle className="w-3.5 h-3.5" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5" />
+                      )}
+                      <span>{st.label}</span>
+                    </span>
+                  </div>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition shrink-0"
+                className="p-2 rounded-xl hover:bg-white/10 text-white/70 hover:text-white transition shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
