@@ -54,9 +54,17 @@ export async function GET(req: NextRequest) {
       isArchived: isArchiveView,
     }
 
+    const kaprodiProdiInfo = isKaprodi && user.prodiCode ? resolveProdiInfo(user.prodiCode) : null
+    const kaprodiProdiCodes =
+      isKaprodi && user.prodiCode
+        ? kaprodiProdiInfo
+          ? [kaprodiProdiInfo.officialCode, kaprodiProdiInfo.legacyCode, ...kaprodiProdiInfo.srsCodes]
+          : [user.prodiCode]
+        : null
+
     // If Kaprodi is tied to a specific prodiCode and no specific filter passed, default to their prodi
-    if (isKaprodi && user.prodiCode) {
-      where.prodiCode = user.prodiCode
+    if (kaprodiProdiCodes) {
+      where.prodiCode = { in: kaprodiProdiCodes }
     } else if (prodi && prodi !== 'ALL') {
       const pInfo = resolveProdiInfo(prodi)
       if (pInfo) {
@@ -90,7 +98,7 @@ export async function GET(req: NextRequest) {
     }
 
     const scopingFilter: any = {
-      ...(isKaprodi && user.prodiCode ? { prodiCode: user.prodiCode } : {}),
+      ...(kaprodiProdiCodes ? { prodiCode: { in: kaprodiProdiCodes } } : {}),
       ...(!isSuperAdmin && !isAkademik && !isKaprodi ? { pengajuId: user.id } : {}),
       ...(periodeId && periodeId !== 'ALL' ? { periodeId } : {}),
     }
@@ -439,7 +447,10 @@ export async function PATCH(req: NextRequest) {
         isArchived: false,
       }
       if (isKaprodi && user.prodiCode) {
-        whereCondition.prodiCode = user.prodiCode
+        const pInfo = resolveProdiInfo(user.prodiCode)
+        whereCondition.prodiCode = pInfo
+          ? { in: [pInfo.officialCode, pInfo.legacyCode, ...pInfo.srsCodes] }
+          : user.prodiCode
       }
       if (periodeId && periodeId !== 'ALL') {
         whereCondition.periodeId = periodeId
@@ -636,11 +647,19 @@ export async function PATCH(req: NextRequest) {
         )
       }
 
+      const kaprodiPInfo = isKaprodi && user.prodiCode ? resolveProdiInfo(user.prodiCode) : null
+      const kaprodiCodes =
+        isKaprodi && user.prodiCode
+          ? kaprodiPInfo
+            ? [kaprodiPInfo.officialCode, kaprodiPInfo.legacyCode, ...kaprodiPInfo.srsCodes]
+            : [user.prodiCode]
+          : null
+
       const candidates = await prisma.pengajuanPengguguran.findMany({
         where: {
           id: { in: ids },
           status: 'MENUNGGU_VERIFIKASI_PRODI',
-          ...(isKaprodi && user.prodiCode ? { prodiCode: user.prodiCode } : {}),
+          ...(kaprodiCodes ? { prodiCode: { in: kaprodiCodes } } : {}),
         },
         include: { periode: true },
       })

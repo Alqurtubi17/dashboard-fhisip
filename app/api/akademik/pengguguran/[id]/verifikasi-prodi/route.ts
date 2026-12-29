@@ -5,6 +5,7 @@ import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { computeParentStatus } from '@/lib/pengguguran-status'
+import { resolveProdiInfo } from '@/lib/prodi-codes'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -87,13 +88,17 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     }
 
     // Validasi Otoritas Prodi: Kaprodi tidak boleh memverifikasi prodi lain
-    if (user.role.slug === 'kaprodi' && user.prodiCode && user.prodiCode !== pengajuan.prodiCode) {
-      return NextResponse.json(
-        {
-          error: `Anda ditugaskan pada Prodi ${user.prodiCode} dan tidak memiliki kewenangan memverifikasi pengajuan untuk Prodi ${pengajuan.prodiCode}.`,
-        },
-        { status: 403 }
-      )
+    if (user.role.slug === 'kaprodi' && user.prodiCode) {
+      const userProdi = resolveProdiInfo(user.prodiCode)?.officialCode || user.prodiCode.toUpperCase()
+      const itemProdi = resolveProdiInfo(pengajuan.prodiCode)?.officialCode || pengajuan.prodiCode.toUpperCase()
+      if (userProdi !== itemProdi) {
+        return NextResponse.json(
+          {
+            error: `Anda ditugaskan pada Prodi ${user.prodiCode} dan tidak memiliki kewenangan memverifikasi pengajuan untuk Prodi ${pengajuan.prodiCode}.`,
+          },
+          { status: 403 }
+        )
+      }
     }
 
     // Validasi Periode Verifikasi Prodi

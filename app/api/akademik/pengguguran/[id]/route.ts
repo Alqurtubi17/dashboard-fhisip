@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { decompressText } from '@/lib/db-compress'
 import { enrichPengajuanItemsWithGrades } from '@/lib/pengguguran-grades'
+import { resolveProdiInfo } from '@/lib/prodi-codes'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -59,8 +60,12 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     const isKaprodi = user.role.slug === 'kaprodi'
 
     if (!isSuperAdmin && !isAkademik) {
-      if (isKaprodi && user.prodiCode && user.prodiCode !== pengajuan.prodiCode) {
-        return NextResponse.json({ error: 'Anda tidak memiliki hak akses pada pengajuan prodi ini' }, { status: 403 })
+      if (isKaprodi && user.prodiCode) {
+        const userProdi = resolveProdiInfo(user.prodiCode)?.officialCode || user.prodiCode.toUpperCase()
+        const itemProdi = resolveProdiInfo(pengajuan.prodiCode)?.officialCode || pengajuan.prodiCode.toUpperCase()
+        if (userProdi !== itemProdi) {
+          return NextResponse.json({ error: 'Anda tidak memiliki hak akses pada pengajuan prodi ini' }, { status: 403 })
+        }
       }
       if (!isKaprodi && pengajuan.pengajuId !== user.id) {
         return NextResponse.json({ error: 'Forbidden: Anda tidak berwenang melihat pengajuan ini' }, { status: 403 })

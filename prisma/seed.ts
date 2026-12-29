@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 import fhisipPrediksiData from '../data/fhisip-prediksi-kelas.json'
+import { OFFICIAL_PRODI_LIST } from '../lib/prodi-codes'
 
 const prisma = new PrismaClient()
 
@@ -157,6 +158,28 @@ async function main() {
         email: u.email,
         password: hash,
         roleId: u.roleId,
+      },
+    })
+  }
+
+  // 4b. Seed 9 Akun Kaprodi per Program Studi FHISIP
+  const prodiHash = await bcrypt.hash('Prodi123!', 10)
+  for (const prodi of OFFICIAL_PRODI_LIST) {
+    const email = `kaprodi.${prodi.officialCode.toLowerCase()}@kampus.ac.id`
+    const name = `Kaprodi ${prodi.name}`
+    await prisma.user.upsert({
+      where: { email },
+      update: {
+        name,
+        roleId: roleRecords['kaprodi'],
+        prodiCode: prodi.officialCode,
+      },
+      create: {
+        name,
+        email,
+        password: prodiHash,
+        roleId: roleRecords['kaprodi'],
+        prodiCode: prodi.officialCode,
       },
     })
   }
