@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import {
   BookX,
@@ -148,6 +148,7 @@ type MataKuliahItem = {
 
 export default function PengguguranMataKuliahPage() {
   const [mounted, setMounted] = useState(false)
+  const tabBarRef = useRef<HTMLDivElement>(null)
 
   // Navigation tabs: 'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'arsip' | 'periode-master'
   const [activeTab, setActiveTab] = useState<'semua' | 'verifikasi-prodi' | 'keputusan-akademik' | 'arsip' | 'periode-master'>('semua')
@@ -378,6 +379,9 @@ export default function PengguguranMataKuliahPage() {
     setActiveTab(newTab)
     setSelectedIds([])
     setPage(1)
+    requestAnimationFrame(() => {
+      tabBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
   }
 
   // Load periodes list
@@ -1202,7 +1206,10 @@ export default function PengguguranMataKuliahPage() {
       </div>
 
       {/* 4. Nav Tabs (Desain satu sistem bar yang rapi dan seragam) */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl">
+      <div
+        ref={tabBarRef}
+        className="scroll-mt-20 flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl"
+      >
         <button
           onClick={() => handleTabChange('semua')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
