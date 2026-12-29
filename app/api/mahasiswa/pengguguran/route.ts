@@ -6,7 +6,7 @@ import { createAuditLog } from '@/lib/audit'
 import { evaluatePeriodTimeline } from '@/lib/pengguguran-utils'
 import { isGeneralUniversityCourse, resolveProdiInfo } from '@/lib/prodi-codes'
 import { ensureProdiPolicies } from '@/lib/prodi-policy'
-import { compressText } from '@/lib/db-compress'
+import { compressText, decompressText } from '@/lib/db-compress'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,6 +63,7 @@ export async function GET(req: NextRequest) {
 
     const lightItems = items.map(({ signatureData: _sig, suratPermohonanUrl: _url, ...rest }) => ({
       ...rest,
+      signatureData: decompressText(_sig),
       hasSurat: Boolean(_url),
     }))
 

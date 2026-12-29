@@ -29,7 +29,6 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
   const [selectedItem, setSelectedItem] = useState<any>(initialItem)
-  const [detailLoading, setDetailLoading] = useState(false)
   const [showTemplateModal, setShowTemplateModal] = useState(false)
   const [showWithdrawModal, setShowWithdrawModal] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
@@ -51,7 +50,6 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
 
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 8000)
-    setDetailLoading(true)
 
     fetch(`/api/mahasiswa/pengguguran/${initialItem.id}`, {
       cache: 'no-store',
@@ -68,14 +66,13 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
       .catch(() => {})
       .finally(() => {
         clearTimeout(timer)
-        setDetailLoading(false)
       })
 
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [open, initialItem])
+  }, [open, initialItem?.id])
 
   if (!mounted || !open || !selectedItem) return null
 
@@ -415,11 +412,10 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                     <button
                       type="button"
                       onClick={() => setShowTemplateModal(true)}
-                      disabled={detailLoading}
-                      className="h-9 w-full inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold transition disabled:opacity-60"
+                      className="h-9 w-full inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold transition"
                     >
-                      {detailLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
-                      <span>{detailLoading ? 'Menyiapkan Surat...' : 'Lihat Surat Permohonan'}</span>
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Lihat Surat Permohonan</span>
                     </button>
                   </div>
                 </div>
@@ -525,3 +521,4 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
     </>
   )
 }
+
