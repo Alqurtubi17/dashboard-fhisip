@@ -182,11 +182,11 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
           onClick={onClose}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200 my-auto max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150"
+            className="bg-white rounded-3xl shadow-2xl max-w-6xl w-full overflow-hidden border border-slate-200 my-auto max-h-[95vh] flex flex-col animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70 shrink-0">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70 shrink-0">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                   <span className="font-bold text-[#002B49]">No. {selectedItem.nomorPengajuan}</span>
@@ -222,7 +222,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
             </div>
 
             {/* Body */}
-            <div className="p-5 sm:p-6 space-y-5 overflow-y-auto text-xs">
+            <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto text-xs">
               {notice && (
                 <div
                   className={`p-3.5 rounded-2xl border font-semibold flex items-center gap-2 ${
@@ -241,7 +241,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
               )}
 
               {/* Proses Persetujuan */}
-              <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+              <div className="bg-slate-50/80 border border-slate-200 rounded-2xl px-4 py-3 space-y-2.5">
                 <p className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Proses Persetujuan</p>
                 <div className="grid grid-cols-4 gap-2 text-center">
                   <div className="space-y-1">
@@ -399,26 +399,28 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                   )}
                 </div>
 
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
+                <div className="lg:col-span-5 space-y-3">
+                  <div className="p-3.5 rounded-2xl border border-slate-200 space-y-1.5">
                     <span className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block">
                       Informasi Pengajuan
                     </span>
-                    <div>
-                      <span className="text-slate-400 block text-[11px]">Periode Akademik</span>
-                      <span className="font-semibold text-slate-800">{selectedItem.periode?.nama || '-'}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block text-[11px]">Tanggal Diajukan</span>
-                      <span className="font-semibold text-slate-800">{formatWIBDate(selectedItem.createdAt)}</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Periode Akademik</span>
+                        <span className="font-semibold text-slate-800">{selectedItem.periode?.nama || '-'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[11px]">Tanggal Diajukan</span>
+                        <span className="font-semibold text-slate-800">{formatWIBDate(selectedItem.createdAt)}</span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
+                  <div className="p-3.5 rounded-2xl border border-slate-200 space-y-1.5">
                     <span className="font-bold text-slate-500 text-[11px] uppercase tracking-wider block">
                       Alasan Pengguguran
                     </span>
-                    <p className="text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100 leading-relaxed">
+                    <p className="text-slate-700 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100 leading-relaxed">
                       {selectedItem.alasan}
                     </p>
                     {selectedItem.lampiranNama && (
@@ -428,7 +430,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                     )}
                   </div>
 
-                  <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+                  <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
                     <span className="font-bold text-slate-600 text-[11px] uppercase tracking-wider block">
                       Dokumen Permohonan
                     </span>
@@ -446,7 +448,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div>
                 {isMenungguProdi && (
                   <button
