@@ -59,6 +59,18 @@ type StudentAccount = {
   pengajuanCount: number
 }
 
+const USERS_CACHE_TTL_MS = 5 * 60 * 1000
+let staffUsersCache: { users: User[]; roles: RoleOption[]; ts: number } | null = null
+const studentAccountsCache = new Map<
+  string,
+  {
+    data: StudentAccount[]
+    total: number
+    summary: { totalRegistered: number; totalVerified: number; totalUnverified: number }
+    ts: number
+  }
+>()
+
 const userSchema = z.object({
   name: z.string().min(2, 'Nama minimal 2 karakter'),
   email: z.string().email('Email tidak valid'),
@@ -127,15 +139,36 @@ export default function UsersPage() {
     formState: { errors, isSubmitting },
   } = useForm<UserForm>({ resolver: zodResolver(userSchema) })
 
-  const loadData = async () => {
+  const loadData = async (force = false) => {
+    if (!force && staffUsersCache && Date.now() - staffUsersCache.ts < USERS_CACHE_TTL_MS) {
+      setUsers(staffUsersCache.users)
+      setRoles(staffUsersCache.roles)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     const [resUsers, resRoles] = await Promise.all([fetch('/api/users'), fetch('/api/roles')])
-    if (resUsers.ok) setUsers(await resUsers.json())
-    if (resRoles.ok) setRoles(await resRoles.json())
+    const nextUsers = resUsers.ok ? await resUsers.json() : users
+    const nextRoles = resRoles.ok ? await resRoles.json() : roles
+    if (resUsers.ok) setUsers(nextUsers)
+    if (resRoles.ok) setRoles(nextRoles)
+    if (resUsers.ok && resRoles.ok) {
+      staffUsersCache = { users: nextUsers, roles: nextRoles, ts: Date.now() }
+    }
     setLoading(false)
   }
 
-  const loadStudentAccounts = async () => {
+  const loadStudentAccounts = async (force = false) => {
+    const queryKey = `${studentPage}|${studentPageSize}|${debouncedStudentSearch}|${studentScope}|${studentVerifiedFilter}`
+    const cached = studentAccountsCache.get(queryKey)
+    if (!force && cached && Date.now() - cached.ts < USERS_CACHE_TTL_MS) {
+      setStudentAccounts(cached.data)
+      setStudentTotal(cached.total)
+      setStudentSummary(cached.summary)
+      setStudentLoading(false)
+      return
+    }
+
     try {
       setStudentLoading(true)
       const params = new URLSearchParams({
@@ -151,6 +184,12 @@ export default function UsersPage() {
         setStudentAccounts(json.data)
         setStudentTotal(json.meta.total)
         setStudentSummary(json.summary)
+        studentAccountsCache.set(queryKey, {
+          data: json.data,
+          total: json.meta.total,
+          summary: json.summary,
+          ts: Date.now(),
+        })
       }
     } catch (err) {
       console.error('Error loading student accounts:', err)
@@ -213,7 +252,8 @@ export default function UsersPage() {
       return
     }
     setModalOpen(false)
-    loadData()
+    staffUsersCache = null
+    loadData(true)
   }
 
   const confirmDelete = async () => {
@@ -224,7 +264,8 @@ export default function UsersPage() {
       alert(json.error ?? 'Gagal menghapus pengguna')
     }
     setDeleteTarget(null)
-    loadData()
+    staffUsersCache = null
+    loadData(true)
   }
 
   const openCreateStudent = () => {
@@ -291,7 +332,8 @@ export default function UsersPage() {
 
       setStudentModalOpen(false)
       showToast(json.message || 'Akun mahasiswa berhasil disimpan.', 'success')
-      loadStudentAccounts()
+      studentAccountsCache.clear()
+      loadStudentAccounts(true)
     } catch {
       setStudentFormError('Terjadi kesalahan koneksi ke server.')
     } finally {
@@ -311,7 +353,8 @@ export default function UsersPage() {
         showToast(json.error || 'Gagal menghapus akun mahasiswa', 'error')
       } else {
         showToast(json.message || 'Akun mahasiswa berhasil dihapus.', 'success')
-        loadStudentAccounts()
+        studentAccountsCache.clear()
+        loadStudentAccounts(true)
       }
     } catch {
       showToast('Gagal menghubungi server.', 'error')
@@ -368,9 +411,6 @@ export default function UsersPage() {
         >
           <UserCog className="w-4 h-4 text-slate-600" />
           <span>Pengguna Sistem (Staff &amp; Prodi)</span>
-          <span className="px-1.5 py-0.2 rounded-md bg-slate-100 text-[10px] font-bold text-slate-700">
-            {users.length}
-          </span>
         </button>
 
         <button
@@ -383,11 +423,6 @@ export default function UsersPage() {
         >
           <GraduationCap className="w-4 h-4 text-blue-600" />
           <span>Akun Portal Mahasiswa</span>
-          {studentSummary.totalRegistered > 0 && (
-            <span className="px-1.5 py-0.2 rounded-md bg-blue-50 text-[10px] font-bold text-blue-800 border border-blue-200">
-              {studentSummary.totalRegistered}
-            </span>
-          )}
         </button>
       </div>
 
@@ -591,7 +626,7 @@ export default function UsersPage() {
             </div>
 
             <button
-              onClick={loadStudentAccounts}
+              onClick={() => loadStudentAccounts(true)}
               className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition self-end sm:self-auto"
               title="Muat ulang data akun mahasiswa"
             >
