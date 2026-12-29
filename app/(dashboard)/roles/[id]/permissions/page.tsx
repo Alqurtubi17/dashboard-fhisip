@@ -116,8 +116,32 @@ export default function RolePermissionsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
-        Memuat data hak akses role...
+      <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-pulse">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-slate-200/80" />
+          <div className="space-y-2">
+            <div className="h-6 w-64 rounded-lg bg-slate-200/80" />
+            <div className="h-3.5 w-80 rounded-md bg-slate-100" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-2xs"
+            >
+              <div className="flex items-center justify-between">
+                <div className="h-4 w-36 rounded bg-slate-200/80" />
+                <div className="h-5 w-16 rounded-full bg-slate-100" />
+              </div>
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                <div className="h-8 w-full rounded-xl bg-slate-100" />
+                <div className="h-8 w-full rounded-xl bg-slate-100" />
+                <div className="h-8 w-3/4 rounded-xl bg-slate-100" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
