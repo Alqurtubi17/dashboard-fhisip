@@ -89,7 +89,27 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
   const approvedSubItems = subItems.filter(
     (it) => it.status !== 'DITOLAK_PRODI' && it.status !== 'DITOLAK_AKADEMIK'
   )
-  const canResubmit = rejectedSubItems.length > 0 && approvedSubItems.length > 0
+  const riwayatList: any[] = Array.isArray(selectedItem.riwayat) ? selectedItem.riwayat : []
+  const latestResubmitTime = riwayatList.reduce((max, r) => {
+    if (r?.action === 'AJUKAN_KEMBALI') {
+      const t = new Date(r.createdAt).getTime() || 0
+      return Math.max(max, t)
+    }
+    return max
+  }, 0)
+  const latestRejectTime = riwayatList.reduce((max, r) => {
+    if (
+      String(r?.action || '').includes('TOLAK') ||
+      r?.statusAkhir === 'DITOLAK_PRODI' ||
+      r?.statusAkhir === 'DITOLAK_AKADEMIK'
+    ) {
+      const t = new Date(r.createdAt).getTime() || 0
+      return Math.max(max, t)
+    }
+    return max
+  }, 0)
+  const alreadyResubmitted = latestResubmitTime > 0 && latestResubmitTime >= latestRejectTime
+  const canResubmit = rejectedSubItems.length > 0 && approvedSubItems.length > 0 && !alreadyResubmitted
 
   const handleWithdraw = async () => {
     try {

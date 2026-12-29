@@ -211,7 +211,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
             },
           })
 
-          return res
+          const riwayatList = await tx.riwayatPengguguran.findMany({
+            where: { pengajuanId: id },
+            orderBy: { createdAt: 'asc' },
+          })
+
+          return { ...res, riwayat: riwayatList }
         } else {
           throw new Error('Tidak ada mata kuliah yang disetujui untuk diajukan kembali.')
         }
