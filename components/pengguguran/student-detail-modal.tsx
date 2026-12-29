@@ -86,7 +86,10 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
   const rejectedSubItems = subItems.filter(
     (it) => it.status === 'DITOLAK_PRODI' || it.status === 'DITOLAK_AKADEMIK'
   )
-  const canResubmit = rejectedSubItems.length > 0 || isDitolakProdi || isDitolakAkademik
+  const approvedSubItems = subItems.filter(
+    (it) => it.status !== 'DITOLAK_PRODI' && it.status !== 'DITOLAK_AKADEMIK'
+  )
+  const canResubmit = rejectedSubItems.length > 0 && approvedSubItems.length > 0
 
   const handleWithdraw = async () => {
     try {
@@ -341,14 +344,14 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                       <div className="flex items-start gap-2">
                         <RotateCw className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                         <div>
-                          <h4 className="font-bold text-amber-950 text-sm">Ajukan Kembali Mata Kuliah yang Ditolak</h4>
+                          <h4 className="font-bold text-amber-950 text-sm">Ajukan Kembali Surat Permohonan</h4>
                           <p className="text-amber-800 mt-0.5">
-                            Perbarui alasan bila perlu dan bubuhkan kembali tanda tangan digital untuk ditinjau Program Studi.
+                            Sebagian mata kuliah ditolak. Bubuhkan kembali tanda tangan pada surat permohonan yang hanya memuat mata kuliah disetujui ({approvedSubItems.map((it) => it.kodeMatkul).join(', ')}).
                           </p>
                         </div>
                       </div>
                       <div>
-                        <label className="block font-semibold text-slate-700 mb-1">Alasan Pengajuan Ulang *</label>
+                        <label className="block font-semibold text-slate-700 mb-1">Alasan Pengguguran *</label>
                         <textarea
                           rows={2}
                           required
@@ -360,7 +363,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                       <SignaturePad
                         value={resubmitSignature}
                         onChange={setResubmitSignature}
-                        label="Tanda Tangan Digital Mahasiswa *"
+                        label="Tanda Tangan Mahasiswa *"
                       />
                       <div className="flex justify-end">
                         <button
@@ -369,7 +372,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                           className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold transition"
                         >
                           {resubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                          <span>Ajukan Kembali</span>
+                          <span>Kirim Ulang Surat Permohonan</span>
                         </button>
                       </div>
                     </form>

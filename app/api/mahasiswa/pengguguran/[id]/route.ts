@@ -156,7 +156,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (body.action === 'resubmit') {
       if (!body.signatureData || String(body.signatureData).trim().length < 20) {
         return NextResponse.json(
-          { error: 'Tanda tangan digital wajib dibubuhkan kembali untuk mengajukan ulang mata kuliah yang ditolak.' },
+          { error: 'Tanda tangan wajib dibubuhkan kembali untuk mengajukan ulang surat permohonan.' },
           { status: 400 }
         )
       }
@@ -165,45 +165,39 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       }
 
       const rejectedStatuses = ['DITOLAK_PRODI', 'DITOLAK_AKADEMIK']
-      const targetItemIds: string[] = Array.isArray(body.itemIds) ? body.itemIds : []
 
       const updated = await prisma.$transaction(async (tx) => {
         if (pengajuan.items.length > 0) {
-          const itemsToReset = pengajuan.items.filter(
-            (it) =>
-              rejectedStatuses.includes(it.status) &&
-              (targetItemIds.length === 0 || targetItemIds.includes(it.id))
-          )
+          const rejectedItems = pengajuan.items.filter((it) => rejectedStatuses.includes(it.status))
+          const approvedItems = pengajuan.items.filter((it) => !rejectedStatuses.includes(it.status))
 
-          if (itemsToReset.length === 0) {
-            throw new Error('Tidak ada mata kuliah berstatus ditolak yang dapat diajukan kembali.')
+          if (rejectedItems.length === 0) {
+            throw new Error('Tidak ada mata kuliah yang ditolak pada pengajuan ini.')
+          }
+          if (approvedItems.length === 0) {
+            throw new Error('Tidak ada mata kuliah yang disetujui untuk diajukan kembali pada surat permohonan.')
           }
 
-          await tx.pengajuanMatkulItem.updateMany({
-            where: { id: { in: itemsToReset.map((i) => i.id) } },
-            data: {
-              status: 'MENUNGGU_VERIFIKASI_PRODI',
-              verifikatorProdiId: null,
-              verifikatorProdiName: null,
-              verifikasiProdiAt: null,
-              catatanProdi: null,
-              keputusanAkademikId: null,
-              keputusanAkademikName: null,
-              keputusanAkademikAt: null,
-              catatanAkademik: null,
-            },
-          })
-
-          const refreshedItems = await tx.pengajuanMatkulItem.findMany({
-            where: { pengajuanId: id },
-          })
-          const nextParentStatus = computeParentStatus(refreshedItems.map((i) => i.status))
+          const nextParentStatus = computeParentStatus(pengajuan.items.map((i) => i.status))
+          const firstApproved = approvedItems[0]
+          const approvedSks = approvedItems.reduce((sum, c) => sum + (c.sks || 0), 0)
+          const summaryKode =
+            approvedItems.length === 1
+              ? firstApproved.kodeMatkul
+              : `${firstApproved.kodeMatkul} (+${approvedItems.length - 1} MK)`
+          const summaryNama =
+            approvedItems.length === 1
+              ? firstApproved.namaMatkul
+              : approvedItems.map((c) => `${c.kodeMatkul} - ${c.namaMatkul}`).join(', ')
 
           const res = await tx.pengajuanPengguguran.update({
             where: { id },
             data: {
               status: nextParentStatus,
               isArchived: false,
+              kodeMatkul: summaryKode,
+              namaMatkul: summaryNama,
+              sks: approvedSks,
               alasan: body.alasan?.trim() ? body.alasan.trim() : pengajuan.alasan,
               signatureData: compressText(String(body.signatureData)),
               ...(body.suratPermohonanUrl
@@ -229,61 +223,25 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
               actorName: student.name,
               actorRole: 'Mahasiswa',
               action: 'AJUKAN_KEMBALI',
-              catatan: `Mahasiswa mengajukan kembali ${itemsToReset.length} mata kuliah yang sebelumnya ditolak (${itemsToReset.map((i) => i.kodeMatkul).join(', ')}).`,
+              catatan: `Mahasiswa mengirim ulang surat permohonan hanya untuk mata kuliah yang disetujui (${approvedItems.map((i) => i.kodeMatkul).join(', ')}). Mata kuliah ditolak (${rejectedItems.map((i) => i.kodeMatkul).join(', ')}) tidak diikutkan.`,
             },
           })
 
           return res
         } else {
-          // Legacy single-course submission
-          if (!rejectedStatuses.includes(pengajuan.status)) {
-            throw new Error('Pengajuan ini tidak berstatus ditolak.')
-          }
-
-          const res = await tx.pengajuanPengguguran.update({
-            where: { id },
-            data: {
-              status: 'MENUNGGU_VERIFIKASI_PRODI',
-              isArchived: false,
-              alasan: body.alasan?.trim() ? body.alasan.trim() : pengajuan.alasan,
-              signatureData: compressText(String(body.signatureData)),
-              catatanProdi: null,
-              catatanAkademik: null,
-              ...(body.suratPermohonanUrl
-                ? {
-                    suratPermohonanUrl: compressText(String(body.suratPermohonanUrl)),
-                    suratPermohonanNama: body.suratPermohonanNama || 'surat-permohonan-revisi.pdf',
-                  }
-                : {}),
-            },
-            include: {
-              periode: true,
-              mataKuliah: true,
-              items: { orderBy: { kodeMatkul: 'asc' } },
-            },
-          })
-
-          await tx.riwayatPengguguran.create({
-            data: {
-              pengajuanId: id,
-              statusAwal: pengajuan.status,
-              statusAkhir: 'MENUNGGU_VERIFIKASI_PRODI',
-              actorId: student.nim,
-              actorName: student.name,
-              actorRole: 'Mahasiswa',
-              action: 'AJUKAN_KEMBALI',
-              catatan: `Mahasiswa mengajukan kembali permohonan yang sebelumnya ditolak.`,
-            },
-          })
-
-          return res
+          throw new Error('Tidak ada mata kuliah yang disetujui untuk diajukan kembali.')
         }
       })
 
       return NextResponse.json({
         success: true,
-        message: 'Pengajuan kembali berhasil dikirim ke Program Studi untuk ditinjau ulang.',
-        data: updated,
+        message: 'Surat permohonan revisi (khusus mata kuliah yang disetujui) berhasil dikirim ulang.',
+        data: {
+          ...updated,
+          signatureData: decompressText(updated.signatureData),
+          suratPermohonanUrl: decompressText(updated.suratPermohonanUrl),
+          lampiranUrl: decompressText(updated.lampiranUrl),
+        },
       })
     }
 
