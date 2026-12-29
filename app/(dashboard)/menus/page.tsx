@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import * as Icons from 'lucide-react'
-import { Plus, Trash2, Pencil, X, ChevronRight } from 'lucide-react'
+import { Plus, Trash2, Pencil, X, ChevronRight, GripVertical } from 'lucide-react'
 import { PageBanner } from '@/components/ui/page-banner'
 
 type Menu = {
@@ -42,9 +43,13 @@ function DynamicIcon({ name, className }: { name: string | null; className?: str
 }
 
 export default function MenusPage() {
+  const router = useRouter()
   const [mounted, setMounted] = useState(false)
   const [menus, setMenus] = useState<Menu[]>([])
   const [loading, setLoading] = useState(true)
+  const [savingOrder, setSavingOrder] = useState(false)
+  const [dragItem, setDragItem] = useState<{ id: string; parentId: string | null } | null>(null)
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Menu | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -123,6 +128,136 @@ export default function MenusPage() {
 
   const selectedIcon = watch('icon')
 
+  const persistMenuOrder = async (nextMenus: Menu[]) => {
+    const updates: Array<{ id: string; parentId: string | null; sort: number }> = []
+    nextMenus.forEach((m, idx) => {
+      updates.push({ id: m.id, parentId: null, sort: idx + 1 })
+      m.children.forEach((c, cIdx) => {
+        updates.push({ id: c.id, parentId: m.id, sort: cIdx + 1 })
+      })
+    })
+
+    setMenus(nextMenus)
+    try {
+      setSavingOrder(true)
+      const res = await fetch('/api/menus', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updates }),
+      })
+      if (res.ok) {
+        router.refresh()
+      } else {
+        load()
+      }
+    } catch {
+      load()
+    } finally {
+      setSavingOrder(false)
+    }
+  }
+
+  const removeItemFromTree = (list: Menu[], targetId: string): { item: Menu | null; nextList: Menu[] } => {
+    let found: Menu | null = null
+    const nextList: Menu[] = []
+    for (const m of list) {
+      if (m.id === targetId) {
+        found = { ...m }
+        continue
+      }
+      const nextChildren: Menu[] = []
+      for (const c of m.children) {
+        if (c.id === targetId) {
+          found = { ...c }
+          continue
+        }
+        nextChildren.push(c)
+      }
+      nextList.push({ ...m, children: nextChildren })
+    }
+    return { item: found, nextList }
+  }
+
+  const handleDropOnParent = async (targetParentId: string, asChild: boolean) => {
+    if (!dragItem || dragItem.id === targetParentId) {
+      setDragItem(null)
+      setDropTargetId(null)
+      return
+    }
+
+    const { item, nextList } = removeItemFromTree(menus, dragItem.id)
+    if (!item) {
+      setDragItem(null)
+      setDropTargetId(null)
+      return
+    }
+
+    // Jika item punya anak, hanya bisa dipindah di level menu utama
+    if (item.children.length > 0 && asChild) {
+      setDragItem(null)
+      setDropTargetId(null)
+      return
+    }
+
+    if (asChild) {
+      const updated = nextList.map((m) => {
+        if (m.id !== targetParentId) return m
+        return {
+          ...m,
+          children: [...m.children, { ...item, parentId: targetParentId, children: [] }],
+        }
+      })
+      setDragItem(null)
+      setDropTargetId(null)
+      await persistMenuOrder(updated)
+      return
+    }
+
+    const targetIndex = nextList.findIndex((m) => m.id === targetParentId)
+    const promoted: Menu = { ...item, parentId: null }
+    if (targetIndex === -1) {
+      nextList.push(promoted)
+    } else {
+      nextList.splice(targetIndex, 0, promoted)
+    }
+
+    setDragItem(null)
+    setDropTargetId(null)
+    await persistMenuOrder(nextList)
+  }
+
+  const handleDropOnChild = async (targetParentId: string, targetChildId: string) => {
+    if (!dragItem || dragItem.id === targetChildId) {
+      setDragItem(null)
+      setDropTargetId(null)
+      return
+    }
+
+    const { item, nextList } = removeItemFromTree(menus, dragItem.id)
+    if (!item || item.children.length > 0) {
+      setDragItem(null)
+      setDropTargetId(null)
+      return
+    }
+
+    const updated = nextList.map((m) => {
+      if (m.id !== targetParentId) return m
+      const nextChildren = [...m.children]
+      const targetIdx = nextChildren.findIndex((c) => c.id === targetChildId)
+      const movedChild: Menu = { ...item, parentId: targetParentId, children: [] }
+      if (targetIdx === -1) {
+        nextChildren.push(movedChild)
+      } else {
+        nextChildren.splice(targetIdx, 0, movedChild)
+      }
+      return { ...m, children: nextChildren }
+    })
+
+    setDragItem(null)
+    setDropTargetId(null)
+    await persistMenuOrder(updated)
+  }
+
   return (
     <div className="space-y-6">
       <PageBanner
@@ -130,7 +265,11 @@ export default function MenusPage() {
         description="Atur susunan navigasi serta hak akses tampilan menu pada sistem administrasi FHISIP Universitas Terbuka."
       />
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-slate-500">
+          Seret ikon titik enam untuk mengubah urutan atau memindahkan submenu.
+          {savingOrder && <span className="ml-2 text-[#002B49] font-semibold">Menyimpan urutan...</span>}
+        </p>
         <button
           onClick={() => openCreate()}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold text-xs transition shadow-xs"
@@ -146,20 +285,75 @@ export default function MenusPage() {
           <div className="px-5 py-6 text-center text-slate-400 text-sm">Belum ada menu.</div>
         )}
         {menus.map((menu) => (
-          <div key={menu.id} className="p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+          <div
+            key={menu.id}
+            draggable
+            onDragStart={(e) => {
+              e.stopPropagation()
+              setDragItem({ id: menu.id, parentId: null })
+            }}
+            onDragEnd={() => {
+              setDragItem(null)
+              setDropTargetId(null)
+            }}
+            onDragOver={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              if (dragItem && dragItem.id !== menu.id) {
+                setDropTargetId(menu.id)
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              const isSubmenuMove = Boolean(dragItem?.parentId) && e.shiftKey
+              handleDropOnParent(menu.id, isSubmenuMove)
+            }}
+            className={`p-4 transition ${
+              dragItem?.id === menu.id ? 'opacity-50 bg-slate-50' : ''
+            } ${dropTargetId === menu.id ? 'ring-2 ring-inset ring-[#002B49] bg-blue-50/40' : ''}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 shrink-0"
+                  title="Seret untuk memindahkan posisi menu"
+                >
+                  <GripVertical className="w-4 h-4" />
+                </span>
+                <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                   <DynamicIcon name={menu.icon} className="w-4 h-4 text-primary" />
                 </div>
-                <div>
-                  <p className="font-medium text-slate-700">{menu.name}</p>
-                  <p className="text-xs text-slate-400">
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-700 truncate">{menu.name}</p>
+                  <p className="text-xs text-slate-400 truncate">
                     {menu.url || '(grup menu)'} {menu.permissionKey && `• ${menu.permissionKey}`}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
+                {dragItem && dragItem.id !== menu.id && !menus.find((x) => x.id === dragItem.id)?.children.length && (
+                  <button
+                    type="button"
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setDropTargetId(`sub-${menu.id}`)
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      handleDropOnParent(menu.id, true)
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border border-dashed text-[11px] font-semibold transition ${
+                      dropTargetId === `sub-${menu.id}`
+                        ? 'border-[#002B49] bg-[#002B49] text-white'
+                        : 'border-blue-300 bg-blue-50 text-blue-700'
+                    }`}
+                  >
+                    Jadikan Submenu
+                  </button>
+                )}
                 <button
                   onClick={() => openCreate(menu.id)}
                   className="text-xs text-primary hover:underline px-2 py-1"
@@ -181,16 +375,48 @@ export default function MenusPage() {
             {menu.children.length > 0 && (
               <div className="mt-3 ml-12 space-y-2">
                 {menu.children.map((child) => (
-                  <div key={child.id} className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
-                    <div className="flex items-center gap-2 text-sm text-slate-600">
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
-                      <DynamicIcon name={child.icon} className="w-4 h-4" />
-                      {child.name}
-                      <span className="text-xs text-slate-400">
+                  <div
+                    key={child.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.stopPropagation()
+                      setDragItem({ id: child.id, parentId: menu.id })
+                    }}
+                    onDragEnd={() => {
+                      setDragItem(null)
+                      setDropTargetId(null)
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      if (dragItem && dragItem.id !== child.id) {
+                        setDropTargetId(child.id)
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      handleDropOnChild(menu.id, child.id)
+                    }}
+                    className={`flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 transition ${
+                      dragItem?.id === child.id ? 'opacity-50' : ''
+                    } ${dropTargetId === child.id ? 'ring-2 ring-[#002B49] bg-blue-50/60' : ''}`}
+                  >
+                    <div className="flex items-center gap-2 text-sm text-slate-600 min-w-0">
+                      <span
+                        className="cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 shrink-0"
+                        title="Seret untuk memindahkan submenu"
+                      >
+                        <GripVertical className="w-3.5 h-3.5" />
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                      <DynamicIcon name={child.icon} className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{child.name}</span>
+                      <span className="text-xs text-slate-400 truncate">
                         {child.url} {child.permissionKey && `• ${child.permissionKey}`}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button onClick={() => openEdit(child)} className="p-1.5 rounded-lg hover:bg-white text-slate-500">
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
