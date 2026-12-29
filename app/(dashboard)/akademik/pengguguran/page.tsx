@@ -1130,20 +1130,30 @@ export default function PengguguranMataKuliahPage() {
               </div>
               <div>
                 <h3 className="font-bold text-slate-900 text-sm sm:text-base">{activePeriode.nama}</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tahun Akademik {activePeriode.tahunAkademik} &bull; Semester {activePeriode.semester}
+                <p className="text-xs text-slate-500">
+                  Tahun Akademik {activePeriode.tahunAkademik}
                 </p>
               </div>
             </div>
 
-            <div className="text-xs text-slate-600 font-medium">
-              {activePeriode.timeline.isPengajuanOpen
-                ? `Masa pengajuan mahasiswa sedang dibuka (${activePeriode.timeline.daysRemainingPengajuan} hari tersisa)`
-                : activePeriode.timeline.isVerifikasiProdiOpen
-                ? `Masa pemeriksaan Program Studi sedang berlangsung (${activePeriode.timeline.daysRemainingVerifikasi} hari tersisa)`
-                : activePeriode.timeline.isKeputusanAkademikOpen
-                ? `Masa penetapan Bagian Akademik sedang berlangsung (${activePeriode.timeline.daysRemainingAkademik} hari tersisa)`
-                : 'Periode pengajuan telah berakhir'}
+            <div className="text-left sm:text-right">
+              {activePeriode.timeline.isPengajuanOpen ? (
+                <div className="inline-flex items-center gap-1.5 text-emerald-700 text-xs font-semibold">
+                  <Clock className="w-4 h-4 text-emerald-600" />
+                  <span>Pengajuan dibuka ({activePeriode.timeline.daysRemainingPengajuan} hari lagi)</span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 text-slate-500 text-xs font-semibold">
+                  <Clock className="w-4 h-4" />
+                  <span>
+                    {activePeriode.timeline.isVerifikasiProdiOpen
+                      ? `Verifikasi prodi berjalan (${activePeriode.timeline.daysRemainingVerifikasi} hari lagi)`
+                      : activePeriode.timeline.isKeputusanAkademikOpen
+                      ? `Penetapan akademik berjalan (${activePeriode.timeline.daysRemainingAkademik} hari lagi)`
+                      : 'Tahap pengajuan telah ditutup'}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1156,7 +1166,7 @@ export default function PengguguranMataKuliahPage() {
               }`}
             >
               <div className="flex items-center justify-between font-bold text-slate-800">
-                <span>1. Pembukaan Pengajuan</span>
+                <span>1. Pengajuan Mahasiswa</span>
                 <span className={`text-[11px] font-semibold ${activePeriode.timeline.isPengajuanOpen ? 'text-emerald-700' : 'text-slate-400'}`}>
                   {activePeriode.timeline.isPengajuanOpen ? 'Buka' : 'Tutup'}
                 </span>
@@ -1174,7 +1184,7 @@ export default function PengguguranMataKuliahPage() {
               }`}
             >
               <div className="flex items-center justify-between font-bold text-slate-800">
-                <span>2. Pemeriksaan Prodi</span>
+                <span>2. Verifikasi Program Studi</span>
                 <span className={`text-[11px] font-semibold ${activePeriode.timeline.isVerifikasiProdiOpen ? 'text-blue-700' : 'text-slate-400'}`}>
                   {activePeriode.timeline.isVerifikasiProdiOpen ? 'Berjalan' : 'Tutup'}
                 </span>
