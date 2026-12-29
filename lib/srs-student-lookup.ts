@@ -162,7 +162,10 @@ export async function getStudentSrsSuratDefaults(nim: string): Promise<SrsSuratD
         header.kota ||
         header.nama_kota ||
         ''
-    ).trim()
+    )
+      .trim()
+      .replace(/^(KABUPATEN|KAB\.?|KOTA)\s+/i, '')
+      .trim()
     const cleanKota = rawKota
       ? rawKota === rawKota.toUpperCase()
         ? toTitleCase(rawKota)
