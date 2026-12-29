@@ -2693,14 +2693,19 @@ export default function PengguguranMataKuliahPage() {
             className="bg-white rounded-3xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200 my-auto max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
-              <div>
-                <span className="text-xs text-ut-blue font-bold">No. {selectedItem.nomorPengajuan}</span>
-                <h3 className="font-bold text-slate-900 text-base">Detail Pengajuan Pengguguran</h3>
+            <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#002B49]">
+                  No. {selectedItem.nomorPengajuan}
+                </div>
+                <h3 className="font-bold text-slate-900 text-base leading-snug mt-0.5 truncate">
+                  Detail Pengajuan Pengguguran
+                </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setShowDetailModal(false)}
-                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
