@@ -600,6 +600,40 @@ export default function PengguguranMataKuliahPage() {
     setShowActionModal(true)
   }
 
+  // Revert / Pembatalan keputusan (Prodi or Akademik) tanpa masuk riwayat alur persetujuan
+  const handleRevertDecision = async (item: PengajuanItem, stage: 'PRODI' | 'AKADEMIK', itemId?: string) => {
+    try {
+      setActionSubmitting(true)
+      const res = await fetch(`/api/akademik/pengguguran/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: stage === 'PRODI' ? 'revert-prodi' : 'revert-akademik',
+          itemId,
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        showToast(json.error || 'Gagal membatalkan keputusan.', 'error')
+        return
+      }
+      showToast(json.message || 'Keputusan berhasil dibatalkan.', 'success')
+      fetchData()
+      // Refresh detail modal state
+      const detailRes = await fetch(`/api/akademik/pengguguran/${item.id}`, { cache: 'no-store' })
+      if (detailRes.ok) {
+        const detailJson = await detailRes.json()
+        if (detailJson.success && detailJson.data) {
+          setSelectedItem(detailJson.data)
+        }
+      }
+    } catch {
+      showToast('Terjadi kendala koneksi saat membatalkan keputusan.', 'error')
+    } finally {
+      setActionSubmitting(false)
+    }
+  }
+
   // Submit Action (Prodi or Akademik)
   const handleActionSubmit = async () => {
     if (!selectedItem) return
@@ -2796,6 +2830,10 @@ export default function PengguguranMataKuliahPage() {
                           const isApp = it.status === 'DISETUJUI_AKADEMIK' || it.status === 'DISETUJUI_PRODI'
                           const canProdiItem = !selectedItem.isArchived && canVerifyProdi && it.status === 'MENUNGGU_VERIFIKASI_PRODI'
                           const canAkademikItem = !selectedItem.isArchived && canDecideAkademik && it.status === 'DISETUJUI_PRODI'
+                          const canRevertProdiItem =
+                            canVerifyProdi && (it.status === 'DISETUJUI_PRODI' || it.status === 'DITOLAK_PRODI')
+                          const canRevertAkademikItem =
+                            canDecideAkademik && (it.status === 'DISETUJUI_AKADEMIK' || it.status === 'DITOLAK_AKADEMIK')
                           return (
                             <div key={it.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white">
                               <div className="min-w-0">
@@ -2843,6 +2881,26 @@ export default function PengguguranMataKuliahPage() {
                                     >
                                       <X className="w-3 h-3" />
                                       <span>Tolak</span>
+                                    </button>
+                                  </div>
+                                )}
+                                {(canRevertAkademikItem || canRevertProdiItem) && (
+                                  <div className="flex items-center pl-2 border-l border-slate-200">
+                                    <button
+                                      type="button"
+                                      disabled={actionSubmitting}
+                                      onClick={() =>
+                                        handleRevertDecision(
+                                          selectedItem,
+                                          canRevertAkademikItem ? 'AKADEMIK' : 'PRODI',
+                                          it.id
+                                        )
+                                      }
+                                      title="Batalkan keputusan (jika salah klik)"
+                                      className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition disabled:opacity-50"
+                                    >
+                                      <RotateCcw className="w-3 h-3" />
+                                      <span>Batalkan</span>
                                     </button>
                                   </div>
                                 )}

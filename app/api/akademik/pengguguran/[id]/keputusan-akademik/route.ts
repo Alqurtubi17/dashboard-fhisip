@@ -146,6 +146,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
             keputusanAkademikName: user.name,
             keputusanAkademikAt: now,
             catatanAkademik: catatan ? String(catatan).trim() : null,
+            ...(nextParentStatus === 'DISETUJUI_AKADEMIK'
+              ? {
+                  isArchived: true,
+                  archivedAt: now,
+                  archivedById: user.id,
+                  archivedByName: user.name,
+                }
+              : {}),
           },
           include: { items: { orderBy: { kodeMatkul: 'asc' } } },
         })
@@ -180,6 +188,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
           keputusanAkademikName: user.name,
           keputusanAkademikAt: now,
           catatanAkademik: catatan ? catatan.trim() : null,
+          ...(nextStatus === 'DISETUJUI_AKADEMIK'
+            ? {
+                isArchived: true,
+                archivedAt: now,
+                archivedById: user.id,
+                archivedByName: user.name,
+              }
+            : {}),
         },
       })
 

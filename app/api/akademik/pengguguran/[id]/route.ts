@@ -6,6 +6,7 @@ import { decompressText } from '@/lib/db-compress'
 import { enrichPengajuanItemsWithGrades } from '@/lib/pengguguran-grades'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
 import { getSafeErrorMessage } from '@/lib/error-utils'
+import { computeParentStatus } from '@/lib/pengguguran-status'
 
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
@@ -194,6 +195,207 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       return NextResponse.json({
         success: true,
         message: `Pengajuan ${pengajuan.nomorPengajuan} berhasil dipulihkan ke daftar aktif.`,
+      })
+    }
+
+    if (action === 'revert-prodi') {
+      if (!isKaprodi && !isSuperAdmin) {
+        return NextResponse.json(
+          { error: 'Hanya Program Studi atau Administrator yang berhak membatalkan verifikasi Prodi.' },
+          { status: 403 }
+        )
+      }
+      if (isKaprodi && user.prodiCode) {
+        const userProdi = resolveProdiInfo(user.prodiCode)?.officialCode || user.prodiCode.toUpperCase()
+        const itemProdi = resolveProdiInfo(pengajuan.prodiCode)?.officialCode || pengajuan.prodiCode.toUpperCase()
+        if (userProdi !== itemProdi) {
+          return NextResponse.json({ error: 'Anda tidak memiliki hak akses pada pengajuan prodi ini' }, { status: 403 })
+        }
+      }
+
+      const itemId = body.itemId ? String(body.itemId) : undefined
+
+      await prisma.$transaction(async (tx) => {
+        const items = await tx.pengajuanMatkulItem.findMany({ where: { pengajuanId: id } })
+        if (items.length > 0) {
+          const targetWhere = itemId
+            ? { id: itemId, pengajuanId: id, status: { in: ['DISETUJUI_PRODI', 'DITOLAK_PRODI'] as any } }
+            : { pengajuanId: id, status: { in: ['DISETUJUI_PRODI', 'DITOLAK_PRODI'] as any } }
+
+          const updatedCount = await tx.pengajuanMatkulItem.updateMany({
+            where: targetWhere,
+            data: {
+              status: 'MENUNGGU_VERIFIKASI_PRODI',
+              verifikatorProdiId: null,
+              verifikatorProdiName: null,
+              verifikasiProdiAt: null,
+              catatanProdi: null,
+            },
+          })
+
+          if (updatedCount.count === 0) {
+            throw new Error('Tidak ada keputusan Prodi yang dapat dibatalkan.')
+          }
+
+          const refreshed = await tx.pengajuanMatkulItem.findMany({ where: { pengajuanId: id } })
+          const nextParentStatus = computeParentStatus(refreshed.map((i) => i.status))
+          const stillHasProdiDecision = refreshed.some((i) => i.status !== 'MENUNGGU_VERIFIKASI_PRODI')
+
+          await tx.pengajuanPengguguran.update({
+            where: { id },
+            data: {
+              status: nextParentStatus,
+              isArchived: false,
+              archivedAt: null,
+              archivedById: null,
+              archivedByName: null,
+              ...(!stillHasProdiDecision
+                ? {
+                    verifikatorProdiId: null,
+                    verifikatorProdiName: null,
+                    verifikasiProdiAt: null,
+                    catatanProdi: null,
+                  }
+                : {}),
+            },
+          })
+
+          if (!stillHasProdiDecision) {
+            await tx.riwayatPengguguran.deleteMany({
+              where: {
+                pengajuanId: id,
+                action: { in: ['VERIFIKASI_PRODI_SETUJU', 'VERIFIKASI_PRODI_TOLAK'] },
+              },
+            })
+          }
+        } else {
+          if (pengajuan.status !== 'DISETUJUI_PRODI' && pengajuan.status !== 'DITOLAK_PRODI') {
+            throw new Error('Keputusan Prodi tidak dapat dibatalkan pada status saat ini.')
+          }
+          await tx.pengajuanPengguguran.update({
+            where: { id },
+            data: {
+              status: 'MENUNGGU_VERIFIKASI_PRODI',
+              isArchived: false,
+              archivedAt: null,
+              archivedById: null,
+              archivedByName: null,
+              verifikatorProdiId: null,
+              verifikatorProdiName: null,
+              verifikasiProdiAt: null,
+              catatanProdi: null,
+            },
+          })
+          await tx.riwayatPengguguran.deleteMany({
+            where: {
+              pengajuanId: id,
+              action: { in: ['VERIFIKASI_PRODI_SETUJU', 'VERIFIKASI_PRODI_TOLAK'] },
+            },
+          })
+        }
+      })
+
+      return NextResponse.json({
+        success: true,
+        message: 'Keputusan verifikasi Program Studi berhasil dibatalkan.',
+      })
+    }
+
+    if (action === 'revert-akademik') {
+      if (!isAkademik && !isSuperAdmin) {
+        return NextResponse.json(
+          { error: 'Hanya Bagian Akademik atau Administrator yang berhak membatalkan keputusan Akademik.' },
+          { status: 403 }
+        )
+      }
+
+      const itemId = body.itemId ? String(body.itemId) : undefined
+
+      await prisma.$transaction(async (tx) => {
+        const items = await tx.pengajuanMatkulItem.findMany({ where: { pengajuanId: id } })
+        if (items.length > 0) {
+          const targetWhere = itemId
+            ? { id: itemId, pengajuanId: id, status: { in: ['DISETUJUI_AKADEMIK', 'DITOLAK_AKADEMIK'] as any } }
+            : { pengajuanId: id, status: { in: ['DISETUJUI_AKADEMIK', 'DITOLAK_AKADEMIK'] as any } }
+
+          const updatedCount = await tx.pengajuanMatkulItem.updateMany({
+            where: targetWhere,
+            data: {
+              status: 'DISETUJUI_PRODI',
+              keputusanAkademikId: null,
+              keputusanAkademikName: null,
+              keputusanAkademikAt: null,
+              catatanAkademik: null,
+            },
+          })
+
+          if (updatedCount.count === 0) {
+            throw new Error('Tidak ada keputusan Akademik yang dapat dibatalkan.')
+          }
+
+          const refreshed = await tx.pengajuanMatkulItem.findMany({ where: { pengajuanId: id } })
+          const nextParentStatus = computeParentStatus(refreshed.map((i) => i.status))
+          const stillHasAkademikDecision = refreshed.some(
+            (i) => i.status === 'DISETUJUI_AKADEMIK' || i.status === 'DITOLAK_AKADEMIK'
+          )
+
+          await tx.pengajuanPengguguran.update({
+            where: { id },
+            data: {
+              status: nextParentStatus,
+              isArchived: false,
+              archivedAt: null,
+              archivedById: null,
+              archivedByName: null,
+              ...(!stillHasAkademikDecision
+                ? {
+                    keputusanAkademikId: null,
+                    keputusanAkademikName: null,
+                    keputusanAkademikAt: null,
+                    catatanAkademik: null,
+                  }
+                : {}),
+            },
+          })
+
+          if (!stillHasAkademikDecision) {
+            await tx.riwayatPengguguran.deleteMany({
+              where: {
+                pengajuanId: id,
+                action: { in: ['AKADEMIK_SETUJU', 'AKADEMIK_TOLAK'] },
+              },
+            })
+          }
+        } else {
+          if (pengajuan.status !== 'DISETUJUI_AKADEMIK' && pengajuan.status !== 'DITOLAK_AKADEMIK') {
+            throw new Error('Keputusan Akademik tidak dapat dibatalkan pada status saat ini.')
+          }
+          await tx.pengajuanPengguguran.update({
+            where: { id },
+            data: {
+              status: 'DISETUJUI_PRODI',
+              isArchived: false,
+              archivedAt: null,
+              archivedById: null,
+              archivedByName: null,
+              keputusanAkademikId: null,
+              keputusanAkademikName: null,
+              keputusanAkademikAt: null,
+              catatanAkademik: null,
+            },
+          })
+          await tx.riwayatPengguguran.deleteMany({
+            where: {
+              pengajuanId: id,
+              action: { in: ['AKADEMIK_SETUJU', 'AKADEMIK_TOLAK'] },
+            },
+          })
+        }
+      })
+
+      return NextResponse.json({
+        success: true,
+        message: 'Keputusan Bagian Akademik berhasil dibatalkan dan pengajuan dikembalikan ke antrean aktif.',
       })
     }
 
