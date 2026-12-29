@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -14,7 +14,6 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
-import { useDebounce } from '@/hooks/useDebounce'
 
 export default function StudentRegisterPage() {
   const router = useRouter()
@@ -27,20 +26,41 @@ export default function StudentRegisterPage() {
   const [isNotFhisipAlert, setIsNotFhisipAlert] = useState(false)
   const [checkingNim, setCheckingNim] = useState(false)
   const [nimPreview, setNimPreview] = useState<{ name: string; prodiName: string } | null>(null)
-  const debouncedEmail = useDebounce(email.trim().toLowerCase(), 450)
+  const lastCheckedNimRef = useRef<string>('')
+  const checkAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     document.title = 'Registrasi Akun | Portal Mahasiswa FHISIP UT'
+    return () => {
+      checkAbortRef.current?.abort()
+    }
   }, [])
 
   useEffect(() => {
-    setNimPreview(null)
-    if (!debouncedEmail.endsWith('@ecampus.ut.ac.id')) return
-    const nimPart = debouncedEmail.split('@')[0].trim()
-    if (!nimPart || nimPart.length < 5 || !/^[a-z0-9]+$/i.test(nimPart)) return
+    const clean = email.trim().toLowerCase()
+    const atIndex = clean.indexOf('@')
+    if (atIndex === -1) {
+      lastCheckedNimRef.current = ''
+      setNimPreview(null)
+      setCheckingNim(false)
+      return
+    }
 
-    let active = true
+    const nimPart = clean.slice(0, atIndex).trim()
+    if (!nimPart || nimPart.length < 5 || !/^[a-z0-9]+$/i.test(nimPart)) {
+      lastCheckedNimRef.current = ''
+      setNimPreview(null)
+      return
+    }
+
+    if (lastCheckedNimRef.current === nimPart) return
+    lastCheckedNimRef.current = nimPart
+
+    checkAbortRef.current?.abort()
     const controller = new AbortController()
+    checkAbortRef.current = controller
+
+    setNimPreview(null)
     setCheckingNim(true)
     setErrorMessage(null)
     setIsNotFhisipAlert(false)
@@ -50,7 +70,7 @@ export default function StudentRegisterPage() {
     })
       .then(async (res) => {
         const json = await res.json().catch(() => ({}))
-        if (!active) return
+        if (controller.signal.aborted) return
         if (!res.ok) {
           setErrorMessage(json.error || 'Data mahasiswa tidak memenuhi syarat pendaftaran.')
           setIsNotFhisipAlert(Boolean(json.notFhisip))
@@ -62,14 +82,9 @@ export default function StudentRegisterPage() {
       })
       .catch(() => {})
       .finally(() => {
-        if (active) setCheckingNim(false)
+        if (!controller.signal.aborted) setCheckingNim(false)
       })
-
-    return () => {
-      active = false
-      controller.abort()
-    }
-  }, [debouncedEmail])
+  }, [email])
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
