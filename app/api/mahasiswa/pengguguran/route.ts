@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
           periode: { select: { id: true, semester: true, tahunAkademik: true, nama: true } },
           mataKuliah: { select: { id: true, kodeMatkul: true, namaMatkul: true, sks: true, kategori: true } },
           items: { orderBy: { kodeMatkul: 'asc' } },
-          riwayat: { orderBy: { createdAt: 'desc' }, take: 1 },
+          riwayat: { orderBy: { createdAt: 'asc' } },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,

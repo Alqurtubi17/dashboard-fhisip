@@ -30,7 +30,7 @@ export default function StudentDashboardPage() {
   const loadDashboard = () => {
     Promise.all([
       fetch('/api/mahasiswa/me').then((r) => r.json()),
-      fetch('/api/mahasiswa/pengguguran?limit=5').then((r) => r.json()),
+      fetch('/api/mahasiswa/pengguguran?limit=5', { cache: 'no-store' }).then((r) => r.json()),
     ])
       .then(([meRes, subRes]) => {
         if (meRes.success) {

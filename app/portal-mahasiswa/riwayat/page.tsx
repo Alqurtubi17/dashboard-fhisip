@@ -37,7 +37,7 @@ export default function StudentRiwayatPage() {
         limit: String(pageSize),
         status: selectedStatus,
       })
-      const res = await fetch(`/api/mahasiswa/pengguguran?${p.toString()}`)
+      const res = await fetch(`/api/mahasiswa/pengguguran?${p.toString()}`, { cache: 'no-store' })
       const json = await res.json()
       if (json.success) {
         setItems(json.data)

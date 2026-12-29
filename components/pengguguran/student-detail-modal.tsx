@@ -29,6 +29,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
   const [selectedItem, setSelectedItem] = useState<any>(initialItem)
+  const [loadingDetail, setLoadingDetail] = useState(true)
   const [showTemplateModal, setShowTemplateModal] = useState(false)
   const [showWithdrawModal, setShowWithdrawModal] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
@@ -44,6 +45,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
   useEffect(() => {
     if (!open || !initialItem?.id) return
     setSelectedItem(initialItem)
+    setLoadingDetail(true)
     setResubmitAlasan(initialItem.alasan || '')
     setResubmitSignature(null)
     setNotice(null)
@@ -66,6 +68,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
       .catch(() => {})
       .finally(() => {
         clearTimeout(timer)
+        setLoadingDetail(false)
       })
 
     return () => {
@@ -315,9 +318,6 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                       <span className="font-bold text-slate-600 text-[11px] uppercase tracking-wider">
                         Daftar Mata Kuliah ({subItems.length > 0 ? subItems.length : 1} Mata Kuliah &bull; {selectedItem.sks} SKS)
                       </span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Non-Inti
-                      </span>
                     </div>
                     {subItems.length > 0 ? (
                       <div className="border border-slate-200 rounded-2xl divide-y divide-slate-100 overflow-hidden">
@@ -359,7 +359,7 @@ export function StudentDetailModal({ open, item: initialItem, onClose, onUpdated
                     )}
                   </div>
 
-                  {canResubmit && (
+                  {!loadingDetail && canResubmit && (
                     <form onSubmit={handleResubmitSubmit} className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3">
                       <div className="flex items-start gap-2">
                         <RotateCw className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />

@@ -356,7 +356,7 @@ export default function PengguguranMataKuliahPage() {
         tab: activeTab,
       })
 
-      const res = await fetch(`/api/akademik/pengguguran?${params.toString()}`)
+      const res = await fetch(`/api/akademik/pengguguran?${params.toString()}`, { cache: 'no-store' })
       const json = await res.json()
 
       if (json.success) {
@@ -691,10 +691,19 @@ export default function PengguguranMataKuliahPage() {
       }
 
       setShowActionModal(false)
-      setShowActionModal(false)
+      if (json.data) {
+        if (showDetailModal) {
+          setSelectedItem((prev: any) => (prev ? { ...prev, ...json.data } : json.data))
+        }
+        setItems((prev) =>
+          prev
+            .map((it) => (it.id === selectedItem.id ? { ...it, ...json.data } : it))
+            .filter((it) => (activeTab === 'arsip' ? it.isArchived : !it.isArchived))
+        )
+      }
       if (showDetailModal) {
         try {
-          const detailRes = await fetch(`/api/akademik/pengguguran/${selectedItem.id}`)
+          const detailRes = await fetch(`/api/akademik/pengguguran/${selectedItem.id}`, { cache: 'no-store' })
           const detailJson = await detailRes.json()
           if (detailJson.success && detailJson.data) {
             setSelectedItem(detailJson.data)
@@ -2817,9 +2826,6 @@ export default function PengguguranMataKuliahPage() {
                       <p className="font-bold text-slate-600 uppercase tracking-wider text-[11px]">
                         Daftar Mata Kuliah ({Array.isArray(selectedItem.items) && selectedItem.items.length > 0 ? selectedItem.items.length : 1} Mata Kuliah &bull; {selectedItem.sks} SKS)
                       </p>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Non-Inti
-                      </span>
                     </div>
 
                     {Array.isArray(selectedItem.items) && selectedItem.items.length > 0 ? (
