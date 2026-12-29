@@ -166,9 +166,9 @@ export default function MenusPage() {
         continue
       }
       const nextChildren: Menu[] = []
-      for (const c of m.children) {
+      for (const c of m.children || []) {
         if (c.id === targetId) {
-          found = { ...c }
+          found = { ...c, children: c.children || [] }
           continue
         }
         nextChildren.push(c)
@@ -193,7 +193,7 @@ export default function MenusPage() {
     }
 
     // Jika item punya anak, hanya bisa dipindah di level menu utama
-    if (item.children.length > 0 && asChild) {
+    if ((item.children?.length ?? 0) > 0 && asChild) {
       setDragItem(null)
       setDropTargetId(null)
       return
@@ -214,7 +214,7 @@ export default function MenusPage() {
     }
 
     const targetIndex = nextList.findIndex((m) => m.id === targetParentId)
-    const promoted: Menu = { ...item, parentId: null }
+    const promoted: Menu = { ...item, parentId: null, children: item.children || [] }
     if (targetIndex === -1) {
       nextList.push(promoted)
     } else {
@@ -234,7 +234,7 @@ export default function MenusPage() {
     }
 
     const { item, nextList } = removeItemFromTree(menus, dragItem.id)
-    if (!item || item.children.length > 0) {
+    if (!item || (item.children?.length ?? 0) > 0) {
       setDragItem(null)
       setDropTargetId(null)
       return
