@@ -1750,10 +1750,9 @@ export default function PengguguranMataKuliahPage() {
           <div className="bg-amber-50/90 border border-amber-200 text-amber-900 rounded-2xl p-4 flex items-start gap-3 shadow-2xs">
             <Info className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="text-xs">
-              <p className="font-bold text-sm">Halaman Verifikasi Program Studi</p>
+              <p className="font-bold text-sm">Verifikasi Program Studi</p>
               <p className="mt-0.5 text-amber-800">
-                Daftar pengajuan berikut sedang menunggu keputusan verifikasi oleh Kaprodi / Petugas Program Studi yang
-                berwenang. Pengajuan yang disetujui akan diteruskan secara otomatis ke bagian Akademik.
+                Daftar pengajuan berikut menunggu pemeriksaan oleh Program Studi. Pengajuan yang disetujui akan diteruskan ke Bagian Akademik.
               </p>
             </div>
           </div>
@@ -1909,10 +1908,9 @@ export default function PengguguranMataKuliahPage() {
           <div className="bg-blue-50/90 border border-blue-200 text-blue-900 rounded-2xl p-4 flex items-start gap-3 shadow-2xs">
             <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
             <div className="text-xs">
-              <p className="font-bold text-sm">Halaman Keputusan Akhir Bagian Akademik</p>
+              <p className="font-bold text-sm">Keputusan Bagian Akademik</p>
               <p className="mt-0.5 text-blue-800">
-                Menampilkan pengajuan yang telah mendapatkan persetujuan dari Program Studi. Bagian Akademik berwenang
-                memberikan keputusan akhir untuk menyelesaikan proses pengguguran secara sah.
+                Daftar pengajuan berikut telah disetujui oleh Program Studi dan menunggu penetapan akhir dari Bagian Akademik.
               </p>
             </div>
           </div>
@@ -2074,12 +2072,9 @@ export default function PengguguranMataKuliahPage() {
           <div className="bg-slate-100/90 border border-slate-200/90 text-slate-800 rounded-2xl p-4 flex items-start gap-3 shadow-2xs">
             <Archive className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
             <div className="text-xs">
-              <p className="font-bold text-sm text-slate-900">Arsip Pengajuan Pengguguran Mata Kuliah</p>
+              <p className="font-bold text-sm text-slate-900">Arsip Pengajuan</p>
               <p className="mt-0.5 text-slate-600">
-                Menampung seluruh pengajuan yang telah selesai diproses (Disetujui Akhir) atau Ditolak, sehingga antrean kerja tetap fokus dan rapi.
-                <span className="font-semibold text-slate-900 ml-1">
-                  Riwayat pengajuan di Portal Mahasiswa tetap tersimpan utuh selama pengajuan belum dihapus secara permanen.
-                </span>
+                Daftar pengajuan yang telah selesai diproses atau diarsipkan. Pengajuan yang berada di arsip tetap tercatat pada riwayat pengajuan mahasiswa.
               </p>
             </div>
           </div>
@@ -3842,14 +3837,14 @@ export default function PengguguranMataKuliahPage() {
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-[11px] flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Perhatian:</strong> Data pengajuan yang dihapus secara permanen akan hilang dari seluruh sistem, termasuk dari daftar riwayat pengajuan pada Portal Mahasiswa.
+                    <strong>Perhatian:</strong> Pengajuan yang dihapus secara permanen tidak dapat dikembalikan dan akan terhapus dari riwayat mahasiswa.
                   </span>
                 </div>
               ) : (
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Data Mahasiswa Tetap Aman:</strong> Riwayat pengajuan pada Portal Mahasiswa tetap tersimpan utuh dan dapat dilihat oleh mahasiswa kapan saja.
+                    Pengajuan yang diarsipkan tetap tercatat pada riwayat pengajuan mahasiswa.
                   </span>
                 </div>
               )}
