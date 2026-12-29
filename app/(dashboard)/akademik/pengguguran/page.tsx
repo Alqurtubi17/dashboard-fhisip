@@ -570,14 +570,21 @@ export default function PengguguranMataKuliahPage() {
   }
 
   // Open Action Modal (Prodi or Akademik approval/rejection — mendukung per-MK!)
-  const openActionDialog = (item: PengajuanItem, type: 'PRODI' | 'AKADEMIK', defaultDecision: 'SETUJU' | 'TOLAK') => {
+  const openActionDialog = (
+    item: PengajuanItem,
+    type: 'PRODI' | 'AKADEMIK',
+    defaultDecision: 'SETUJU' | 'TOLAK',
+    singleItemId?: string
+  ) => {
     setSelectedItem(item)
     setActionType(type)
     setActionDecision(defaultDecision)
     setActionNotes('')
 
     const targetStatus = type === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
-    const subItems = Array.isArray(item.items) ? item.items.filter((it) => it.status === targetStatus) : []
+    const subItems = Array.isArray(item.items)
+      ? item.items.filter((it) => it.status === targetStatus && (!singleItemId || it.id === singleItemId))
+      : []
     const initDec: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
     for (const it of subItems) {
       initDec[it.id] = { keputusan: defaultDecision, catatan: '' }
@@ -591,7 +598,9 @@ export default function PengguguranMataKuliahPage() {
     if (!selectedItem) return
 
     const targetStatus = actionType === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
-    const subItems = Array.isArray(selectedItem.items) ? selectedItem.items.filter((it) => it.status === targetStatus) : []
+    const subItems = Array.isArray(selectedItem.items)
+      ? selectedItem.items.filter((it) => it.status === targetStatus && itemDecisions[it.id] !== undefined)
+      : []
     const hasSubItems = subItems.length > 0
 
     if (hasSubItems) {
@@ -1646,7 +1655,7 @@ export default function PengguguranMataKuliahPage() {
               )
             })()}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[840px]">
+              <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
@@ -1658,12 +1667,12 @@ export default function PengguguranMataKuliahPage() {
                         aria-label="Pilih semua pengajuan verifikasi prodi"
                       />
                     </th>
-                    <th className="px-4 py-3">No. Pengajuan</th>
-                    <th className="px-4 py-3">Mahasiswa</th>
-                    <th className="px-4 py-3">Prodi</th>
-                    <th className="px-4 py-3">Mata Kuliah</th>
-                    <th className="px-4 py-3">Alasan Pengguguran</th>
-                    <th className="px-4 py-3 text-center">Tindakan Prodi</th>
+                    <th className="px-3 py-3">No. Pengajuan</th>
+                    <th className="px-3 py-3">Mahasiswa</th>
+                    <th className="px-3 py-3">Program Studi</th>
+                    <th className="px-3 py-3">Mata Kuliah &amp; Keputusan</th>
+                    <th className="px-3 py-3">Alasan</th>
+                    <th className="px-3 py-3 text-center">Detail</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1671,12 +1680,13 @@ export default function PengguguranMataKuliahPage() {
                     <tr>
                       <td colSpan={7} className="text-center py-12 text-slate-400">
                         <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-500" />
-                        <p className="font-semibold text-slate-600">Tidak ada pengajuan yang menunggu verifikasi Prodi saat ini.</p>
+                        <p className="font-semibold text-slate-600">Tidak ada pengajuan yang menunggu verifikasi Program Studi saat ini.</p>
                       </td>
                     </tr>
                   ) : (
                     prodiPendingItems.map((item) => {
                       const isChecked = selectedIds.includes(item.id)
+                      const subItems: any[] = Array.isArray(item.items) && item.items.length > 0 ? item.items : []
                       return (
                       <tr key={item.id} className={`transition ${isChecked ? 'bg-amber-50/50' : 'hover:bg-slate-50/80'}`}>
                         <td className="pl-4 pr-2 py-3">
@@ -1687,43 +1697,99 @@ export default function PengguguranMataKuliahPage() {
                             className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
                           />
                         </td>
-                        <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
+                        <td className="px-3 py-3 font-bold text-slate-900 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-ut-blue shrink-0" />
+                            <span>{item.nomorPengajuan}</span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-slate-900 leading-snug">{cleanStudentName(item.namaMahasiswa)}</div>
                           <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
                         </td>
-                        <td className="px-4 py-3">
-                          <span className="font-bold text-slate-800">{item.prodiCode}</span>
+                        <td className="px-3 py-3">
+                          <span className="font-semibold text-slate-800 leading-snug block">{getProdiNameByCode(item.prodiCode)}</span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{item.namaMatkul}</div>
-                          <span className="text-[10px] text-emerald-700 font-bold">Non-Inti ({item.sks} SKS)</span>
+                        <td className="px-3 py-3 min-w-[260px]">
+                          {subItems.length > 0 ? (
+                            <div className="space-y-1.5">
+                              {subItems.map((it: any) => {
+                                const isPending = it.status === 'MENUNGGU_VERIFIKASI_PRODI'
+                                return (
+                                  <div key={it.id} className="flex items-center justify-between gap-2 bg-slate-50/80 px-2.5 py-1.5 rounded-xl border border-slate-200/70">
+                                    <div className="min-w-0 leading-snug">
+                                      <span className="font-bold text-slate-900">{it.kodeMatkul}</span>{' '}
+                                      <span className="text-slate-600">
+                                        &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                      </span>{' '}
+                                      <span className="text-[11px] text-slate-400 whitespace-nowrap">({it.sks} SKS)</span>
+                                    </div>
+                                    {isPending ? (
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() => openActionDialog(item, 'PRODI', 'SETUJU', it.id)}
+                                          title={`Setujui ${it.kodeMatkul}`}
+                                          className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition active:scale-95"
+                                        >
+                                          <Check className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => openActionDialog(item, 'PRODI', 'TOLAK', it.id)}
+                                          title={`Tolak ${it.kodeMatkul}`}
+                                          className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition active:scale-95"
+                                        >
+                                          <X className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className={`text-[11px] font-semibold shrink-0 ${it.status.includes('DITOLAK') ? 'text-rose-700' : 'text-emerald-700'}`}>
+                                        {it.status.includes('DITOLAK') ? 'Ditolak' : 'Disetujui'}
+                                      </span>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <span className="font-bold text-slate-900">{item.kodeMatkul}</span> &ndash; {item.namaMatkul} ({item.sks} SKS)
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openActionDialog(item, 'PRODI', 'SETUJU')}
+                                  title="Setujui"
+                                  className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openActionDialog(item, 'PRODI', 'TOLAK')}
+                                  title="Tolak"
+                                  className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-3 max-w-xs">
-                          <p className="text-slate-600 line-clamp-2 italic">&ldquo;{item.alasan}&rdquo;</p>
+                        <td className="px-3 py-3 max-w-[200px]">
+                          <p className="text-slate-600 line-clamp-2 leading-snug">{item.alasan}</p>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              onClick={() => openDetailModal(item)}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
-                            >
-                              Detail
-                            </button>
-                            <button
-                              onClick={() => openActionDialog(item, 'PRODI', 'SETUJU')}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs"
-                            >
-                              Setujui
-                            </button>
-                            <button
-                              onClick={() => openActionDialog(item, 'PRODI', 'TOLAK')}
-                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs"
-                            >
-                              Tolak
-                            </button>
-                          </div>
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(item)}
+                            title="Lihat Detail Pengajuan"
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
                         </td>
                       </tr>
                       )
@@ -1784,7 +1850,7 @@ export default function PengguguranMataKuliahPage() {
               )
             })()}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left min-w-[840px]">
+              <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                   <tr>
                     <th className="pl-4 pr-2 py-3 w-10">
@@ -1796,12 +1862,12 @@ export default function PengguguranMataKuliahPage() {
                         aria-label="Pilih semua pengajuan keputusan akademik"
                       />
                     </th>
-                    <th className="px-4 py-3">No. Pengajuan</th>
-                    <th className="px-4 py-3">Mahasiswa</th>
-                    <th className="px-4 py-3">Prodi</th>
-                    <th className="px-4 py-3">Mata Kuliah</th>
-                    <th className="px-4 py-3">Verifikasi Prodi</th>
-                    <th className="px-4 py-3 text-center">Keputusan Akademik</th>
+                    <th className="px-3 py-3">No. Pengajuan</th>
+                    <th className="px-3 py-3">Mahasiswa</th>
+                    <th className="px-3 py-3">Program Studi</th>
+                    <th className="px-3 py-3">Mata Kuliah &amp; Keputusan</th>
+                    <th className="px-3 py-3">Status Program Studi</th>
+                    <th className="px-3 py-3 text-center">Detail</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1815,6 +1881,7 @@ export default function PengguguranMataKuliahPage() {
                   ) : (
                     akademikPendingItems.map((item) => {
                       const isChecked = selectedIds.includes(item.id)
+                      const subItems: any[] = Array.isArray(item.items) && item.items.length > 0 ? item.items : []
                       return (
                       <tr key={item.id} className={`transition ${isChecked ? 'bg-blue-50/50' : 'hover:bg-slate-50/80'}`}>
                         <td className="pl-4 pr-2 py-3">
@@ -1825,49 +1892,105 @@ export default function PengguguranMataKuliahPage() {
                             className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20 cursor-pointer"
                           />
                         </td>
-                        <td className="px-4 py-3 font-mono font-bold text-slate-900">{item.nomorPengajuan}</td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{cleanStudentName(item.namaMahasiswa)}</div>
+                        <td className="px-3 py-3 font-bold text-slate-900 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-ut-blue shrink-0" />
+                            <span>{item.nomorPengajuan}</span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-slate-900 leading-snug">{cleanStudentName(item.namaMahasiswa)}</div>
                           <div className="text-[11px] text-slate-500">NIM: {item.nim}</div>
                         </td>
-                        <td className="px-4 py-3">
-                          <span className="font-bold text-slate-800">{item.prodiCode}</span>
+                        <td className="px-3 py-3">
+                          <span className="font-semibold text-slate-800 leading-snug block">{getProdiNameByCode(item.prodiCode)}</span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{item.kodeMatkul}</div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{item.namaMatkul}</div>
-                          <span className="text-[10px] text-emerald-700 font-bold">Non-Inti ({item.sks} SKS)</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-emerald-700 flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" /> Disetujui Prodi
-                          </div>
-                          <div className="text-[10px] text-slate-500">Oleh: {item.verifikatorProdiName || 'Petugas Prodi'}</div>
-                          {item.catatanProdi && (
-                            <div className="text-[10px] text-slate-600 italic mt-0.5">&ldquo;{item.catatanProdi}&rdquo;</div>
+                        <td className="px-3 py-3 min-w-[260px]">
+                          {subItems.length > 0 ? (
+                            <div className="space-y-1.5">
+                              {subItems.map((it: any) => {
+                                const isPending = it.status === 'DISETUJUI_PRODI'
+                                return (
+                                  <div key={it.id} className="flex items-center justify-between gap-2 bg-slate-50/80 px-2.5 py-1.5 rounded-xl border border-slate-200/70">
+                                    <div className="min-w-0 leading-snug">
+                                      <span className="font-bold text-slate-900">{it.kodeMatkul}</span>{' '}
+                                      <span className="text-slate-600">
+                                        &ndash; {String(it.namaMatkul || '').replace(/\s*\([^)]*\)/g, '').trim()}
+                                      </span>{' '}
+                                      <span className="text-[11px] text-slate-400 whitespace-nowrap">({it.sks} SKS)</span>
+                                    </div>
+                                    {isPending ? (
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() => openActionDialog(item, 'AKADEMIK', 'SETUJU', it.id)}
+                                          title={`Setujui ${it.kodeMatkul}`}
+                                          className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition active:scale-95"
+                                        >
+                                          <Check className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => openActionDialog(item, 'AKADEMIK', 'TOLAK', it.id)}
+                                          title={`Tolak ${it.kodeMatkul}`}
+                                          className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition active:scale-95"
+                                        >
+                                          <X className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className={`text-[11px] font-semibold shrink-0 ${it.status.includes('DITOLAK') ? 'text-rose-700' : 'text-emerald-700'}`}>
+                                        {it.status.includes('DITOLAK') ? 'Ditolak' : 'Disetujui'}
+                                      </span>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <span className="font-bold text-slate-900">{item.kodeMatkul}</span> &ndash; {item.namaMatkul} ({item.sks} SKS)
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openActionDialog(item, 'AKADEMIK', 'SETUJU')}
+                                  title="Setujui Akhir"
+                                  className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openActionDialog(item, 'AKADEMIK', 'TOLAK')}
+                                  title="Tolak"
+                                  className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
                           )}
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              onClick={() => openDetailModal(item)}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold"
-                            >
-                              Detail
-                            </button>
-                            <button
-                              onClick={() => openActionDialog(item, 'AKADEMIK', 'SETUJU')}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs"
-                            >
-                              Setujui Akhir
-                            </button>
-                            <button
-                              onClick={() => openActionDialog(item, 'AKADEMIK', 'TOLAK')}
-                              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs"
-                            >
-                              Tolak
-                            </button>
+                        <td className="px-3 py-3 max-w-[160px]">
+                          <div className="font-semibold text-emerald-700 inline-flex items-center gap-1 leading-snug">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Disetujui Program Studi</span>
                           </div>
+                          {item.catatanProdi && (
+                            <div className="text-[11px] text-slate-600 mt-0.5 leading-snug">{item.catatanProdi}</div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(item)}
+                            title="Lihat Detail Pengajuan"
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-[#002B49] transition active:scale-95"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
                         </td>
                       </tr>
                       )
@@ -2968,38 +3091,40 @@ export default function PengguguranMataKuliahPage() {
               {(() => {
                 const targetStatus = actionType === 'PRODI' ? 'MENUNGGU_VERIFIKASI_PRODI' : 'DISETUJUI_PRODI'
                 const subItems = Array.isArray(selectedItem.items)
-                  ? selectedItem.items.filter((it) => it.status === targetStatus)
+                  ? selectedItem.items.filter((it) => it.status === targetStatus && itemDecisions[it.id] !== undefined)
                   : []
 
                 if (subItems.length > 0) {
                   return (
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <label className="font-semibold text-slate-700">Keputusan Per Mata Kuliah ({subItems.length} MK) *</label>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
-                              for (const it of subItems) next[it.id] = { keputusan: 'SETUJU', catatan: itemDecisions[it.id]?.catatan || '' }
-                              setItemDecisions(next)
-                            }}
-                            className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100"
-                          >
-                            Setujui Semua
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
-                              for (const it of subItems) next[it.id] = { keputusan: 'TOLAK', catatan: itemDecisions[it.id]?.catatan || '' }
-                              setItemDecisions(next)
-                            }}
-                            className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-100"
-                          >
-                            Tolak Semua
-                          </button>
-                        </div>
+                        <label className="font-semibold text-slate-700">Keputusan Mata Kuliah ({subItems.length} MK) *</label>
+                        {subItems.length > 1 && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
+                                for (const it of subItems) next[it.id] = { keputusan: 'SETUJU', catatan: itemDecisions[it.id]?.catatan || '' }
+                                setItemDecisions(next)
+                              }}
+                              className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold hover:bg-emerald-100"
+                            >
+                              Setujui Semua
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next: Record<string, { keputusan: 'SETUJU' | 'TOLAK'; catatan: string }> = {}
+                                for (const it of subItems) next[it.id] = { keputusan: 'TOLAK', catatan: itemDecisions[it.id]?.catatan || '' }
+                                setItemDecisions(next)
+                              }}
+                              className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-100"
+                            >
+                              Tolak Semua
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
