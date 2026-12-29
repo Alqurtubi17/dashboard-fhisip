@@ -11,6 +11,7 @@ function buildDatabaseUrl(): string | undefined {
       if (!url.searchParams.has('pgbouncer')) url.searchParams.set('pgbouncer', 'true')
       if (!url.searchParams.has('connect_timeout')) url.searchParams.set('connect_timeout', '15')
       if (!url.searchParams.has('pool_timeout')) url.searchParams.set('pool_timeout', '20')
+      if (!url.searchParams.has('connection_limit')) url.searchParams.set('connection_limit', '5')
     }
     return url.toString()
   } catch {
@@ -27,7 +28,7 @@ function isTransientConnectionError(err: unknown): boolean {
     msg.includes('kind: Closed') ||
     msg.includes('Server has closed the connection') ||
     msg.includes('Connection terminated unexpectedly') ||
-    msg.includes('Can\'t reach database server') ||
+    msg.includes("Can't reach database server") ||
     msg.includes('ECONNRESET')
   )
 }
@@ -36,7 +37,12 @@ function createPrismaClient() {
   const dbUrl = buildDatabaseUrl()
   const baseClient = new PrismaClient({
     ...(dbUrl ? { datasources: { db: { url: dbUrl } } } : {}),
-    log: process.env.NODE_ENV === 'development' ? ['error'] : ['error'],
+    log: [{ level: 'error', emit: 'event' }],
+  })
+
+  baseClient.$on('error', (e) => {
+    if (isTransientConnectionError(e.message)) return
+    console.error('[Prisma Error]', e.message)
   })
 
   return baseClient.$extends({
@@ -74,8 +80,18 @@ function createPrismaClient() {
 
 export type ExtendedPrismaClient = ReturnType<typeof createPrismaClient>
 
-const globalForPrisma = globalThis as unknown as { prisma: ExtendedPrismaClient }
+const PRISMA_CLIENT_VERSION = 2
+const globalForPrisma = globalThis as unknown as {
+  prisma?: ExtendedPrismaClient
+  prismaVersion?: number
+}
 
-export const prisma: ExtendedPrismaClient = globalForPrisma.prisma ?? createPrismaClient()
+export const prisma: ExtendedPrismaClient =
+  globalForPrisma.prisma && globalForPrisma.prismaVersion === PRISMA_CLIENT_VERSION
+    ? globalForPrisma.prisma
+    : createPrismaClient()
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prisma = prisma
+  globalForPrisma.prismaVersion = PRISMA_CLIENT_VERSION
+}
