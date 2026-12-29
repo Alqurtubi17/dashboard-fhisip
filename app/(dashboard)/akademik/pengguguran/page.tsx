@@ -1201,10 +1201,29 @@ export default function PengguguranMataKuliahPage() {
               </p>
             </div>
 
-            <div className="p-3 rounded-xl border bg-slate-50/50 border-slate-200 text-slate-600">
+            <div
+              className={`p-3 rounded-xl border transition ${
+                activePeriode.timeline.currentStage === 'PENGUMUMAN' ||
+                activePeriode.timeline.currentStage === 'SELESAI'
+                  ? 'bg-slate-50/90 border-slate-300 text-slate-900 shadow-2xs'
+                  : 'bg-slate-50/50 border-slate-200 text-slate-600'
+              }`}
+            >
               <div className="flex items-center justify-between font-bold text-slate-800">
                 <span>4. Pengumuman Hasil</span>
-                <span className="text-[11px] font-semibold text-slate-500">Terjadwal</span>
+                <span
+                  className={`text-[11px] font-semibold ${
+                    activePeriode.timeline.currentStage === 'PENGUMUMAN' ||
+                    activePeriode.timeline.currentStage === 'SELESAI'
+                      ? 'text-emerald-700'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  {activePeriode.timeline.currentStage === 'PENGUMUMAN' ||
+                  activePeriode.timeline.currentStage === 'SELESAI'
+                    ? 'Berjalan'
+                    : 'Terjadwal'}
+                </span>
               </div>
               <p className="mt-1.5 text-[11px] text-slate-500">
                 {formatWIBDateShort(activePeriode.pengumumanDate)}
@@ -3498,6 +3517,15 @@ export default function PengguguranMataKuliahPage() {
                     required
                     value={periodeForm.keputusanAkademikEnd}
                     onChange={(e) => setPeriodeForm({ ...periodeForm, keputusanAkademikEnd: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-1">Tanggal Pengumuman Hasil</label>
+                  <input
+                    type="datetime-local"
+                    value={periodeForm.pengumumanDate}
+                    onChange={(e) => setPeriodeForm({ ...periodeForm, pengumumanDate: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
                   />
                 </div>
