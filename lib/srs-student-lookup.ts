@@ -109,3 +109,81 @@ export async function checkStudentSrsEligibility(nim: string): Promise<SrsStuden
     }
   }
 }
+
+export interface SrsSuratDefaults {
+  utDaerah: string
+  kota: string
+  masaRegistrasi: string
+}
+
+const suratDefaultsCache = new Map<string, { ts: number; data: SrsSuratDefaults }>()
+
+function toTitleCase(str: string): string {
+  return str
+    .toLowerCase()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+}
+
+/**
+ * Mengambil default UT Daerah, Kota, dan Masa Registrasi dari header API SRS UT (UO_Z4X_MS_ZDE)
+ * untuk mengisi otomatis bagian surat permohonan pengguguran mahasiswa.
+ */
+export async function getStudentSrsSuratDefaults(nim: string): Promise<SrsSuratDefaults> {
+  const cleanNim = nim.trim()
+  const cached = suratDefaultsCache.get(cleanNim)
+  if (cached && Date.now() - cached.ts < 30 * 60 * 1000) {
+    return cached.data
+  }
+
+  const empty: SrsSuratDefaults = { utDaerah: '', kota: '', masaRegistrasi: '' }
+  try {
+    const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000))
+    const lkamRes = (await Promise.race([
+      fetchUtApi('UO_Z4X_MS_ZDE', { nim: cleanNim }),
+      timeoutPromise,
+    ])) as Awaited<ReturnType<typeof fetchUtApi>> | null
+
+    const header = lkamRes?.data?.data?.[0]?.header
+    if (!header) return empty
+
+    const rawUtDaerah = String(
+      header.nama_upbjj ||
+        header.upbjj ||
+        header.ut_daerah ||
+        header.nama_ut_daerah ||
+        ''
+    ).trim()
+    const cleanUtDaerah = rawUtDaerah.replace(/^\d+\s*\/\s*/, '').trim()
+
+    const rawKota = String(
+      header.nama_kabko ||
+        header.kabko ||
+        header.kab_kota ||
+        header.kota ||
+        header.nama_kota ||
+        ''
+    ).trim()
+    const cleanKota = rawKota
+      ? rawKota === rawKota.toUpperCase()
+        ? toTitleCase(rawKota)
+        : rawKota
+      : ''
+
+    const masaRegistrasi = String(
+      header.masa_registrasi || header.masa || header.masa_regis || ''
+    ).trim()
+
+    const result: SrsSuratDefaults = {
+      utDaerah: cleanUtDaerah,
+      kota: cleanKota,
+      masaRegistrasi,
+    }
+    if (result.utDaerah || result.kota || result.masaRegistrasi) {
+      suratDefaultsCache.set(cleanNim, { ts: Date.now(), data: result })
+    }
+    return result
+  } catch {
+    return empty
+  }
+}
+

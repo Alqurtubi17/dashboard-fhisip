@@ -124,6 +124,15 @@ export default function StudentPengguguranPage() {
       if (meRes.success) {
         setStudent(meRes.student)
         setActivePeriode(meRes.activePeriode)
+        if (meRes.student?.utDaerah) {
+          setSuratUtDaerah((prev) => prev || meRes.student.utDaerah)
+        }
+        if (meRes.student?.kota) {
+          setSuratKota((prev) => prev || meRes.student.kota)
+        }
+        if (meRes.activePeriode?.semester) {
+          setSuratMasaRegistrasi((prev) => prev || meRes.activePeriode.semester)
+        }
         if (meRes.prodiPolicy) {
           setProdiPolicy(meRes.prodiPolicy)
         }
