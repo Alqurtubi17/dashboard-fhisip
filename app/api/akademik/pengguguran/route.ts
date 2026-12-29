@@ -807,6 +807,14 @@ export async function PATCH(req: NextRequest) {
             keputusanAkademikName: user.name,
             keputusanAkademikAt: now,
             catatanAkademik: catatan ? String(catatan).trim() : null,
+            ...(nextStatus === 'DISETUJUI_AKADEMIK'
+              ? {
+                  isArchived: true,
+                  archivedAt: now,
+                  archivedById: user.id,
+                  archivedByName: user.name,
+                }
+              : {}),
           },
         }),
         prisma.riwayatPengguguran.createMany({
