@@ -445,7 +445,10 @@ export async function POST(req: NextRequest) {
     )
   } catch (error: any) {
     console.error('Error submitting student pengguguran:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal menyimpan pengajuan' }, { status: 500 })
+    return NextResponse.json(
+      { error: 'Terjadi kendala saat menyimpan pengajuan. Silakan coba kembali.' },
+      { status: 500 }
+    )
   }
 }
 

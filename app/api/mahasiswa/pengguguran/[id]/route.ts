@@ -244,7 +244,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: 'Aksi tidak dikenali' }, { status: 400 })
   } catch (error: any) {
     console.error('Error updating student pengajuan:', error)
-    return NextResponse.json({ error: error?.message || 'Gagal memperbarui pengajuan' }, { status: 500 })
+    const msg = String(error?.message || '')
+    const isPrismaOrInternal =
+      msg.includes('Prisma') || msg.includes('prisma.') || msg.includes('Invalid `') || msg.length > 180
+    return NextResponse.json(
+      { error: isPrismaOrInternal || !msg ? 'Terjadi kendala saat memperbarui pengajuan. Silakan coba kembali.' : msg },
+      { status: 500 }
+    )
   }
 }
 
