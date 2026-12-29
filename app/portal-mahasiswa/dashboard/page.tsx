@@ -139,41 +139,47 @@ export default function StudentDashboardPage() {
                 date: `${formatWIBDateShort(activePeriode.pengajuanStart)} \u2013 ${formatWIBDateShort(activePeriode.pengajuanEnd)}`,
                 isOpen: Boolean(timeline?.isPengajuanOpen),
                 statusText: timeline?.isPengajuanOpen ? 'Buka' : 'Tutup',
+                statusClass: timeline?.isPengajuanOpen ? 'text-emerald-700' : 'text-slate-400',
               },
               {
                 title: '2. Verifikasi Program Studi',
                 date: `${formatWIBDateShort(activePeriode.verifikasiProdiStart)} \u2013 ${formatWIBDateShort(activePeriode.verifikasiProdiEnd)}`,
                 isOpen: Boolean(timeline?.isVerifikasiProdiOpen),
-                statusText: timeline?.isVerifikasiProdiOpen ? 'Buka' : 'Tutup',
+                statusText: timeline?.isVerifikasiProdiOpen ? 'Berjalan' : 'Tutup',
+                statusClass: timeline?.isVerifikasiProdiOpen ? 'text-blue-700' : 'text-slate-400',
               },
               {
                 title: '3. Keputusan Akademik',
                 date: `${formatWIBDateShort(activePeriode.keputusanAkademikStart)} \u2013 ${formatWIBDateShort(activePeriode.keputusanAkademikEnd)}`,
                 isOpen: Boolean(timeline?.isKeputusanAkademikOpen),
-                statusText: timeline?.isKeputusanAkademikOpen ? 'Buka' : 'Tutup',
+                statusText: timeline?.isKeputusanAkademikOpen ? 'Berjalan' : 'Tutup',
+                statusClass: timeline?.isKeputusanAkademikOpen ? 'text-purple-700' : 'text-slate-400',
               },
               {
                 title: '4. Pengumuman Hasil',
                 date: formatWIBDateShort(activePeriode.pengumumanDate),
-                isOpen: false,
-                statusText: 'Terjadwal',
+                isOpen: timeline?.currentStage === 'PENGUMUMAN' || timeline?.currentStage === 'SELESAI',
+                statusText:
+                  timeline?.currentStage === 'PENGUMUMAN' || timeline?.currentStage === 'SELESAI'
+                    ? 'Berjalan'
+                    : 'Terjadwal',
+                statusClass:
+                  timeline?.currentStage === 'PENGUMUMAN' || timeline?.currentStage === 'SELESAI'
+                    ? 'text-emerald-700'
+                    : 'text-slate-500',
               },
             ].map((stage) => (
               <div
                 key={stage.title}
                 className={`p-3.5 rounded-xl border transition ${
                   stage.isOpen
-                    ? 'bg-emerald-50/40 border-emerald-200'
-                    : 'bg-slate-50/60 border-slate-200/80'
+                    ? 'bg-slate-50/90 border-slate-300 shadow-2xs'
+                    : 'bg-slate-50/50 border-slate-200/80'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-800">{stage.title}</span>
-                  <span
-                    className={`text-[11px] font-semibold ${
-                      stage.isOpen ? 'text-emerald-700' : 'text-slate-400'
-                    }`}
-                  >
+                  <span className={`text-[11px] font-semibold ${stage.statusClass}`}>
                     {stage.statusText}
                   </span>
                 </div>
