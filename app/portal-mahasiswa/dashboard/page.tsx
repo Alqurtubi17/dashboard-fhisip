@@ -66,28 +66,37 @@ export default function StudentDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Student Welcome Hero Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#00223A] via-[#002B49] to-[#013B63] text-white p-6 sm:p-8 rounded-3xl border border-white/10 shadow-xl shadow-blue-950/10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2 relative z-10">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Selamat Datang, {cleanStudentName(student?.name)}
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#00223A] via-[#002B49] to-[#013B63] text-white p-6 sm:p-7 rounded-2xl border border-white/10 shadow-lg shadow-blue-950/10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="space-y-1.5 relative z-10">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Selamat Datang,{' '}
+            {cleanStudentName(student?.name)
+              .toLowerCase()
+              .replace(/\b\w/g, (ch) => ch.toUpperCase())}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-200 font-medium">
-            NIM <strong className="text-amber-300 font-mono">{student?.nim}</strong> &bull; {student?.prodi} &bull; Semester {student?.semester}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-slate-200 font-normal">
+            <span>
+              NIM <span className="font-semibold text-amber-300">{student?.nim}</span>
+            </span>
+            <span className="text-white/30">&bull;</span>
+            <span>{student?.prodi}</span>
+            <span className="text-white/30">&bull;</span>
+            <span>Semester {student?.semester}</span>
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 relative z-10">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 relative z-10 shrink-0">
           <Link
             href="/portal-mahasiswa/pengguguran"
-            className={`flex items-center justify-center gap-2.5 px-6 py-3 rounded-2xl text-xs font-bold shadow-lg transition-all ${
+            className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold shadow-md transition-all ${
               timeline?.isPengajuanOpen
                 ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-amber-500/20 active:scale-95'
                 : 'bg-white/10 text-white/50 cursor-not-allowed border border-white/10'
             }`}
           >
-            <BookX className="w-4 h-4" />
+            <BookX className="w-4 h-4 shrink-0" />
             <span>Ajukan Pengguguran Mata Kuliah</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
         </div>
       </div>

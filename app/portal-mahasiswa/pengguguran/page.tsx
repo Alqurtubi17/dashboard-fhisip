@@ -826,12 +826,9 @@ export default function StudentPengguguranPage() {
                           }
                         />
                       </td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-slate-800 whitespace-nowrap">{c.kode_mk}</td>
+                      <td className="px-4 py-3.5 font-semibold text-slate-800 whitespace-nowrap">{c.kode_mk}</td>
                       <td className="px-4 py-3.5">
-                        <div className="font-bold text-slate-800">{c.nama_mk}</div>
-                        <div className="text-[11px] text-slate-400">
-                          {c.nama_prodi || student?.prodi} • Kurikulum {c.kurikulum}
-                        </div>
+                        <div className="font-semibold text-slate-800">{c.nama_mk}</div>
                       </td>
                       <td className="px-4 py-3.5 font-semibold text-slate-600 whitespace-nowrap">{c.sks} SKS</td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
