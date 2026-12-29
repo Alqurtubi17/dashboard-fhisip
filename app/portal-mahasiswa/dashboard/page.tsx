@@ -80,8 +80,6 @@ export default function StudentDashboardPage() {
             </span>
             <span className="text-white/30">&bull;</span>
             <span>{student?.prodi}</span>
-            <span className="text-white/30">&bull;</span>
-            <span>Semester {student?.semester}</span>
           </div>
         </div>
 
@@ -110,9 +108,9 @@ export default function StudentDashboardPage() {
                 <CalendarClock className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-800 text-sm sm:text-base">{activePeriode.nama}</h3>
+                <h3 className="font-bold text-slate-900 text-sm sm:text-base">{activePeriode.nama}</h3>
                 <p className="text-xs text-slate-500">
-                  Semester {activePeriode.semester} • Tahun Akademik {activePeriode.tahunAkademik}
+                  Tahun Akademik {activePeriode.tahunAkademik}
                 </p>
               </div>
             </div>
@@ -135,53 +133,53 @@ export default function StudentDashboardPage() {
 
           {/* Stepper Timeline Visual */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div
-              className={`p-3.5 rounded-xl border ${
-                timeline?.isPengajuanOpen
-                  ? 'bg-emerald-50/70 border-emerald-300 text-emerald-900 font-bold'
-                  : 'bg-slate-50 border-slate-200 text-slate-600'
-              }`}
-            >
-              <div>1. Pengajuan Mahasiswa</div>
-              <p className="mt-1 text-[11px] font-normal text-slate-500">
-                {formatWIBDateShort(activePeriode.pengajuanStart)} s/d {formatWIBDateShort(activePeriode.pengajuanEnd)}
-              </p>
-            </div>
-
-            <div
-              className={`p-3.5 rounded-xl border ${
-                timeline?.isVerifikasiProdiOpen
-                  ? 'bg-blue-50/70 border-blue-300 text-blue-900 font-bold'
-                  : 'bg-slate-50 border-slate-200 text-slate-600'
-              }`}
-            >
-              <div>2. Verifikasi Program Studi</div>
-              <p className="mt-1 text-[11px] font-normal text-slate-500">
-                {formatWIBDateShort(activePeriode.verifikasiProdiStart)} s/d {formatWIBDateShort(activePeriode.verifikasiProdiEnd)}
-              </p>
-            </div>
-
-            <div
-              className={`p-3.5 rounded-xl border ${
-                timeline?.isKeputusanAkademikOpen
-                  ? 'bg-purple-50/70 border-purple-300 text-purple-900 font-bold'
-                  : 'bg-slate-50 border-slate-200 text-slate-600'
-              }`}
-            >
-              <div>3. Keputusan Akademik</div>
-              <p className="mt-1 text-[11px] font-normal text-slate-500">
-                {formatWIBDateShort(activePeriode.keputusanAkademikStart)} s/d {formatWIBDateShort(activePeriode.keputusanAkademikEnd)}
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl border bg-slate-50 border-slate-200 text-slate-600">
-              <div className="flex items-center justify-between">
-                <span>4. Pengumuman Hasil</span>
+            {[
+              {
+                title: '1. Pengajuan Mahasiswa',
+                date: `${formatWIBDateShort(activePeriode.pengajuanStart)} \u2013 ${formatWIBDateShort(activePeriode.pengajuanEnd)}`,
+                isOpen: Boolean(timeline?.isPengajuanOpen),
+                statusText: timeline?.isPengajuanOpen ? 'Buka' : 'Tutup',
+              },
+              {
+                title: '2. Verifikasi Program Studi',
+                date: `${formatWIBDateShort(activePeriode.verifikasiProdiStart)} \u2013 ${formatWIBDateShort(activePeriode.verifikasiProdiEnd)}`,
+                isOpen: Boolean(timeline?.isVerifikasiProdiOpen),
+                statusText: timeline?.isVerifikasiProdiOpen ? 'Buka' : 'Tutup',
+              },
+              {
+                title: '3. Keputusan Akademik',
+                date: `${formatWIBDateShort(activePeriode.keputusanAkademikStart)} \u2013 ${formatWIBDateShort(activePeriode.keputusanAkademikEnd)}`,
+                isOpen: Boolean(timeline?.isKeputusanAkademikOpen),
+                statusText: timeline?.isKeputusanAkademikOpen ? 'Buka' : 'Tutup',
+              },
+              {
+                title: '4. Pengumuman Hasil',
+                date: formatWIBDateShort(activePeriode.pengumumanDate),
+                isOpen: false,
+                statusText: 'Terjadwal',
+              },
+            ].map((stage) => (
+              <div
+                key={stage.title}
+                className={`p-3.5 rounded-xl border transition ${
+                  stage.isOpen
+                    ? 'bg-emerald-50/40 border-emerald-200'
+                    : 'bg-slate-50/60 border-slate-200/80'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-800">{stage.title}</span>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      stage.isOpen ? 'text-emerald-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {stage.statusText}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">{stage.date}</p>
               </div>
-              <p className="mt-1 text-[11px] font-normal text-slate-500">
-                {formatWIBDateShort(activePeriode.pengumumanDate)}
-              </p>
-            </div>
+            ))}
           </div>
         </div>
       )}
