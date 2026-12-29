@@ -11,8 +11,10 @@ import {
   Loader2,
   Eye,
   EyeOff,
+  CheckCircle2,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
+import { useDebounce } from '@/hooks/useDebounce'
 
 export default function StudentRegisterPage() {
   const router = useRouter()
@@ -23,10 +25,51 @@ export default function StudentRegisterPage() {
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isNotFhisipAlert, setIsNotFhisipAlert] = useState(false)
+  const [checkingNim, setCheckingNim] = useState(false)
+  const [nimPreview, setNimPreview] = useState<{ name: string; prodiName: string } | null>(null)
+  const debouncedEmail = useDebounce(email.trim().toLowerCase(), 450)
 
   useEffect(() => {
     document.title = 'Registrasi Akun | Portal Mahasiswa FHISIP UT'
   }, [])
+
+  useEffect(() => {
+    setNimPreview(null)
+    if (!debouncedEmail.endsWith('@ecampus.ut.ac.id')) return
+    const nimPart = debouncedEmail.split('@')[0].trim()
+    if (!nimPart || nimPart.length < 5 || !/^[a-z0-9]+$/i.test(nimPart)) return
+
+    let active = true
+    const controller = new AbortController()
+    setCheckingNim(true)
+    setErrorMessage(null)
+    setIsNotFhisipAlert(false)
+
+    fetch(`/api/mahasiswa/auth/check-nim?nim=${encodeURIComponent(nimPart)}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}))
+        if (!active) return
+        if (!res.ok) {
+          setErrorMessage(json.error || 'Data mahasiswa tidak memenuhi syarat pendaftaran.')
+          setIsNotFhisipAlert(Boolean(json.notFhisip))
+          return
+        }
+        if (json.found) {
+          setNimPreview({ name: json.name, prodiName: json.prodiName })
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setCheckingNim(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [debouncedEmail])
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -144,9 +187,23 @@ export default function StudentRegisterPage() {
                   autoFocus
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
                 />
+                {checkingNim && (
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-600 absolute right-3.5 top-1/2 -translate-y-1/2" />
+                )}
+                {!checkingNim && nimPreview && (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 absolute right-3.5 top-1/2 -translate-y-1/2" />
+                )}
               </div>
+              {nimPreview && (
+                <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {nimPreview.name} &bull; {nimPreview.prodiName}
+                  </span>
+                </div>
+              )}
               <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
                 Gunakan email Ecampus Universitas Terbuka Anda. Kode verifikasi akan dikirimkan ke email tersebut untuk mengaktifkan akun.
               </p>
@@ -199,8 +256,8 @@ export default function StudentRegisterPage() {
 
             <button
               type="submit"
-              disabled={loading}
-              className="w-full mt-2 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] active:scale-[0.99] text-white text-xs font-bold shadow-lg shadow-blue-950/20 transition duration-150"
+              disabled={loading || checkingNim || isNotFhisipAlert}
+              className="w-full mt-2 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] active:scale-[0.99] text-white text-xs font-bold shadow-lg shadow-blue-950/20 transition duration-150 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
