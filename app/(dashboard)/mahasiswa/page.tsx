@@ -481,21 +481,22 @@ export default function MahasiswaPage() {
         description={`Sistem informasi dan pemantauan akademik 9 Program Studi FHISIP Universitas Terbuka.${
           lastSyncedAt ? ` Pembaruan terakhir: ${new Date(lastSyncedAt).toLocaleString('id-ID')}.` : ''
         }`}
-        actions={
-          isSuperAdmin ? (
-            <button
-              onClick={() => {
-                setSyncResult(null)
-                setSyncModalOpen(true)
-              }}
-              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition-all duration-150 shadow-lg active:scale-[0.98]"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Perbarui Data Mahasiswa</span>
-            </button>
-          ) : undefined
-        }
       />
+
+      {isSuperAdmin && (
+        <div className="flex justify-end">
+          <button
+            onClick={() => {
+              setSyncResult(null)
+              setSyncModalOpen(true)
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold text-xs transition shadow-xs"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Perbarui Data Mahasiswa</span>
+          </button>
+        </div>
+      )}
 
       {/* Database Empty Warning Banner for Super Admin */}
       {isSuperAdmin && totalCount === 0 && !loading && (

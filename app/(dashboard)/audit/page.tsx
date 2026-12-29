@@ -123,30 +123,10 @@ export default function AuditLogPage() {
       <PageBanner
         title="Catatan Aktivitas"
         description="Riwayat aktivitas pengguna dan sesi masuk pada sistem administrasi FHISIP Universitas Terbuka."
-        actions={
-          <div className="flex items-center gap-2">
-            <button
-              onClick={fetchLogs}
-              disabled={loading}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-semibold transition"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span>Muat Ulang</span>
-            </button>
-            <button
-              onClick={handleResetLogs}
-              disabled={loading}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-rose-500/90 hover:bg-rose-500 text-white text-xs font-semibold transition"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Bersihkan Catatan</span>
-            </button>
-          </div>
-        }
       />
 
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
           <input
             type="text"
@@ -155,6 +135,25 @@ export default function AuditLogPage() {
             placeholder="Cari aksi, nama user, atau IP..."
             className="input pl-10"
           />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={fetchLogs}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Muat Ulang</span>
+          </button>
+          <button
+            onClick={handleResetLogs}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Bersihkan Catatan</span>
+          </button>
         </div>
       </div>
 
