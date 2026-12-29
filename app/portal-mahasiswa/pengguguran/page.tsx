@@ -957,8 +957,9 @@ export default function StudentPengguguranPage() {
       </div>
 
       {/* Floating Action Bar untuk Pemilihan Multi Mata Kuliah */}
-      {selectedCourses.length > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-4 max-w-xl w-[92%] sm:w-auto animate-in slide-in-from-bottom-5">
+      {/* Floating Action Bar for Multi-Selection */}
+      {mounted && selectedCourses.length > 0 && createPortal(
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[99990] bg-slate-900/95 backdrop-blur-md text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700/80 flex items-center gap-4 max-w-xl w-[92%] sm:w-auto">
           <div className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-xl bg-blue-600 text-white font-black text-xs flex items-center justify-center shadow">
               {selectedCourses.length}
@@ -989,7 +990,8 @@ export default function StudentPengguguranPage() {
               Ajukan Pengguguran ({selectedCourses.length} MK)
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL PENGAJUAN */}
