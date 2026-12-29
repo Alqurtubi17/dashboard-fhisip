@@ -67,7 +67,7 @@ export async function checkStudentSrsEligibility(nim: string): Promise<SrsStuden
       timeoutPromise,
     ])) as Awaited<ReturnType<typeof fetchUtApi>> | null
 
-    const header = lkamRes?.data?.data?.[0]?.header
+    const header = lkamRes?.data?.data?.[0]?.header2?.[0] || lkamRes?.data?.data?.[0]?.header
     if (!header) {
       return {
         found: false,
@@ -143,7 +143,7 @@ export async function getStudentSrsSuratDefaults(nim: string): Promise<SrsSuratD
       timeoutPromise,
     ])) as Awaited<ReturnType<typeof fetchUtApi>> | null
 
-    const header = lkamRes?.data?.data?.[0]?.header
+    const header = lkamRes?.data?.data?.[0]?.header2?.[0] || lkamRes?.data?.data?.[0]?.header
     if (!header) return empty
 
     const rawUtDaerah = String(
