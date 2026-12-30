@@ -69,9 +69,9 @@ export default function MenusPage() {
     formState: { errors, isSubmitting },
   } = useForm<MenuForm>({ resolver: zodResolver(menuSchema) })
 
-  const load = async () => {
-    setLoading(true)
-    const res = await fetch('/api/menus')
+  const load = async (silent = false) => {
+    if (!silent) setLoading(true)
+    const res = await fetch('/api/menus', { cache: 'no-store' })
     setMenus(await res.json())
     setLoading(false)
   }
@@ -120,16 +120,26 @@ export default function MenusPage() {
       return
     }
     setModalOpen(false)
-    load()
+    void load(true)
   }
 
   const confirmDelete = async () => {
     if (!deleteTarget) return
-    const res = await fetch(`/api/menus/${deleteTarget.id}`, { method: 'DELETE' })
+    const deletedId = deleteTarget.id
+    const res = await fetch(`/api/menus/${deletedId}`, { method: 'DELETE' })
     const json = await res.json()
-    if (!res.ok) showToast(json.error ?? 'Gagal menghapus menu', 'error')
+    if (!res.ok) {
+      showToast(json.error ?? 'Gagal menghapus menu', 'error')
+      setDeleteTarget(null)
+      return
+    }
+    setMenus((prev) =>
+      prev
+        .filter((m) => m.id !== deletedId)
+        .map((m) => ({ ...m, children: m.children.filter((c) => c.id !== deletedId) }))
+    )
     setDeleteTarget(null)
-    load()
+    void load(true)
   }
 
   const selectedIcon = watch('icon')
