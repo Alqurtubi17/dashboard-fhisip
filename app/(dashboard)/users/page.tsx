@@ -299,7 +299,7 @@ export default function UsersPage() {
     const res = await fetch(`/api/users/${deleteTarget.id}`, { method: 'DELETE' })
     const json = await res.json()
     if (!res.ok) {
-      alert(json.error ?? 'Gagal menghapus pengguna')
+      showToast(json.error ?? 'Gagal menghapus pengguna', 'error')
     }
     setDeleteTarget(null)
     staffUsersCache.clear()

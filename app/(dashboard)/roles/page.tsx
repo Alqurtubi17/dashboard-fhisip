@@ -38,6 +38,12 @@ export default function RolesPage() {
   const [editingRole, setEditingRole] = useState<Role | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Role | null>(null)
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
+
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3500)
+  }
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
@@ -110,7 +116,7 @@ export default function RolesPage() {
     const res = await fetch(`/api/roles/${deleteTarget.id}`, { method: 'DELETE' })
     const json = await res.json()
     if (!res.ok) {
-      alert(json.error ?? 'Gagal menghapus role')
+      showToast(json.error ?? 'Gagal menghapus role', 'error')
     }
     setDeleteTarget(null)
     loadRoles()
@@ -286,6 +292,20 @@ export default function RolesPage() {
                 Hapus
               </button>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {mounted && toast && createPortal(
+        <div className="fixed bottom-5 right-5 z-[120]">
+          <div
+            className={`px-4 py-3 rounded-2xl shadow-xl border text-xs font-semibold ${
+              toast.type === 'success'
+                ? 'bg-emerald-950 text-emerald-50 border-emerald-800'
+                : 'bg-rose-950 text-rose-50 border-rose-800'
+            }`}
+          >
+            {toast.message}
           </div>
         </div>,
         document.body

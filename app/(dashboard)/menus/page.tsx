@@ -54,6 +54,12 @@ export default function MenusPage() {
   const [editing, setEditing] = useState<Menu | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Menu | null>(null)
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
+
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3500)
+  }
 
   const {
     register,
@@ -121,7 +127,7 @@ export default function MenusPage() {
     if (!deleteTarget) return
     const res = await fetch(`/api/menus/${deleteTarget.id}`, { method: 'DELETE' })
     const json = await res.json()
-    if (!res.ok) alert(json.error ?? 'Gagal menghapus menu')
+    if (!res.ok) showToast(json.error ?? 'Gagal menghapus menu', 'error')
     setDeleteTarget(null)
     load()
   }
@@ -522,6 +528,20 @@ export default function MenusPage() {
                 Hapus
               </button>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {mounted && toast && createPortal(
+        <div className="fixed bottom-5 right-5 z-[120]">
+          <div
+            className={`px-4 py-3 rounded-2xl shadow-xl border text-xs font-semibold ${
+              toast.type === 'success'
+                ? 'bg-emerald-950 text-emerald-50 border-emerald-800'
+                : 'bg-rose-950 text-rose-50 border-rose-800'
+            }`}
+          >
+            {toast.message}
           </div>
         </div>,
         document.body

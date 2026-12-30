@@ -41,6 +41,7 @@ export default function RolePermissionsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const load = async () => {
     setLoading(true)
@@ -95,16 +96,17 @@ export default function RolePermissionsPage() {
         body: JSON.stringify({ permissionIds }),
       })
       setSaving(false)
+      setErrorMessage(null)
       if (res.ok) {
         setSaved(true)
         setTimeout(() => setSaved(false), 2500)
       } else {
         const json = await res.json()
-        alert(json.error ?? 'Gagal menyimpan pengaturan hak akses')
+        setErrorMessage(json.error ?? 'Gagal menyimpan pengaturan hak akses')
       }
-    } catch (e: any) {
+    } catch {
       setSaving(false)
-      alert('Terjadi kesalahan saat menyimpan pengaturan hak akses')
+      setErrorMessage('Terjadi kesalahan saat menyimpan pengaturan hak akses')
     }
   }
 
@@ -178,6 +180,14 @@ export default function RolePermissionsPage() {
       )}
 
       {/* Modules Grid */}
+      {errorMessage && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{errorMessage}</span>
+          <button type="button" onClick={() => setErrorMessage(null)} className="text-rose-500 hover:text-rose-700 font-bold">
+            &times;
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {Object.entries(modules).map(([moduleName, perms]) => {
           const allChecked = perms.every((p) => p.checked)
