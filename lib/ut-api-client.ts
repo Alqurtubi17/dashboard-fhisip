@@ -1,13 +1,24 @@
 import { prisma } from '@/lib/prisma'
 import { getExternalToken } from '@/lib/external-auth'
 
+const apiConfigCache = new Map<string, { ts: number; data: any }>()
+const API_CONFIG_CACHE_TTL_MS = 5 * 60 * 1000
+
 export async function fetchUtApi(code: string, payload: Record<string, any> = {}) {
   try {
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
-    const config = await prisma.apiConfig.findUnique({
-      where: { code: code.toUpperCase().trim() },
-      include: { provider: true },
-    })
+    const normalizedCode = code.toUpperCase().trim()
+    const cachedConfig = apiConfigCache.get(normalizedCode)
+    let config = cachedConfig && Date.now() - cachedConfig.ts < API_CONFIG_CACHE_TTL_MS ? cachedConfig.data : null
+    if (!config) {
+      config = await prisma.apiConfig.findUnique({
+        where: { code: normalizedCode },
+        include: { provider: true },
+      })
+      if (config) {
+        apiConfigCache.set(normalizedCode, { ts: Date.now(), data: config })
+      }
+    }
 
     if (!config) {
       return { success: false, error: `Config ${code} not found` }
