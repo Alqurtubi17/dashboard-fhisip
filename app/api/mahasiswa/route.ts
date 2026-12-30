@@ -119,8 +119,15 @@ export async function GET(req: Request) {
         andConditions.push({ status: { contains: 'Belum pernah registrasi', mode: 'insensitive' } })
       } else if (sLow === 'do' || sLow === 'drop-out' || sLow === 'dropout') {
         andConditions.push({ status: { in: ['Drop Out', 'DO atas permintaan', 'Mengundurkan Diri', 'Meninggal'] } })
-      } else if (sLow === 'adm') {
-        andConditions.push({ status: { contains: 'Persyaratan Adm', mode: 'insensitive' } })
+      } else if (sLow === 'adm' || sLow === 'adm-do' || sLow === 'lainnya') {
+        andConditions.push({
+          AND: [
+            { NOT: { status: { equals: 'Aktif', mode: 'insensitive' } } },
+            { NOT: { status: { equals: 'Non-Aktif', mode: 'insensitive' } } },
+            { NOT: { status: { in: ['Alumni', 'alumni', 'Lulus'] } } },
+            { NOT: { status: { contains: 'Belum pernah registrasi', mode: 'insensitive' } } },
+          ],
+        })
       } else {
         andConditions.push({ status: { contains: status, mode: 'insensitive' } })
       }
