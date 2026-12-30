@@ -7,6 +7,55 @@ import { evaluatePeriodTimeline, getProdiNameByCode } from '@/lib/pengguguran-ut
 import { resolveProdiInfo } from '@/lib/prodi-codes'
 import { getSafeErrorMessage } from '@/lib/error-utils'
 
+async function getCurrentUserFast(req: Request) {
+  let userId = req.headers.get('x-user-id')
+  let roleSlug = req.headers.get('x-user-role')
+  let userName = ''
+  let userEmail = req.headers.get('x-user-email') || ''
+
+  if (!userId || !roleSlug) {
+    try {
+      const cookieStore = cookies()
+      const token = cookieStore.get(ACCESS_COOKIE)?.value
+      if (token) {
+        const session = await verifyAccessToken(token)
+        if (session) {
+          userId = session.sub
+          roleSlug = session.role
+          userName = session.name || ''
+          userEmail = session.email || ''
+        }
+      }
+    } catch {
+      userId = null
+    }
+  }
+
+  if (!userId) return null
+
+  // For superadmin and akademik, JWT/headers already contain all required auth context without an extra DB roundtrip
+  if (roleSlug === 'superadmin' || roleSlug === 'akademik') {
+    return {
+      id: userId,
+      name: userName,
+      email: userEmail,
+      prodiCode: null as string | null,
+      role: { slug: roleSlug },
+    }
+  }
+
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      prodiCode: true,
+      role: { select: { slug: true } },
+    },
+  })
+}
+
 async function getCurrentUser(req: Request) {
   let userId = req.headers.get('x-user-id')
   if (!userId) {
@@ -30,7 +79,7 @@ async function getCurrentUser(req: Request) {
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getCurrentUser(req)
+    const user = await getCurrentUserFast(req)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -104,7 +153,7 @@ export async function GET(req: NextRequest) {
       ...(periodeId && periodeId !== 'ALL' ? { periodeId } : {}),
     }
 
-    const [total, items, statsRaw, arsipCount, activePeriode] = await Promise.all([
+    const [total, items, statsRaw, activePeriode] = await Promise.all([
       prisma.pengajuanPengguguran.count({ where }),
       prisma.pengajuanPengguguran.findMany({
         where,
@@ -147,32 +196,27 @@ export async function GET(req: NextRequest) {
           createdAt: true,
           updatedAt: true,
           periode: { select: { id: true, semester: true, tahunAkademik: true, nama: true } },
-          mataKuliah: { select: { id: true, kodeMatkul: true, namaMatkul: true, sks: true, kategori: true } },
-          pengaju: { select: { id: true, name: true, email: true } },
-          verifikatorProdi: { select: { id: true, name: true, email: true } },
-          keputusanAkademikUser: { select: { id: true, name: true, email: true } },
-          items: { orderBy: { kodeMatkul: 'asc' } },
-          riwayat: { orderBy: { createdAt: 'desc' }, take: 1 },
+          items: {
+            select: {
+              id: true,
+              kodeMatkul: true,
+              namaMatkul: true,
+              sks: true,
+              grade: true,
+              status: true,
+            },
+            orderBy: { kodeMatkul: 'asc' },
+          },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),
-      // Stats count grouped by status for active items
+      // Single grouped stats query for both active and archived items
       prisma.pengajuanPengguguran.groupBy({
-        by: ['status'],
-        where: {
-          ...scopingFilter,
-          isArchived: false,
-        },
+        by: ['status', 'isArchived'],
+        where: scopingFilter,
         _count: { _all: true },
-      }),
-      // Count total archived items
-      prisma.pengajuanPengguguran.count({
-        where: {
-          ...scopingFilter,
-          isArchived: true,
-        },
       }),
       prisma.periodePengguguran.findFirst({
         where: { isActive: true },
@@ -188,10 +232,15 @@ export async function GET(req: NextRequest) {
       DITOLAK_PRODI: 0,
       DITOLAK_AKADEMIK: 0,
     }
+    let arsipCount = 0
 
     for (const s of statsRaw) {
-      statsMap[s.status] = s._count._all
-      statsMap.TOTAL += s._count._all
+      if (s.isArchived) {
+        arsipCount += s._count._all
+      } else {
+        statsMap[s.status] = (statsMap[s.status] || 0) + s._count._all
+        statsMap.TOTAL += s._count._all
+      }
     }
 
     const summary = {
