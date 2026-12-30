@@ -71,14 +71,16 @@ export default function MahasiswaPage() {
     nonAktif: number
     alumni: number
     belumReg: number
+    do?: number
     adm: number
   }>({
     total: 1000156,
-    aktif: 372744,
+    aktif: 372736,
     nonAktif: 292822,
     alumni: 195470,
     belumReg: 79167,
-    adm: 59953,
+    do: 78,
+    adm: 59883,
   })
 
   // Auth User state
@@ -606,8 +608,8 @@ export default function MahasiswaPage() {
           },
           {
             label: 'Adm / DO / Lainnya',
-            val: (categoryStats.adm || 0).toLocaleString('id-ID'),
-            sub: `${((categoryStats.adm / grandTotal) * 100).toFixed(1)}% dari total`,
+            val: ((categoryStats.adm || 0) + (categoryStats.do || 0)).toLocaleString('id-ID'),
+            sub: `${((((categoryStats.adm || 0) + (categoryStats.do || 0)) / grandTotal) * 100).toFixed(1)}% dari total`,
             statusCode: 'adm',
             icon: AlertCircle,
             color: 'text-slate-700 bg-slate-100 border-slate-200',
