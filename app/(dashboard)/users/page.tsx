@@ -60,7 +60,8 @@ type StudentAccount = {
 }
 
 const USERS_CACHE_TTL_MS = 5 * 60 * 1000
-let staffUsersCache: { users: User[]; roles: RoleOption[]; ts: number } | null = null
+const staffUsersCache = new Map<string, { items: User[]; total: number; ts: number }>()
+let rolesDropdownCache: { roles: RoleOption[]; ts: number } | null = null
 const studentAccountsCache = new Map<
   string,
   {
@@ -86,6 +87,7 @@ export default function UsersPage() {
   const [mounted, setMounted] = useState(false)
   const [activeTab, setActiveTab] = useState<'staff' | 'mahasiswa'>('staff')
   const [users, setUsers] = useState<User[]>([])
+  const [staffTotal, setStaffTotal] = useState(0)
   const [roles, setRoles] = useState<RoleOption[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -140,20 +142,51 @@ export default function UsersPage() {
   } = useForm<UserForm>({ resolver: zodResolver(userSchema) })
 
   const loadData = async (force = false) => {
-    if (!force && staffUsersCache && Date.now() - staffUsersCache.ts < USERS_CACHE_TTL_MS) {
-      setUsers(staffUsersCache.users)
-      setRoles(staffUsersCache.roles)
+    const queryKey = `${currentPage}|${pageSize}|${debouncedSearch}`
+    const cachedStaff = staffUsersCache.get(queryKey)
+    const cachedRoles = rolesDropdownCache
+
+    if (
+      !force &&
+      cachedStaff &&
+      cachedRoles &&
+      Date.now() - cachedStaff.ts < USERS_CACHE_TTL_MS &&
+      Date.now() - cachedRoles.ts < USERS_CACHE_TTL_MS
+    ) {
+      setUsers(cachedStaff.items)
+      setStaffTotal(cachedStaff.total)
+      setRoles(cachedRoles.roles)
       setLoading(false)
       return
     }
+
     setLoading(true)
-    const [resUsers, resRoles] = await Promise.all([fetch('/api/users'), fetch('/api/roles')])
-    const nextUsers = resUsers.ok ? await resUsers.json() : users
-    const nextRoles = resRoles.ok ? await resRoles.json() : roles
-    if (resUsers.ok) setUsers(nextUsers)
-    if (resRoles.ok) setRoles(nextRoles)
-    if (resUsers.ok && resRoles.ok) {
-      staffUsersCache = { users: nextUsers, roles: nextRoles, ts: Date.now() }
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      limit: String(pageSize),
+      search: debouncedSearch,
+    })
+    const [resUsers, resRoles] = await Promise.all([
+      fetch(`/api/users?${params.toString()}`, { cache: 'no-store' }),
+      cachedRoles && Date.now() - cachedRoles.ts < USERS_CACHE_TTL_MS && !force
+        ? Promise.resolve(null)
+        : fetch('/api/roles', { cache: 'no-store' }),
+    ])
+
+    if (resUsers.ok) {
+      const json = await resUsers.json()
+      const nextItems = Array.isArray(json) ? json : json.items || []
+      const nextTotal = Array.isArray(json) ? json.length : json.total ?? 0
+      setUsers(nextItems)
+      setStaffTotal(nextTotal)
+      staffUsersCache.set(queryKey, { items: nextItems, total: nextTotal, ts: Date.now() })
+    }
+    if (resRoles && resRoles.ok) {
+      const nextRoles = await resRoles.json()
+      setRoles(nextRoles)
+      rolesDropdownCache = { roles: nextRoles, ts: Date.now() }
+    } else if (cachedRoles) {
+      setRoles(cachedRoles.roles)
     }
     setLoading(false)
   }
@@ -200,8 +233,13 @@ export default function UsersPage() {
 
   useEffect(() => {
     setMounted(true)
-    loadData()
   }, [])
+
+  useEffect(() => {
+    if (activeTab === 'staff') {
+      loadData()
+    }
+  }, [activeTab, currentPage, pageSize, debouncedSearch])
 
   useEffect(() => {
     if (activeTab === 'mahasiswa') {
@@ -252,7 +290,7 @@ export default function UsersPage() {
       return
     }
     setModalOpen(false)
-    staffUsersCache = null
+    staffUsersCache.clear()
     loadData(true)
   }
 
@@ -264,7 +302,7 @@ export default function UsersPage() {
       alert(json.error ?? 'Gagal menghapus pengguna')
     }
     setDeleteTarget(null)
-    staffUsersCache = null
+    staffUsersCache.clear()
     loadData(true)
   }
 
@@ -364,14 +402,8 @@ export default function UsersPage() {
     }
   }
 
-  const filteredUsers = users.filter(
-    (u) =>
-      u.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-      u.email.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-      u.role.name.toLowerCase().includes(debouncedSearch.toLowerCase())
-  )
-
-  const paginatedUsers = filteredUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const filteredUsers = users
+  const paginatedUsers = users
 
   return (
     <div className="space-y-6">
@@ -540,10 +572,13 @@ export default function UsersPage() {
         {!loading && (
           <Pagination
             currentPage={currentPage}
-            totalItems={filteredUsers.length}
+            totalItems={staffTotal}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
-            onPageSizeChange={setPageSize}
+            onPageSizeChange={(s) => {
+              setPageSize(s)
+              setCurrentPage(1)
+            }}
           />
         )}
       </div>

@@ -32,6 +32,7 @@ type RoleForm = z.infer<typeof roleSchema>
 export default function RolesPage() {
   const [mounted, setMounted] = useState(false)
   const [roles, setRoles] = useState<Role[]>([])
+  const [totalRoles, setTotalRoles] = useState(0)
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingRole, setEditingRole] = useState<Role | null>(null)
@@ -49,18 +50,26 @@ export default function RolesPage() {
 
   const loadRoles = async () => {
     setLoading(true)
-    const res = await fetch('/api/roles')
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      limit: String(pageSize),
+    })
+    const res = await fetch(`/api/roles?${params.toString()}`, { cache: 'no-store' })
     const data = await res.json()
-    setRoles(data)
+    setRoles(Array.isArray(data) ? data : data.items || [])
+    setTotalRoles(Array.isArray(data) ? data.length : data.total ?? 0)
     setLoading(false)
   }
 
   useEffect(() => {
     setMounted(true)
-    loadRoles()
   }, [])
 
-  const paginatedRoles = roles.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  useEffect(() => {
+    loadRoles()
+  }, [currentPage, pageSize])
+
+  const paginatedRoles = roles
 
   const openCreate = () => {
     setEditingRole(null)
@@ -203,10 +212,13 @@ export default function RolesPage() {
         {!loading && (
           <Pagination
             currentPage={currentPage}
-            totalItems={roles.length}
+            totalItems={totalRoles}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
-            onPageSizeChange={setPageSize}
+            onPageSizeChange={(s) => {
+              setPageSize(s)
+              setCurrentPage(1)
+            }}
           />
         )}
       </div>

@@ -52,6 +52,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 
 export default function AuditLogPage() {
   const [logs, setLogs] = useState<AuditLogItem[]>([])
+  const [totalLogs, setTotalLogs] = useState(0)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 300)
@@ -60,9 +61,21 @@ export default function AuditLogPage() {
 
   const fetchLogs = async () => {
     setLoading(true)
-    const res = await fetch('/api/audit')
-    if (res.ok) setLogs(await res.json())
-    setLoading(false)
+    try {
+      const params = new URLSearchParams({
+        page: String(currentPage),
+        limit: String(pageSize),
+        search: debouncedSearch,
+      })
+      const res = await fetch(`/api/audit?${params.toString()}`, { cache: 'no-store' })
+      if (res.ok) {
+        const json = await res.json()
+        setLogs(json.items || [])
+        setTotalLogs(json.total ?? 0)
+      }
+    } finally {
+      setLoading(false)
+    }
   }
 
   const handleResetLogs = async () => {
@@ -72,6 +85,7 @@ export default function AuditLogPage() {
       const res = await fetch('/api/audit', { method: 'DELETE' })
       if (res.ok) {
         setLogs([])
+        setTotalLogs(0)
         setCurrentPage(1)
       }
     } catch (e) {
@@ -83,23 +97,14 @@ export default function AuditLogPage() {
 
   useEffect(() => {
     fetchLogs()
-  }, [])
+  }, [currentPage, pageSize, debouncedSearch])
 
   const handleSearchChange = (val: string) => {
     setSearch(val)
     setCurrentPage(1)
   }
 
-  const filteredLogs = logs.filter(
-    (log) =>
-      log.action.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-      (log.user?.name && log.user.name.toLowerCase().includes(debouncedSearch.toLowerCase())) ||
-      (log.user?.email && log.user.email.toLowerCase().includes(debouncedSearch.toLowerCase())) ||
-      (log.ip && log.ip.includes(debouncedSearch)) ||
-      formatIp(log.ip).toLowerCase().includes(debouncedSearch.toLowerCase())
-  )
-
-  const paginatedLogs = filteredLogs.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const paginatedLogs = logs
 
   const getActionBadge = (action: string) => {
     const act = action.toUpperCase()
@@ -177,7 +182,7 @@ export default function AuditLogPage() {
                   </td>
                 </tr>
               )}
-              {!loading && filteredLogs.length === 0 && (
+              {!loading && logs.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-5 py-6 text-center text-slate-400">
                     Belum ada catatan aktivitas.
@@ -240,10 +245,13 @@ export default function AuditLogPage() {
         {!loading && (
           <Pagination
             currentPage={currentPage}
-            totalItems={filteredLogs.length}
+            totalItems={totalLogs}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
-            onPageSizeChange={setPageSize}
+            onPageSizeChange={(s) => {
+              setPageSize(s)
+              setCurrentPage(1)
+            }}
           />
         )}
       </div>
