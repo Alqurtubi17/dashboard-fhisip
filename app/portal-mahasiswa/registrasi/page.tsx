@@ -11,7 +11,6 @@ import {
   Loader2,
   Eye,
   EyeOff,
-  CheckCircle2,
   GraduationCap,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
@@ -208,9 +207,6 @@ export default function StudentRegisterPage() {
                 {checkingNim && (
                   <Loader2 className="w-4 h-4 animate-spin text-blue-600 absolute right-3.5 top-1/2 -translate-y-1/2" />
                 )}
-                {!checkingNim && nimPreview && (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 absolute right-3.5 top-1/2 -translate-y-1/2" />
-                )}
               </div>
               {nimPreview && (
                 <div className="mt-2.5 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/90 flex items-center justify-between gap-3 animate-in fade-in duration-150">
@@ -230,10 +226,7 @@ export default function StudentRegisterPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 shrink-0">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>FHISIP</span>
-                  </div>
+                  <span className="text-[11px] font-semibold text-emerald-700 shrink-0">FHISIP</span>
                 </div>
               )}
               <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
