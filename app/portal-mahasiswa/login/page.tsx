@@ -30,10 +30,6 @@ function StudentLoginContent() {
   const isVerifiedParam = searchParams.get('verified') === '1'
   const isResetParam = searchParams.get('reset') === '1'
 
-  useEffect(() => {
-    document.title = 'Login | Portal Mahasiswa FHISIP UT'
-  }, [])
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
@@ -134,6 +130,7 @@ function StudentLoginContent() {
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
+                  placeholder="Masukkan email ecampus Anda"
                   required
                   autoFocus
                   value={email}

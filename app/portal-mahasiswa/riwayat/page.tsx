@@ -51,10 +51,6 @@ export default function StudentRiwayatPage() {
   }
 
   useEffect(() => {
-    document.title = 'Riwayat Pengajuan | Portal Mahasiswa FHISIP'
-  }, [])
-
-  useEffect(() => {
     fetchSubmissions()
   }, [page, pageSize, selectedStatus])
 

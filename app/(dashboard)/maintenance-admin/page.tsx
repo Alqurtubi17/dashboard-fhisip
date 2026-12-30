@@ -46,7 +46,6 @@ export default function MaintenanceAdminPage() {
   }
 
   useEffect(() => {
-    document.title = 'Pemeliharaan Sistem | FHISIP'
     loadState()
   }, [])
 

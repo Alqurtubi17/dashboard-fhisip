@@ -37,10 +37,6 @@ function VerificationContent() {
   const [cooldown, setCooldown] = useState(0)
   const [resending, setResending] = useState(false)
 
-  useEffect(() => {
-    document.title = 'Verifikasi Email | Portal Mahasiswa FHISIP UT'
-  }, [])
-
   // Cooldown timer countdown
   useEffect(() => {
     if (cooldown <= 0) return

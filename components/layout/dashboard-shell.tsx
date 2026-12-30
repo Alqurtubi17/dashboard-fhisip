@@ -23,49 +23,6 @@ export default function DashboardShell({
   children: React.ReactNode
 }) {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const pathname = usePathname()
-
-  useEffect(() => {
-    const findMenuTitle = (items: MenuItem[], path: string): string | null => {
-      for (const item of items) {
-        if (item.url && item.url === path) return item.name
-        if (item.children) {
-          const found = findMenuTitle(item.children, path)
-          if (found) return found
-        }
-      }
-      return null
-    }
-
-    let pageTitle = findMenuTitle(menus, pathname)
-
-    if (!pageTitle) {
-      const pathMap: Record<string, string> = {
-        '/dashboard': 'Dashboard',
-        '/laporan': 'Laporan',
-        '/users': 'Manajemen User',
-        '/roles': 'Role & Akses',
-        '/menus': 'Manajemen Menu',
-        '/mahasiswa': 'Data Mahasiswa',
-        '/akademik': 'Layanan Akademik',
-        '/kemahasiswaan': 'Kemahasiswaan',
-        '/audit': 'Audit Log',
-        '/maintenance-admin': 'Pemeliharaan Sistem',
-      }
-      pageTitle = pathMap[pathname]
-
-      if (!pageTitle) {
-        const segments = pathname.split('/').filter(Boolean)
-        if (segments.length > 0) {
-          pageTitle = segments[0].charAt(0).toUpperCase() + segments[0].slice(1)
-        } else {
-          pageTitle = 'Dashboard'
-        }
-      }
-    }
-
-    document.title = `${pageTitle} | FHISIP`
-  }, [pathname, menus])
 
   return (
     <div className="flex min-h-screen ut-bg-pattern">

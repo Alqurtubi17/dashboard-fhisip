@@ -111,10 +111,6 @@ function LoginFormContent() {
 }
 
 export default function LoginPage() {
-  useEffect(() => {
-    document.title = 'Masuk | Dashboard FHISIP UT'
-  }, [])
-
   return (
     <div className="min-h-screen relative flex items-center justify-center bg-gradient-to-br from-[#001D33] via-[#002B49] to-[#004273] px-4 py-8 overflow-hidden">
       {/* Decorative Orbs & Grid Overlay */}
