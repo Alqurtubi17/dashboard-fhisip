@@ -215,12 +215,9 @@ export default function KebutuhanKelasPage() {
                   showToast(data.message || 'Sinkronisasi Data Peserta Tuton Berhasil Selesai!', 'success')
                 }, 1000)
               } else if (data.type === 'error') {
-                const errMsg = data.error || 'Gagal sinkronisasi data peserta Tuton.'
+                const errMsg = data.error || 'Terjadi gangguan sistem pada portal registrasi DAAK Universitas Terbuka. Silakan coba kembali beberapa saat lagi.'
                 setTutonResult({ success: false, message: errMsg })
-                showToast(errMsg, 'error')
-                setTimeout(() => {
-                  setShowTutonModal(false)
-                }, 1500)
+                setProgressState(null)
               }
             } catch {}
           }
@@ -1105,32 +1102,48 @@ export default function KebutuhanKelasPage() {
             </div>
 
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowTutonModal(false)}
-                disabled={syncingTuton}
-                className="btn-secondary text-xs py-2 px-4 rounded-xl"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleSyncTutonData}
-                disabled={syncingTuton}
-                className="btn-primary text-xs py-2 px-5 rounded-xl font-bold bg-ut-navy text-white hover:bg-ut-blue disabled:opacity-50 inline-flex items-center gap-2"
-              >
-                {syncingTuton ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Memproses Sinkronisasi Tuton...</span>
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Mulai Sinkronisasi Tuton</span>
-                  </>
-                )}
-              </button>
+              {tutonResult && !tutonResult.success && !syncingTuton ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTutonResult(null)
+                    setShowTutonModal(false)
+                  }}
+                  className="btn-primary text-xs py-2.5 px-5 rounded-xl font-bold bg-ut-navy text-white hover:bg-ut-blue transition inline-flex items-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                  <span>Ya, Cek Lagi Nanti</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowTutonModal(false)}
+                    disabled={syncingTuton}
+                    className="btn-secondary text-xs py-2 px-4 rounded-xl"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSyncTutonData}
+                    disabled={syncingTuton}
+                    className="btn-primary text-xs py-2 px-5 rounded-xl font-bold bg-ut-navy text-white hover:bg-ut-blue disabled:opacity-50 inline-flex items-center gap-2"
+                  >
+                    {syncingTuton ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Memproses Sinkronisasi Tuton...</span>
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="w-4 h-4" />
+                        <span>Mulai Sinkronisasi Tuton</span>
+                      </>
+                    )}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>,
