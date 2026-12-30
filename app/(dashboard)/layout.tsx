@@ -15,13 +15,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   })
   if (!user) redirect('/login')
 
-  const permissionKeys = await getRolePermissionKeys(user.roleId)
-
-  const menuTree = await prisma.menu.findMany({
-    where: { parentId: null },
-    include: { children: { orderBy: { sort: 'asc' } } },
-    orderBy: { sort: 'asc' },
-  })
+  const [permissionKeys, menuTree] = await Promise.all([
+    getRolePermissionKeys(user.roleId),
+    prisma.menu.findMany({
+      where: { parentId: null },
+      include: { children: { orderBy: { sort: 'asc' } } },
+      orderBy: { sort: 'asc' },
+    }),
+  ])
 
   const visibleMenus = filterMenuByPermissions(menuTree as any, permissionKeys)
 

@@ -26,24 +26,27 @@ function extractModuleSlug(menu: { name: string; url?: string | null; permission
 // GET -> returns all permissions grouped strictly in the exact order of active sidebar navigation menus
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const role = await prisma.role.findFirst({
-      where: {
-        OR: [{ id: params.id }, { slug: params.id }],
-      },
-    })
+    const [role, dbMenus, initialPermissions] = await Promise.all([
+      prisma.role.findFirst({
+        where: {
+          OR: [{ id: params.id }, { slug: params.id }],
+        },
+      }),
+      prisma.menu.findMany({
+        where: { parentId: null },
+        orderBy: { sort: 'asc' },
+        include: {
+          children: {
+            orderBy: { sort: 'asc' },
+          },
+        },
+      }),
+      prisma.permission.findMany({
+        orderBy: [{ module: 'asc' }, { action: 'asc' }],
+      }),
+    ])
 
     if (!role) return NextResponse.json({ error: 'Role tidak ditemukan' }, { status: 404 })
-
-    // 1. Fetch parent menus and children from PostgreSQL ordered strictly by sidebar sort order
-    const dbMenus = await prisma.menu.findMany({
-      where: { parentId: null },
-      orderBy: { sort: 'asc' },
-      include: {
-        children: {
-          orderBy: { sort: 'asc' },
-        },
-      },
-    })
 
     const orderedModules: { slug: string; label: string }[] = []
     const activeSidebarModules = new Map<string, string>()
@@ -69,34 +72,48 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     }
 
     const dynamicModuleLabels: Record<string, string> = {}
+    const existingPermKeys = new Set(initialPermissions.map((p) => `${p.module}:${p.action}`))
+    const missingPermissions: { module: string; action: string; label: string }[] = []
 
-    // Auto-create permission entries for all active sidebar menus if missing
     for (const item of orderedModules) {
       dynamicModuleLabels[item.slug] = item.label
-
       for (const action of ACTIONS) {
-        await prisma.permission.upsert({
-          where: { module_action: { module: item.slug, action } },
-          update: { label: `${item.label} - ${action}` },
-          create: {
+        if (!existingPermKeys.has(`${item.slug}:${action}`)) {
+          missingPermissions.push({
             module: item.slug,
             action,
             label: `${item.label} - ${action}`,
-          },
-        })
+          })
+        }
       }
     }
 
-    // 2. Fetch all permissions from PostgreSQL and group them in exact sidebar sequence
-    const allPermissions = await prisma.permission.findMany({ orderBy: [{ module: 'asc' }, { action: 'asc' }] })
-    const rolePermissions = await prisma.rolePermission.findMany({ where: { roleId: role.id } })
-    const checkedIds = new Set(rolePermissions.map((rp) => rp.permissionId))
+    const [allPermissions, rolePermissions] = await Promise.all([
+      missingPermissions.length > 0
+        ? prisma.permission
+            .createMany({ data: missingPermissions, skipDuplicates: true })
+            .then(() =>
+              prisma.permission.findMany({ orderBy: [{ module: 'asc' }, { action: 'asc' }] })
+            )
+        : Promise.resolve(initialPermissions),
+      prisma.rolePermission.findMany({
+        where: { roleId: role.id },
+        select: { permissionId: true },
+      }),
+    ])
 
+    const checkedIds = new Set(rolePermissions.map((rp) => rp.permissionId))
     const grouped: Record<string, { id: string; action: string; checked: boolean }[]> = {}
+    const permsByModule = new Map<string, typeof allPermissions>()
+    for (const p of allPermissions) {
+      const list = permsByModule.get(p.module) || []
+      list.push(p)
+      permsByModule.set(p.module, list)
+    }
 
     for (const item of orderedModules) {
-      const perms = allPermissions.filter((p) => p.module === item.slug)
-      if (perms.length > 0) {
+      const perms = permsByModule.get(item.slug)
+      if (perms && perms.length > 0) {
         grouped[item.slug] = perms.map((p) => ({
           id: p.id,
           action: p.action,
