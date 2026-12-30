@@ -1,6 +1,5 @@
 import { Cog, Wrench, Clock } from 'lucide-react'
 import { getMaintenanceState } from '@/lib/maintenance'
-import { FhisipLogo } from '@/components/ui/fhisip-logo'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,25 +20,6 @@ export default function MaintenanceNoticePage() {
 
       <div className="relative z-10 w-full md:w-3/4 max-w-5xl">
         <div className="bg-white rounded-3xl shadow-[0_24px_70px_-15px_rgba(0,0,0,0.45)] border border-slate-200/80 overflow-hidden">
-          {/* Top Brand Bar */}
-          <div className="px-8 sm:px-12 py-6 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/70">
-            <div className="flex items-center gap-3.5">
-              <FhisipLogo className="w-10 h-10 shrink-0" variant="gold" />
-              <div>
-                <p className="text-xs sm:text-sm font-bold tracking-wide uppercase text-[#002B49]">
-                  FHISIP Universitas Terbuka
-                </p>
-                <p className="text-xs text-slate-500">
-                  Layanan Informasi &amp; Administrasi Akademik
-                </p>
-              </div>
-            </div>
-
-            <span className="hidden sm:inline text-xs font-semibold text-slate-500">
-              Pemeliharaan Sistem
-            </span>
-          </div>
-
           {/* Main Content */}
           <div className="px-8 sm:px-12 py-10 sm:py-14 space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-8">
