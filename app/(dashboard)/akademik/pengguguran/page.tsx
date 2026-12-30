@@ -193,6 +193,8 @@ export default function PengguguranMataKuliahPage() {
   const [selectedStatus, setSelectedStatus] = useState('ALL')
   const [selectedPeriodeId, setSelectedPeriodeId] = useState('ALL')
   const [loading, setLoading] = useState(true)
+  const fetchAbortRef = useRef<AbortController | null>(null)
+  const fetchSeqRef = useRef(0)
 
   // Toast Notification state
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
@@ -357,9 +359,17 @@ export default function PengguguranMataKuliahPage() {
 
   // Fetch data
   const fetchData = async (force = false) => {
+    if (activeTab === 'periode-master') {
+      fetchAbortRef.current?.abort()
+      setLoading(false)
+      return
+    }
+
     const cacheKey = `${activeTab}|${page}|${pageSize}|${searchQuery}|${selectedProdi}|${selectedStatus}|${selectedPeriodeId}`
     const cached = pengguguranTabCache.get(cacheKey)
     if (!force && cached && Date.now() - cached.ts < PENGGUGURAN_CACHE_TTL_MS) {
+      fetchAbortRef.current?.abort()
+      fetchSeqRef.current += 1
       setItems(cached.data)
       setSelectedIds([])
       setTotalItems(cached.total)
@@ -372,8 +382,13 @@ export default function PengguguranMataKuliahPage() {
       return
     }
 
+    fetchAbortRef.current?.abort()
+    const controller = new AbortController()
+    fetchAbortRef.current = controller
+    const seq = ++fetchSeqRef.current
+
     try {
-      if (!initialLoaded) setLoading(true)
+      setLoading(true)
       const params = new URLSearchParams({
         page: String(page),
         limit: String(pageSize),
@@ -384,8 +399,13 @@ export default function PengguguranMataKuliahPage() {
         tab: activeTab,
       })
 
-      const res = await fetch(`/api/akademik/pengguguran?${params.toString()}`, { cache: 'no-store' })
+      const res = await fetch(`/api/akademik/pengguguran?${params.toString()}`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      })
       const json = await res.json()
+
+      if (seq !== fetchSeqRef.current) return
 
       if (json.success) {
         setItems(json.data)
@@ -405,11 +425,14 @@ export default function PengguguranMataKuliahPage() {
           ts: Date.now(),
         })
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return
       console.error('Failed to fetch pengguguran:', err)
     } finally {
-      setLoading(false)
-      setInitialLoaded(true)
+      if (seq === fetchSeqRef.current) {
+        setLoading(false)
+        setInitialLoaded(true)
+      }
     }
   }
 
