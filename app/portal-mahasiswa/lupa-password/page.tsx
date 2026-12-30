@@ -25,7 +25,7 @@ export default function StudentForgotPasswordPage() {
     setErrorMessage(null)
 
     if (!identifier.trim()) {
-      setErrorMessage('Nomor Induk Mahasiswa (NIM) atau Alamat Email wajib diisi.')
+      setErrorMessage('NIM atau email Ecampus wajib diisi.')
       return
     }
 
@@ -51,7 +51,7 @@ export default function StudentForgotPasswordPage() {
         )}&emailMasked=${encodeURIComponent(json.emailMasked || '')}`
       )
     } catch {
-      setErrorMessage('Terjadi gangguan jaringan server. Silakan coba sesaat lagi.')
+      setErrorMessage('Terjadi gangguan koneksi. Silakan coba beberapa saat lagi.')
     } finally {
       setLoading(false)
     }
@@ -70,10 +70,10 @@ export default function StudentForgotPasswordPage() {
             </div>
             <div>
               <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                Lupa Password Akun
+                Lupa Password
               </h1>
               <p className="text-xs text-slate-500 mt-1">
-                Masukkan NIM atau Email terdaftar untuk menerima kode verifikasi pemulihan password.
+                Masukkan NIM atau email Ecampus terdaftar untuk menerima kode verifikasi.
               </p>
             </div>
           </div>
@@ -88,7 +88,7 @@ export default function StudentForgotPasswordPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                NIM atau Alamat Email Mahasiswa
+                NIM atau Email Ecampus
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -96,14 +96,14 @@ export default function StudentForgotPasswordPage() {
                   type="text"
                   required
                   autoFocus
-                  placeholder="Contoh: 048143543 atau nama@email.com"
+                  placeholder="Contoh: 048143543 atau 048143543@ecampus.ut.ac.id"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
                 />
               </div>
               <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
-                Tautan pemulihan dan kode verifikasi akan dikirimkan ke alamat email yang terhubung dengan akun Anda.
+                Kode verifikasi dan tautan pemulihan akan dikirimkan ke email Ecampus yang terdaftar pada akun Anda.
               </p>
             </div>
 
@@ -116,7 +116,7 @@ export default function StudentForgotPasswordPage() {
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <>
-                  <span>Kirim Kode Reset Password</span>
+                  <span>Kirim Kode Verifikasi</span>
                   <ArrowRight className="w-4 h-4 text-amber-400" />
                 </>
               )}
@@ -129,13 +129,13 @@ export default function StudentForgotPasswordPage() {
               href="/portal-mahasiswa/login"
               className="text-slate-500 hover:text-slate-800 font-medium"
             >
-              &larr; Masuk ke Akun
+              &larr; Masuk ke Portal
             </Link>
             <Link
               href="/portal-mahasiswa/registrasi"
               className="text-blue-700 hover:text-blue-800 font-bold hover:underline"
             >
-              Daftar Akun Baru
+              Registrasi Akun Baru
             </Link>
           </div>
         </div>

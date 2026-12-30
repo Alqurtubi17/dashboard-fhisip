@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null)
     if (!body || !body.identifier) {
       return NextResponse.json(
-        { error: 'Nomor Induk Mahasiswa (NIM) atau Alamat Email wajib diisi.' },
+        { error: 'NIM atau email Ecampus wajib diisi.' },
         { status: 400 }
       )
     }
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
 
     if (!student) {
       return NextResponse.json(
-        { error: 'Data mahasiswa dengan NIM atau Email tersebut tidak ditemukan dalam sistem.' },
+        { error: 'Akun mahasiswa dengan NIM atau email tersebut belum terdaftar.' },
         { status: 404 }
       )
     }
