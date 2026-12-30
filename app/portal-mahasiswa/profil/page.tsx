@@ -95,9 +95,32 @@ export default function StudentProfilePage() {
 
   if (loading) {
     return (
-      <div className="py-24 text-center text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-blue-600" />
-        <p className="text-xs font-semibold">Memuat data profil mahasiswa...</p>
+      <div className="max-w-3xl mx-auto space-y-6 animate-pulse" aria-busy="true" aria-label="Memuat profil mahasiswa">
+        <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="flex items-center gap-3 pb-6 border-b border-slate-100">
+            <div className="w-12 h-12 rounded-2xl bg-slate-200 shrink-0" />
+            <div className="space-y-2">
+              <div className="h-5 w-44 rounded bg-slate-200" />
+              <div className="h-3 w-64 rounded bg-slate-100" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
+                <div className="h-3 w-28 rounded bg-slate-200" />
+                <div className="h-4 w-44 rounded bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+          <div className="h-5 w-48 rounded bg-slate-200" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="h-11 rounded-xl bg-slate-100" />
+            <div className="h-11 rounded-xl bg-slate-100" />
+          </div>
+          <div className="h-10 w-40 rounded-xl bg-slate-200" />
+        </div>
       </div>
     )
   }

@@ -120,9 +120,25 @@ export default function StudentRiwayatPage() {
       {/* Table */}
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-20 text-center text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-blue-600" />
-            <p className="text-xs font-semibold">Memuat riwayat pengajuan...</p>
+          <div className="divide-y divide-slate-100 animate-pulse" aria-busy="true" aria-label="Memuat riwayat pengajuan">
+            <div className="px-4 py-3.5 bg-slate-50 flex items-center gap-6">
+              <div className="h-3 w-28 rounded bg-slate-200" />
+              <div className="h-3 w-40 rounded bg-slate-200" />
+              <div className="h-3 w-28 rounded bg-slate-200 hidden sm:block" />
+              <div className="h-3 w-24 rounded bg-slate-200 ml-auto" />
+            </div>
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div key={row} className="px-4 py-4 flex items-center justify-between gap-4">
+                <div className="h-4 w-28 rounded bg-slate-200" />
+                <div className="space-y-1.5 flex-1">
+                  <div className="h-3.5 w-48 rounded bg-slate-200" />
+                  <div className="h-3 w-32 rounded bg-slate-100" />
+                </div>
+                <div className="h-4 w-28 rounded bg-slate-100 hidden md:block" />
+                <div className="h-5 w-28 rounded-full bg-slate-200" />
+                <div className="h-8 w-20 rounded-xl bg-slate-100" />
+              </div>
+            ))}
           </div>
         ) : items.length === 0 ? (
           <div className="py-16 text-center text-slate-400">

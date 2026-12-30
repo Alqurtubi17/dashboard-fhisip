@@ -751,9 +751,26 @@ export default function StudentPengguguranPage() {
       {/* Courses Table */}
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-20 text-center text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-blue-600" />
-            <p className="text-xs font-semibold">Mengambil daftar mata kuliah dari sistem akademik...</p>
+          <div className="divide-y divide-slate-100 animate-pulse" aria-busy="true" aria-label="Memuat daftar mata kuliah">
+            <div className="px-4 py-3.5 bg-slate-50 flex items-center gap-4">
+              <div className="w-4 h-4 rounded bg-slate-200" />
+              <div className="h-3 w-24 rounded bg-slate-200" />
+              <div className="h-3 w-48 rounded bg-slate-200" />
+              <div className="h-3 w-12 rounded bg-slate-200 ml-auto" />
+              <div className="h-3 w-16 rounded bg-slate-200" />
+            </div>
+            {[0, 1, 2, 3, 4, 5].map((row) => (
+              <div key={row} className="px-4 py-4 flex items-center gap-4">
+                <div className="w-4 h-4 rounded bg-slate-200 shrink-0" />
+                <div className="space-y-1.5 flex-1">
+                  <div className="h-3.5 w-24 rounded bg-slate-200" />
+                  <div className="h-3 w-56 max-w-full rounded bg-slate-100" />
+                </div>
+                <div className="h-4 w-12 rounded bg-slate-100" />
+                <div className="h-6 w-14 rounded-lg bg-slate-200" />
+                <div className="h-5 w-24 rounded-full bg-slate-100 hidden sm:block" />
+              </div>
+            ))}
           </div>
         ) : filteredCourses.length === 0 ? (
           <div className="py-16 text-center text-slate-400 px-4">
