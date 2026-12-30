@@ -1,4 +1,4 @@
-import { Cog, Wrench, Clock, Sparkles } from 'lucide-react'
+import { Cog, Wrench, Clock } from 'lucide-react'
 import { getMaintenanceState } from '@/lib/maintenance'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
 
@@ -8,12 +8,10 @@ export default function MaintenanceNoticePage() {
   const state = getMaintenanceState()
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center bg-gradient-to-br from-[#001529] via-[#002B49] to-[#003F6E] p-4 sm:p-6 overflow-hidden">
-      {/* Ambient Background Glows */}
-      <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-amber-400/10 blur-3xl animate-pulse" />
-      <div className="pointer-events-none absolute -bottom-28 -right-24 w-[28rem] h-[28rem] rounded-full bg-sky-400/15 blur-3xl animate-pulse" />
+    <div className="min-h-screen relative flex items-center justify-center bg-gradient-to-br from-[#001529] via-[#002B49] to-[#003F6E] px-4 py-8 sm:px-6 overflow-hidden">
+      {/* Subtle Grid Pattern */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.06]"
+        className="pointer-events-none absolute inset-0 opacity-[0.05]"
         style={{
           backgroundImage:
             'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.6) 1px, transparent 0)',
@@ -21,75 +19,65 @@ export default function MaintenanceNoticePage() {
         }}
       />
 
-      <div className="relative z-10 max-w-lg w-full">
-        <div className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-[0_24px_70px_-15px_rgba(0,0,0,0.45)] border border-white/25 overflow-hidden">
-          {/* Top Accent Gradient Strip */}
-          <div className="h-1.5 w-full bg-gradient-to-r from-[#002B49] via-amber-400 to-[#005691]" />
-
-          <div className="p-7 sm:p-9 text-center space-y-6">
-            {/* Brand Pill */}
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-slate-100/90 border border-slate-200/80">
-              <FhisipLogo className="w-6 h-6" variant="gold" />
-              <span className="text-[11px] font-bold tracking-wider uppercase text-[#002B49]">
-                FHISIP Universitas Terbuka
-              </span>
-            </div>
-
-            {/* Animated Illustration Cluster */}
-            <div className="relative mx-auto w-32 h-28 flex items-center justify-center">
-              {/* Outer pulsing halo */}
-              <div className="absolute w-24 h-24 rounded-full bg-amber-400/15 animate-ping [animation-duration:2.8s]" />
-              <div className="absolute w-24 h-24 rounded-full bg-gradient-to-br from-[#002B49]/10 to-amber-400/20 border border-amber-300/40" />
-
-              {/* Main rotating gear */}
-              <div className="relative z-10 w-16 h-16 rounded-2xl bg-gradient-to-br from-[#002B49] to-[#004A7C] shadow-lg shadow-blue-950/25 flex items-center justify-center text-amber-300">
-                <Cog className="w-9 h-9 animate-spin [animation-duration:8s]" />
-              </div>
-
-              {/* Secondary counter-floating wrench badge */}
-              <div className="absolute -right-0.5 bottom-2 z-20 w-10 h-10 rounded-xl bg-amber-400 text-[#002B49] shadow-md flex items-center justify-center animate-bounce [animation-duration:2.4s]">
-                <Wrench className="w-5 h-5" />
-              </div>
-
-              {/* Subtle floating sparkle */}
-              <div className="absolute left-1 top-2 z-20 w-7 h-7 rounded-lg bg-white shadow-sm border border-slate-100 text-sky-600 flex items-center justify-center animate-pulse">
-                <Sparkles className="w-4 h-4" />
+      <div className="relative z-10 max-w-2xl w-full">
+        <div className="bg-white rounded-3xl shadow-[0_24px_70px_-15px_rgba(0,0,0,0.45)] border border-slate-200/80 overflow-hidden">
+          {/* Top Brand Bar */}
+          <div className="px-7 sm:px-10 py-5 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/60">
+            <div className="flex items-center gap-3">
+              <FhisipLogo className="w-9 h-9 shrink-0" variant="gold" />
+              <div>
+                <p className="text-xs font-bold tracking-wide uppercase text-[#002B49]">
+                  FHISIP Universitas Terbuka
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Layanan Informasi &amp; Administrasi Akademik
+                </p>
               </div>
             </div>
 
-            {/* Title & Message */}
-            <div className="space-y-2.5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-semibold">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                <span>Pembaruan Layanan Berlangsung</span>
+            {/* Subtle Animated Status Icon */}
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+              <span className="hidden sm:inline">Pemeliharaan Sistem</span>
+            </div>
+          </div>
+
+          {/* Main Content */}
+          <div className="px-7 sm:px-10 py-8 sm:py-10 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-6">
+              {/* Animated Icon Container */}
+              <div className="relative w-16 h-16 rounded-2xl bg-[#002B49] text-amber-300 flex items-center justify-center shrink-0 shadow-md shadow-blue-950/15">
+                <Cog className="w-8 h-8 animate-spin [animation-duration:9s]" />
+                <Wrench className="w-4 h-4 text-white absolute -bottom-1 -right-1 p-0.5 rounded-md bg-[#005691] border border-white/80 shadow-sm animate-bounce [animation-duration:2.6s]" />
               </div>
 
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">
-                {state.title || 'Sistem Sedang Dalam Pemeliharaan'}
-              </h1>
-
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
-                {state.message ||
-                  'Kami sedang melakukan pembaruan fitur dan peningkatan layanan agar pengalaman Anda semakin optimal. Silakan kunjungi kembali beberapa saat lagi.'}
-              </p>
+              <div className="space-y-2.5 flex-1">
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
+                  {state.title || 'Sistem Sedang Dalam Pemeliharaan'}
+                </h1>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {state.message ||
+                    'Kami sedang melakukan pembaruan fitur dan pemeliharaan sistem untuk meningkatkan kualitas layanan. Silakan kunjungi kembali beberapa saat lagi.'}
+                </p>
+              </div>
             </div>
 
-            {/* Estimated Completion (if configured) */}
             {state.estimatedDone && (
-              <div className="mx-auto max-w-sm p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50/70 border border-amber-200/90 text-amber-950 text-xs flex items-center justify-center gap-2.5">
-                <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
-                <span>
-                  <strong className="font-bold">Perkiraan Selesai:</strong> {state.estimatedDone}
-                </span>
+              <div className="px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 text-xs sm:text-sm flex items-center gap-3">
+                <Clock className="w-4 h-4 text-[#005691] shrink-0" />
+                <div>
+                  <span className="font-semibold text-slate-900">Perkiraan Selesai:</span>{' '}
+                  <span>{state.estimatedDone}</span>
+                </div>
               </div>
             )}
 
-            {/* Animated Progress Bar */}
-            <div className="space-y-2 pt-1">
-              <div className="h-1.5 w-full max-w-xs mx-auto rounded-full bg-slate-100 overflow-hidden">
-                <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#002B49] via-amber-400 to-[#005691] animate-[pulse_1.8s_ease-in-out_infinite]" />
+            {/* Footer Progress & Note */}
+            <div className="pt-2 space-y-3">
+              <div className="h-1 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#002B49] via-[#005691] to-amber-400 animate-pulse" />
               </div>
-              <p className="text-[11px] text-slate-400 font-medium">
+              <p className="text-xs text-slate-500">
                 Terima kasih atas kesabaran Anda. Layanan akan segera kembali normal.
               </p>
             </div>
