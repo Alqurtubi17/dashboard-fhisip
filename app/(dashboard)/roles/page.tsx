@@ -54,8 +54,8 @@ export default function RolesPage() {
     formState: { errors, isSubmitting },
   } = useForm<RoleForm>({ resolver: zodResolver(roleSchema) })
 
-  const loadRoles = async () => {
-    setLoading(true)
+  const loadRoles = async (silent = false) => {
+    if (!silent) setLoading(true)
     const params = new URLSearchParams({
       page: String(currentPage),
       limit: String(pageSize),
@@ -108,18 +108,23 @@ export default function RolesPage() {
       return
     }
     setModalOpen(false)
-    loadRoles()
+    void loadRoles(true)
   }
 
   const confirmDelete = async () => {
     if (!deleteTarget) return
-    const res = await fetch(`/api/roles/${deleteTarget.id}`, { method: 'DELETE' })
+    const deletedId = deleteTarget.id
+    const res = await fetch(`/api/roles/${deletedId}`, { method: 'DELETE' })
     const json = await res.json()
     if (!res.ok) {
       showToast(json.error ?? 'Gagal menghapus role', 'error')
+      setDeleteTarget(null)
+      return
     }
+    setRoles((prev) => prev.filter((r) => r.id !== deletedId))
+    setTotalRoles((prev) => Math.max(0, prev - 1))
     setDeleteTarget(null)
-    loadRoles()
+    void loadRoles(true)
   }
 
   return (

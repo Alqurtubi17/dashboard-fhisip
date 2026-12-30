@@ -141,7 +141,7 @@ export default function UsersPage() {
     formState: { errors, isSubmitting },
   } = useForm<UserForm>({ resolver: zodResolver(userSchema) })
 
-  const loadData = async (force = false) => {
+  const loadData = async (force = false, silent = false) => {
     const queryKey = `${currentPage}|${pageSize}|${debouncedSearch}`
     const cachedStaff = staffUsersCache.get(queryKey)
     const cachedRoles = rolesDropdownCache
@@ -160,7 +160,7 @@ export default function UsersPage() {
       return
     }
 
-    setLoading(true)
+    if (!silent) setLoading(true)
     const params = new URLSearchParams({
       page: String(currentPage),
       limit: String(pageSize),
@@ -289,21 +289,36 @@ export default function UsersPage() {
       setError(json.error ?? 'Gagal menyimpan data pengguna')
       return
     }
+    if (editingUser) {
+      const nextRole = roles.find((r) => r.id === data.roleId) || editingUser.role
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === editingUser.id
+            ? { ...u, name: data.name, email: data.email, roleId: data.roleId, status: data.status, role: nextRole }
+            : u
+        )
+      )
+    }
     setModalOpen(false)
     staffUsersCache.clear()
-    loadData(true)
+    void loadData(true, true)
   }
 
   const confirmDelete = async () => {
     if (!deleteTarget) return
-    const res = await fetch(`/api/users/${deleteTarget.id}`, { method: 'DELETE' })
+    const deletedId = deleteTarget.id
+    const res = await fetch(`/api/users/${deletedId}`, { method: 'DELETE' })
     const json = await res.json()
     if (!res.ok) {
       showToast(json.error ?? 'Gagal menghapus pengguna', 'error')
+      setDeleteTarget(null)
+      return
     }
+    setUsers((prev) => prev.filter((u) => u.id !== deletedId))
+    setStaffTotal((prev) => Math.max(0, prev - 1))
     setDeleteTarget(null)
     staffUsersCache.clear()
-    loadData(true)
+    void loadData(true, true)
   }
 
   const openCreateStudent = () => {
@@ -368,10 +383,24 @@ export default function UsersPage() {
         return
       }
 
+      if (editingStudent) {
+        setStudentAccounts((prev) =>
+          prev.map((s) =>
+            s.nim === editingStudent.nim
+              ? {
+                  ...s,
+                  name: studentForm.name.trim() || s.name,
+                  email: studentForm.email.trim().toLowerCase() || s.email,
+                  isVerified: studentForm.isVerified,
+                }
+              : s
+          )
+        )
+      }
       setStudentModalOpen(false)
       showToast(json.message || 'Akun mahasiswa berhasil disimpan.', 'success')
       studentAccountsCache.clear()
-      loadStudentAccounts(true)
+      void loadStudentAccounts(true, true)
     } catch {
       setStudentFormError('Terjadi kesalahan koneksi ke server.')
     } finally {
