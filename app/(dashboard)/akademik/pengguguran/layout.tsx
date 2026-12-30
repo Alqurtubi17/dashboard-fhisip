@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Pengguguran Mata Kuliah | FHISIP',
+  title: 'Pengguguran Mata Kuliah',
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Registrasi | Portal Mahasiswa FHISIP',
+  title: { absolute: 'Registrasi | Portal Mahasiswa FHISIP' },
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
