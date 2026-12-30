@@ -412,44 +412,60 @@ export default function MahasiswaPage() {
     )
   }
 
-  // Helper for Status badge styling with WCAG-compliant high contrast (no bubble shape)
+  // Helper for Status badge styling with WCAG-compliant high contrast (no dots)
   const getStatusBadge = (statusStr: string) => {
     const s = (statusStr || '').toLowerCase()
+    if (
+      s.includes('adm') ||
+      s.includes('persyaratan') ||
+      s.includes('drop out') ||
+      s === 'do' ||
+      s.includes('do ') ||
+      s.includes('mengundurkan') ||
+      s.includes('meninggal')
+    ) {
+      const label =
+        s.includes('adm') || s.includes('persyaratan')
+          ? 'Persyaratan Adm'
+          : s.includes('drop out') || s === 'do' || s.includes('do ')
+          ? 'Drop Out / DO'
+          : statusStr
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 whitespace-nowrap">
+          {label}
+        </span>
+      )
+    }
     if (s === 'aktif' || s === 'da') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
           Aktif
         </span>
       )
     }
     if (s.includes('alumni') || s.includes('lulus')) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-purple-50 text-purple-800 border border-purple-200">
-          <span className="w-1.5 h-1.5 rounded-full bg-purple-600"></span>
+        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-50 text-purple-800 border border-purple-200 whitespace-nowrap">
           Alumni
         </span>
       )
     }
     if (s.includes('cuti') || s.includes('non') || s === 'non-aktif') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
           Non-Aktif
         </span>
       )
     }
-    if (s.includes('belum') || s.includes('reg')) {
+    if (s.includes('belum pernah registrasi') || s.includes('belum reg')) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-yellow-50 text-yellow-900 border border-yellow-300">
-          <span className="w-1.5 h-1.5 rounded-full bg-yellow-600"></span>
+        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-yellow-50 text-yellow-900 border border-yellow-300 whitespace-nowrap">
           Belum Reg.
         </span>
       )
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-        <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
         {statusStr || 'Lainnya'}
       </span>
     )
@@ -478,23 +494,41 @@ export default function MahasiswaPage() {
     <div className="space-y-6">
       <PageBanner
         title="Data Mahasiswa FHISIP"
-        description={`Sistem informasi dan pemantauan akademik 9 Program Studi FHISIP Universitas Terbuka.${
-          lastSyncedAt ? ` Pembaruan terakhir: ${new Date(lastSyncedAt).toLocaleString('id-ID')}.` : ''
-        }`}
+        description="Sistem informasi dan pemantauan akademik 9 Program Studi FHISIP Universitas Terbuka."
       />
 
-      {isSuperAdmin && (
-        <div className="flex justify-end">
-          <button
-            onClick={() => {
-              setSyncResult(null)
-              setSyncModalOpen(true)
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white font-semibold text-xs transition shadow-xs"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Perbarui Data Mahasiswa</span>
-          </button>
+      {(lastSyncedAt || isSuperAdmin) && (
+        <div className="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-slate-600">
+            <Clock className="w-4 h-4 text-[#005691] shrink-0" />
+            <span>
+              Pembaruan terakhir:{' '}
+              <strong className="font-semibold text-slate-800">
+                {lastSyncedAt
+                  ? new Date(lastSyncedAt).toLocaleString('id-ID', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Belum pernah diperbarui'}
+              </strong>
+            </span>
+          </div>
+
+          {isSuperAdmin && (
+            <button
+              onClick={() => {
+                setSyncResult(null)
+                setSyncModalOpen(true)
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#002B49] to-[#004A7C] hover:from-[#003B64] hover:to-[#005691] text-white font-semibold text-xs shadow-md shadow-blue-950/15 transition active:scale-[0.98]"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-amber-300" />
+              <span>Perbarui Data Mahasiswa</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -808,37 +842,9 @@ export default function MahasiswaPage() {
             </div>
           </div>
 
-          {/* Quick Filter Status Tabs & Active Chips Bar (RX-UX-08) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            {/* Quick Status Tabs */}
-            <div className="flex flex-wrap items-center gap-1">
-              {[
-                { v: 'ALL', l: 'Semua Status' },
-                { v: 'aktif', l: 'Mahasiswa Aktif' },
-                { v: 'non-aktif', l: 'Non-Aktif' },
-                { v: 'alumni', l: 'Alumni' },
-                { v: 'belum-reg', l: 'Belum Reg.' },
-                { v: 'adm', l: 'Adm / DO' },
-              ].map((tab) => (
-                <button
-                  key={tab.v}
-                  onClick={() => {
-                    setSelectedStatus(tab.v)
-                    setCurrentPage(1)
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                    selectedStatus === tab.v
-                      ? 'bg-slate-800 text-white shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  {tab.l}
-                </button>
-              ))}
-            </div>
-
-            {/* Active Chips & Reset */}
-            {hasActiveFilters && (
+          {/* Active Chips & Reset (tanpa duplikasi tab statistik) */}
+          {hasActiveFilters && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="text-[11px] font-semibold text-slate-400">Filter Aktif:</span>
 
@@ -886,8 +892,8 @@ export default function MahasiswaPage() {
                   <span>Reset Filter</span>
                 </button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Data Table */}
@@ -1009,7 +1015,7 @@ export default function MahasiswaPage() {
 
                     {/* Kontak */}
                     <td className="px-5 py-3 text-xs">
-                      <p className="font-mono text-slate-700 font-medium">{st.phone || '-'}</p>
+                      {st.phone && <p className="font-mono text-slate-700 font-medium">{st.phone}</p>}
                       <p
                         className="text-slate-500 text-[11px] break-all max-w-[210px] leading-tight truncate mt-0.5"
                         title={st.email || '-'}
@@ -1020,23 +1026,23 @@ export default function MahasiswaPage() {
 
                     {/* Program Studi */}
                     <td className="px-5 py-3">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/60">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/70 whitespace-nowrap">
                         {st.prodi}
                       </span>
                     </td>
 
                     {/* Semester */}
-                    <td className="px-5 py-3 text-xs font-semibold text-slate-700">
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-700 whitespace-nowrap">
                       Sem {st.semester}
                     </td>
 
                     {/* IPK */}
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-3 whitespace-nowrap">
                       {getIpkBadge(st.ipk)}
                     </td>
 
                     {/* Status */}
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-3 whitespace-nowrap">
                       {getStatusBadge(st.status)}
                     </td>
 
@@ -1044,11 +1050,11 @@ export default function MahasiswaPage() {
                     <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => setSelectedDetailStudent(st)}
-                        className="px-2.5 py-1 text-xs bg-slate-100 hover:bg-ut-navy hover:text-white text-slate-700 rounded-lg font-medium transition-all duration-150 inline-flex items-center gap-1 shrink-0 border border-slate-200/60"
-                        title="Lihat Detail Lengkap Mahasiswa"
+                        className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-slate-50 hover:bg-[#002B49] hover:text-white text-slate-600 border border-slate-200/80 hover:border-[#002B49] transition-all duration-150"
+                        title="Lihat Detail Mahasiswa"
+                        aria-label="Lihat Detail Mahasiswa"
                       >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Detail</span>
+                        <Eye className="w-4 h-4" />
                       </button>
                     </td>
                   </tr>
