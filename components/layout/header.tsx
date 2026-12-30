@@ -1,7 +1,9 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { LogOut, Menu, Calendar } from 'lucide-react'
+import Link from 'next/link'
+import { LogOut, Menu, Calendar, Wrench } from 'lucide-react'
 
 function getUTAcademicYear(date: Date = new Date()) {
   const year = date.getFullYear()
@@ -20,10 +22,22 @@ export default function Header({
   user,
   onMenuToggle,
 }: {
-  user: { name: string; role: string }
+  user: { name: string; role: string; roleSlug?: string }
   onMenuToggle?: () => void
 }) {
   const router = useRouter()
+  const [maintenanceActive, setMaintenanceActive] = useState(false)
+  const isSuperAdmin = user.roleSlug === 'superadmin'
+
+  useEffect(() => {
+    if (!isSuperAdmin) return
+    fetch('/api/maintenance', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.enabled === 'boolean') setMaintenanceActive(d.enabled)
+      })
+      .catch(() => {})
+  }, [isSuperAdmin])
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' })
@@ -58,6 +72,23 @@ export default function Header({
       </div>
 
       <div className="flex items-center gap-3 sm:gap-4">
+        {isSuperAdmin && (
+          <Link
+            href="/maintenance-admin"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
+              maintenanceActive
+                ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+            title="Pengaturan Mode Pemeliharaan"
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">
+              {maintenanceActive ? 'Pemeliharaan Aktif' : 'Pemeliharaan'}
+            </span>
+          </Link>
+        )}
+
         {/* User Info Pill */}
         <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
           <div className="w-9 h-9 rounded-xl bg-ut-navy text-amber-400 font-bold text-xs flex items-center justify-center border border-ut-navy/20 shadow-sm">

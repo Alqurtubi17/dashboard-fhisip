@@ -49,7 +49,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     .filter((m): m is NonNullable<typeof m> => m !== null)
 
   return (
-    <DashboardShell menus={scopedMenus as any} user={{ name: user.name, role: user.role.name }}>
+    <DashboardShell menus={scopedMenus as any} user={{ name: user.name, role: user.role.name, roleSlug: user.role.slug }}>
       {children}
     </DashboardShell>
   )
