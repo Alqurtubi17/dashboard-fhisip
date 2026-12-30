@@ -100,7 +100,7 @@ export default function MaintenanceAdminPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-7xl mx-auto">
       <PageBanner
         title="Pemeliharaan Sistem"
         description="Aktifkan mode pemeliharaan sementara saat melakukan pembaruan fitur atau migrasi data."
@@ -257,3 +257,4 @@ export default function MaintenanceAdminPage() {
     </div>
   )
 }
+
