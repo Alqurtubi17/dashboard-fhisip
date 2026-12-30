@@ -237,9 +237,19 @@ export default function StudentLoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#002B49] flex items-center justify-center text-white text-xs">
-          <Loader2 className="w-6 h-6 animate-spin text-amber-400 mr-2" />
-          <span>Memuat halaman login...</span>
+        <div className="min-h-screen bg-gradient-to-br from-[#001D33] via-[#002B49] to-[#003B64] flex items-center justify-center p-4 sm:p-6 lg:p-8">
+          <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 sm:p-10 space-y-6 animate-pulse">
+            <div className="flex flex-col items-center space-y-3">
+              <div className="w-16 h-16 rounded-2xl bg-slate-200" />
+              <div className="h-5 w-48 rounded bg-slate-200" />
+              <div className="h-3 w-64 rounded bg-slate-100" />
+            </div>
+            <div className="space-y-4">
+              <div className="h-11 rounded-xl bg-slate-100" />
+              <div className="h-11 rounded-xl bg-slate-100" />
+              <div className="h-11 rounded-xl bg-slate-200" />
+            </div>
+          </div>
         </div>
       }
     >
