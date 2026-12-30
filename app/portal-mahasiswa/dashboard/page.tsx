@@ -50,9 +50,75 @@ export default function StudentDashboardPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-3" />
-        <p className="text-xs font-semibold">Memuat data...</p>
+      <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Memuat dashboard mahasiswa">
+        {/* Skeleton Hero Banner */}
+        <div className="bg-gradient-to-br from-[#00223A] via-[#002B49] to-[#013B63] p-6 sm:p-7 rounded-2xl border border-white/10 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2.5 flex-1">
+            <div className="h-6 w-64 sm:w-80 rounded-lg bg-white/20" />
+            <div className="h-4 w-48 sm:w-64 rounded-md bg-white/15" />
+          </div>
+          <div className="h-10 w-full sm:w-56 rounded-xl bg-amber-400/30 shrink-0" />
+        </div>
+
+        {/* Skeleton Timeline Banner */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-slate-200 shrink-0" />
+              <div className="space-y-2">
+                <div className="h-4 w-56 rounded bg-slate-200" />
+                <div className="h-3 w-36 rounded bg-slate-100" />
+              </div>
+            </div>
+            <div className="h-4 w-40 rounded bg-slate-200" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="h-3.5 w-28 rounded bg-slate-200" />
+                  <div className="h-3.5 w-10 rounded bg-slate-200" />
+                </div>
+                <div className="h-3 w-32 rounded bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Skeleton Stats Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="h-3 w-24 rounded bg-slate-200" />
+                <div className="w-8 h-8 rounded-lg bg-slate-100" />
+              </div>
+              <div className="h-7 w-12 rounded bg-slate-200" />
+            </div>
+          ))}
+        </div>
+
+        {/* Skeleton Recent Submissions */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+            <div className="space-y-2">
+              <div className="h-4 w-44 rounded bg-slate-200" />
+              <div className="h-3 w-72 rounded bg-slate-100" />
+            </div>
+            <div className="h-3.5 w-28 rounded bg-slate-200" />
+          </div>
+          <div className="divide-y divide-slate-100">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="px-4 py-4 flex items-center justify-between gap-4">
+                <div className="h-4 w-28 rounded bg-slate-200" />
+                <div className="h-4 w-48 rounded bg-slate-100" />
+                <div className="h-4 w-24 rounded bg-slate-100 hidden sm:block" />
+                <div className="h-4 w-28 rounded bg-slate-200" />
+                <div className="h-7 w-16 rounded-lg bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     )
   }
