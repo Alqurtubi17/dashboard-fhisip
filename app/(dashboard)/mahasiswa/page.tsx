@@ -848,6 +848,30 @@ export default function MahasiswaPage() {
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="text-[11px] font-semibold text-slate-400">Filter Aktif:</span>
 
+                {selectedStatus !== 'ALL' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[11px] border border-slate-200">
+                    Status:{' '}
+                    {
+                      ({
+                        aktif: 'Mahasiswa Aktif',
+                        'non-aktif': 'Non-Aktif',
+                        alumni: 'Alumni',
+                        'belum-reg': 'Belum Registrasi',
+                        adm: 'Adm / DO / Lainnya',
+                      } as Record<string, string>)[selectedStatus] || selectedStatus
+                    }
+                    <button
+                      onClick={() => {
+                        setSelectedStatus('ALL')
+                        setCurrentPage(1)
+                      }}
+                      className="hover:text-red-600"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
+
                 {selectedProdi !== 'ALL' && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[11px] border border-slate-200">
                     Prodi: {selectedProdi}
