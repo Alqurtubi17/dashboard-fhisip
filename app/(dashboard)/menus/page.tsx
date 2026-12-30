@@ -144,16 +144,47 @@ export default function MenusPage() {
 
   const selectedIcon = watch('icon')
 
+  const getParentPrefix = (parent: Menu): string | null => {
+    if (parent.url && parent.url.startsWith('/')) {
+      const seg = parent.url.split('/').filter(Boolean)[0]
+      if (seg) return seg
+    }
+    const lower = parent.name.toLowerCase()
+    if (lower.includes('akademik')) return 'akademik'
+    if (lower.includes('kemahasiswaan')) return 'kemahasiswaan'
+    return null
+  }
+
+  const adjustChildUrlForParent = (currentUrl: string | null, parent: Menu): string | null => {
+    if (!currentUrl || !currentUrl.startsWith('/')) return currentUrl
+    const parentPrefix = getParentPrefix(parent)
+    if (!parentPrefix) return currentUrl
+    const segments = currentUrl.split('/').filter(Boolean)
+    // Hanya sesuaikan URL modul 2+ segmen (mis. /akademik/kelas -> /kemahasiswaan/kelas)
+    if (segments.length >= 2 && (segments[0] === 'akademik' || segments[0] === 'kemahasiswaan')) {
+      return `/${parentPrefix}/${segments.slice(1).join('/')}`
+    }
+    return currentUrl
+  }
+
   const persistMenuOrder = async (nextMenus: Menu[]) => {
-    const updates: Array<{ id: string; parentId: string | null; sort: number }> = []
-    nextMenus.forEach((m, idx) => {
+    const updates: Array<{ id: string; parentId: string | null; sort: number; url?: string | null }> = []
+    const normalizedMenus = nextMenus.map((m, idx) => {
       updates.push({ id: m.id, parentId: null, sort: idx + 1 })
-      m.children.forEach((c, cIdx) => {
-        updates.push({ id: c.id, parentId: m.id, sort: cIdx + 1 })
+      const nextChildren = m.children.map((c, cIdx) => {
+        const nextUrl = adjustChildUrlForParent(c.url, m)
+        updates.push({
+          id: c.id,
+          parentId: m.id,
+          sort: cIdx + 1,
+          ...(nextUrl !== c.url ? { url: nextUrl } : {}),
+        })
+        return nextUrl !== c.url ? { ...c, url: nextUrl } : c
       })
+      return { ...m, children: nextChildren }
     })
 
-    setMenus(nextMenus)
+    setMenus(normalizedMenus)
     try {
       setSavingOrder(true)
       const res = await fetch('/api/menus', {

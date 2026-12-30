@@ -51,6 +51,7 @@ const reorderSchema = z.object({
         id: z.string().min(1),
         parentId: z.string().nullable(),
         sort: z.number().int().min(0),
+        url: z.string().nullable().optional(),
       })
     )
     .min(1),
@@ -72,7 +73,11 @@ export async function PUT(req: NextRequest) {
     parsed.data.updates.map((u) =>
       prisma.menu.update({
         where: { id: u.id },
-        data: { parentId: u.parentId, sort: u.sort },
+        data: {
+          parentId: u.parentId,
+          sort: u.sort,
+          ...(u.url !== undefined ? { url: u.url } : {}),
+        },
       })
     )
   )
