@@ -62,6 +62,7 @@ const MENUS: {
       { name: 'Manajemen User', icon: 'UserCog', url: '/users', permissionKey: 'users.view', sort: 3 },
       { name: 'Integrasi API & Login', icon: 'KeyRound', url: '/api-configs', permissionKey: 'roles.view', sort: 4 },
       { name: 'Audit Log', icon: 'History', url: '/audit', permissionKey: 'roles.view', sort: 5 },
+      { name: 'Pemeliharaan Sistem', icon: 'Wrench', url: '/maintenance-admin', permissionKey: 'roles.view', sort: 6 },
     ],
   },
 ]
