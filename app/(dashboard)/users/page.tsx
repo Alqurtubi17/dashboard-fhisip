@@ -191,7 +191,7 @@ export default function UsersPage() {
     setLoading(false)
   }
 
-  const loadStudentAccounts = async (force = false) => {
+  const loadStudentAccounts = async (force = false, silent = false) => {
     const queryKey = `${studentPage}|${studentPageSize}|${debouncedStudentSearch}|${studentScope}|${studentVerifiedFilter}`
     const cached = studentAccountsCache.get(queryKey)
     if (!force && cached && Date.now() - cached.ts < USERS_CACHE_TTL_MS) {
@@ -203,7 +203,7 @@ export default function UsersPage() {
     }
 
     try {
-      setStudentLoading(true)
+      if (!silent) setStudentLoading(true)
       const params = new URLSearchParams({
         page: String(studentPage),
         limit: String(studentPageSize),
@@ -211,7 +211,7 @@ export default function UsersPage() {
         scope: studentScope,
         verified: studentVerifiedFilter,
       })
-      const res = await fetch(`/api/users/mahasiswa?${params.toString()}`)
+      const res = await fetch(`/api/users/mahasiswa?${params.toString()}`, { cache: 'no-store' })
       const json = await res.json()
       if (json.success) {
         setStudentAccounts(json.data)
@@ -390,9 +390,12 @@ export default function UsersPage() {
       if (!res.ok) {
         showToast(json.error || 'Gagal menghapus akun mahasiswa', 'error')
       } else {
+        const deletedNim = deleteStudentTarget.nim
         showToast(json.message || 'Akun mahasiswa berhasil dihapus.', 'success')
+        setStudentAccounts((prev) => prev.filter((item) => item.nim !== deletedNim))
+        setStudentTotal((prev) => Math.max(0, prev - 1))
         studentAccountsCache.clear()
-        loadStudentAccounts(true)
+        void loadStudentAccounts(true, true)
       }
     } catch {
       showToast('Gagal menghubungi server.', 'error')
