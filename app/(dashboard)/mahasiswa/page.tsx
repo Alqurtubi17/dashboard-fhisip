@@ -1100,23 +1100,23 @@ export default function MahasiswaPage() {
                 <RefreshCw className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-slate-900">Sinkronisasi Data Mahasiswa</h2>
-                <p className="text-xs text-slate-500">Integrasi SRS API & Basis Data PostgreSQL Lokal</p>
+                <h2 className="text-base font-bold text-slate-900">Pembaruan Data Mahasiswa</h2>
+                <p className="text-xs text-slate-500">Pembaruan data akademik mahasiswa FHISIP UT</p>
               </div>
             </div>
 
             <p className="text-xs text-slate-600 mb-4 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
-              Sistem akan mengunduh dan memperbarui data mahasiswa FHISIP Universitas Terbuka secara bertahap dari API SRS UT ke database PostgreSQL lokal untuk mendukung pencarian kilat.
+              Sistem akan mengambil dan memperbarui data mahasiswa FHISIP Universitas Terbuka secara bertahap agar informasi dan pencarian data selalu mutakhir.
             </p>
 
             <div className="space-y-3 mb-6">
-              <label className="text-xs font-bold text-slate-700 block">Jumlah Data Yang Diperbarui:</label>
+              <label className="text-xs font-bold text-slate-700 block">Jumlah Data yang Diperbarui:</label>
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { label: '25.000 Data', pages: 5 },
                   { label: '50.000 Data', pages: 10 },
                   { label: '100.000 Data', pages: 20 },
-                  { label: 'Seluruh Mahasiswa (~400k)', pages: 'all' },
+                  { label: 'Seluruh Data Mahasiswa', pages: 'all' },
                 ].map((opt) => (
                   <button
                     key={String(opt.pages)}
@@ -1141,7 +1141,7 @@ export default function MahasiswaPage() {
                   className="w-4 h-4 rounded text-ut-navy focus:ring-ut-navy/20"
                 />
                 <span className="text-xs text-slate-700 font-medium">
-                  Mulai sinkronisasi ulang dari awal (Halaman 1)
+                  Mulai pembaruan ulang dari awal
                 </span>
               </label>
             </div>
@@ -1219,12 +1219,12 @@ export default function MahasiswaPage() {
                 {syncing ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Memproses Sinkronisasi...</span>
+                    <span>Memperbarui Data...</span>
                   </>
                 ) : (
                   <>
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Mulai Sinkronisasi</span>
+                    <span>Mulai Pembaruan</span>
                   </>
                 )}
               </button>
