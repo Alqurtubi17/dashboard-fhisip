@@ -11,6 +11,10 @@ export interface SrsStudentCheckResult {
   prodiName: string
 }
 
+const eligibilityCache = new Map<string, { ts: number; data: SrsStudentCheckResult }>()
+const inFlightEligibility = new Map<string, Promise<SrsStudentCheckResult>>()
+const ELIGIBILITY_CACHE_TTL_MS = 10 * 60 * 1000
+
 function isNonFhisipFaculty(header: any): boolean {
   const kf = String(header?.kode_fakultas || '').trim().toUpperCase()
   const nf = String(header?.nama_fakultas || header?.fakultas || '').trim().toUpperCase()
@@ -25,50 +29,98 @@ function isNonFhisipFaculty(header: any): boolean {
 export async function checkStudentSrsEligibility(nim: string): Promise<SrsStudentCheckResult> {
   const cleanNim = nim.trim()
 
-  const existing = await prisma.mahasiswa.findUnique({
-    where: { nim: cleanNim },
-    select: {
-      nim: true,
-      name: true,
-      prodi: true,
-      prodiCode: true,
-      isVerified: true,
-      password: true,
-    },
-  })
-
-  if (existing) {
-    const rawProdi = existing.prodiCode || existing.prodi || ''
-    const prodiInfo = rawProdi ? resolveProdiInfo(rawProdi) : null
-    if (rawProdi && !prodiInfo) {
-      return {
-        found: true,
-        notFhisip: true,
-        alreadyRegistered: false,
-        name: existing.name || '',
-        prodiCode: existing.prodiCode || '',
-        prodiName: existing.prodi || '',
-      }
-    }
-    return {
-      found: true,
-      notFhisip: false,
-      alreadyRegistered: Boolean(existing.isVerified && existing.password),
-      name: existing.name || '',
-      prodiCode: prodiInfo?.officialCode || existing.prodiCode || 'FSIH',
-      prodiName: prodiInfo?.name || existing.prodi || '',
-    }
+  const cached = eligibilityCache.get(cleanNim)
+  if (cached && Date.now() - cached.ts < ELIGIBILITY_CACHE_TTL_MS) {
+    return cached.data
   }
 
-  try {
-    const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000))
-    const lkamRes = (await Promise.race([
-      fetchUtApi('UO_Z4X_MS_ZDE', { nim: cleanNim }),
-      timeoutPromise,
-    ])) as Awaited<ReturnType<typeof fetchUtApi>> | null
+  const existingPromise = inFlightEligibility.get(cleanNim)
+  if (existingPromise) {
+    return existingPromise
+  }
 
-    const header = lkamRes?.data?.data?.[0]?.header2?.[0] || lkamRes?.data?.data?.[0]?.header
-    if (!header) {
+  const task = (async (): Promise<SrsStudentCheckResult> => {
+    const existing = await prisma.mahasiswa.findUnique({
+      where: { nim: cleanNim },
+      select: {
+        nim: true,
+        name: true,
+        prodi: true,
+        prodiCode: true,
+        isVerified: true,
+        password: true,
+      },
+    })
+
+    if (existing) {
+      const rawProdi = existing.prodiCode || existing.prodi || ''
+      const prodiInfo = rawProdi ? resolveProdiInfo(rawProdi) : null
+      if (rawProdi && !prodiInfo) {
+        const res = {
+          found: true,
+          notFhisip: true,
+          alreadyRegistered: false,
+          name: existing.name || '',
+          prodiCode: existing.prodiCode || '',
+          prodiName: existing.prodi || '',
+        }
+        eligibilityCache.set(cleanNim, { ts: Date.now(), data: res })
+        return res
+      }
+      const res = {
+        found: true,
+        notFhisip: false,
+        alreadyRegistered: Boolean(existing.isVerified && existing.password),
+        name: existing.name || '',
+        prodiCode: prodiInfo?.officialCode || existing.prodiCode || 'FSIH',
+        prodiName: prodiInfo?.name || existing.prodi || '',
+      }
+      eligibilityCache.set(cleanNim, { ts: Date.now(), data: res })
+      return res
+    }
+
+    try {
+      const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000))
+      const lkamRes = (await Promise.race([
+        fetchUtApi('UO_Z4X_MS_ZDE', { nim: cleanNim }),
+        timeoutPromise,
+      ])) as Awaited<ReturnType<typeof fetchUtApi>> | null
+
+      const header = lkamRes?.data?.data?.[0]?.header2?.[0] || lkamRes?.data?.data?.[0]?.header
+      if (!header) {
+        return {
+          found: false,
+          notFhisip: false,
+          alreadyRegistered: false,
+          name: '',
+          prodiCode: '',
+          prodiName: '',
+        }
+      }
+
+      const name = String(header.nama || header.nama_mahasiswa || '').trim()
+      const rawProdi = String(
+        header.kode_program_studi ||
+          header.PS ||
+          header.nama_program_studi ||
+          header.prodi ||
+          header.namaprodi ||
+          ''
+      ).trim()
+      const prodiInfo = rawProdi ? resolveProdiInfo(rawProdi) : null
+      const notFhisip = isNonFhisipFaculty(header) || (Boolean(rawProdi) && !prodiInfo)
+
+      const res = {
+        found: true,
+        notFhisip,
+        alreadyRegistered: false,
+        name,
+        prodiCode: prodiInfo?.officialCode || '',
+        prodiName: prodiInfo?.name || rawProdi,
+      }
+      eligibilityCache.set(cleanNim, { ts: Date.now(), data: res })
+      return res
+    } catch {
       return {
         found: false,
         notFhisip: false,
@@ -78,35 +130,13 @@ export async function checkStudentSrsEligibility(nim: string): Promise<SrsStuden
         prodiName: '',
       }
     }
+  })()
 
-    const name = String(header.nama || header.nama_mahasiswa || '').trim()
-    const rawProdi = String(
-      header.kode_program_studi ||
-        header.nama_program_studi ||
-        header.prodi ||
-        header.namaprodi ||
-        ''
-    ).trim()
-    const prodiInfo = rawProdi ? resolveProdiInfo(rawProdi) : null
-    const notFhisip = isNonFhisipFaculty(header) || (Boolean(rawProdi) && !prodiInfo)
-
-    return {
-      found: true,
-      notFhisip,
-      alreadyRegistered: false,
-      name,
-      prodiCode: prodiInfo?.officialCode || '',
-      prodiName: prodiInfo?.name || rawProdi,
-    }
-  } catch {
-    return {
-      found: false,
-      notFhisip: false,
-      alreadyRegistered: false,
-      name: '',
-      prodiCode: '',
-      prodiName: '',
-    }
+  inFlightEligibility.set(cleanNim, task)
+  try {
+    return await task
+  } finally {
+    inFlightEligibility.delete(cleanNim)
   }
 }
 
