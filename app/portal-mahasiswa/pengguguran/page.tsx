@@ -5,6 +5,13 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
+  getPortalCache,
+  fetchPortalCourses,
+  fetchPortalMe,
+  invalidatePortalPengguguranCache,
+  PORTAL_CACHE_TTL,
+} from '@/lib/portal-cache'
+import {
   BookX,
   Search,
   Filter,
@@ -103,42 +110,54 @@ export default function StudentPengguguranPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [showApplyModal, submitting])
 
-  const loadCourses = async () => {
+  const applyCoursesAndMe = (courseRes: any, meRes: any) => {
+    if (courseRes?.success && Array.isArray(courseRes.data)) {
+      setCourses(courseRes.data)
+      if (typeof courseRes.totalSksDitempuh === 'number') {
+        setTotalSksDitempuh(courseRes.totalSksDitempuh)
+      }
+      setApiMeta({
+        source: courseRes.source,
+        apiConfigured: courseRes.apiConfigured,
+        message: courseRes.message,
+      })
+    }
+
+    if (meRes?.success) {
+      setStudent(meRes.student)
+      setActivePeriode(meRes.activePeriode)
+      if (meRes.student?.utDaerah) {
+        setSuratUtDaerah((prev) => prev || meRes.student.utDaerah)
+      }
+      if (meRes.student?.kota) {
+        setSuratKota((prev) => prev || meRes.student.kota)
+      }
+      if (meRes.activePeriode?.semester) {
+        setSuratMasaRegistrasi((prev) => prev || meRes.activePeriode.semester)
+      }
+      if (meRes.prodiPolicy) {
+        setProdiPolicy(meRes.prodiPolicy)
+      }
+    }
+  }
+
+  const loadCourses = async (force = false) => {
+    const cachedCourses = !force ? getPortalCache('mataKuliah', PORTAL_CACHE_TTL.mataKuliah) : null
+    const cachedMe = !force ? getPortalCache('me', PORTAL_CACHE_TTL.me) : null
+
+    if (cachedCourses && cachedMe) {
+      applyCoursesAndMe(cachedCourses, cachedMe)
+      setLoading(false)
+      return
+    }
+
     try {
       setLoading(true)
       const [courseRes, meRes] = await Promise.all([
-        fetch('/api/mahasiswa/mata-kuliah').then((r) => r.json()),
-        fetch('/api/mahasiswa/me').then((r) => r.json()),
+        fetchPortalCourses(force),
+        fetchPortalMe(force),
       ])
-
-      if (courseRes.success && Array.isArray(courseRes.data)) {
-        setCourses(courseRes.data)
-        if (typeof courseRes.totalSksDitempuh === 'number') {
-          setTotalSksDitempuh(courseRes.totalSksDitempuh)
-        }
-        setApiMeta({
-          source: courseRes.source,
-          apiConfigured: courseRes.apiConfigured,
-          message: courseRes.message,
-        })
-      }
-
-      if (meRes.success) {
-        setStudent(meRes.student)
-        setActivePeriode(meRes.activePeriode)
-        if (meRes.student?.utDaerah) {
-          setSuratUtDaerah((prev) => prev || meRes.student.utDaerah)
-        }
-        if (meRes.student?.kota) {
-          setSuratKota((prev) => prev || meRes.student.kota)
-        }
-        if (meRes.activePeriode?.semester) {
-          setSuratMasaRegistrasi((prev) => prev || meRes.activePeriode.semester)
-        }
-        if (meRes.prodiPolicy) {
-          setProdiPolicy(meRes.prodiPolicy)
-        }
-      }
+      applyCoursesAndMe(courseRes, meRes)
     } catch (err: any) {
       console.error('Failed to load courses:', err)
     } finally {
@@ -400,6 +419,7 @@ export default function StudentPengguguranPage() {
 
       // Berhasil
       const submittedCount = selectedCourses.length
+      invalidatePortalPengguguranCache()
       setShowLessSksConfirm(false)
       setShowApplyModal(false)
       setSelectedCourses([])

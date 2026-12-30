@@ -18,6 +18,12 @@ import {
 import { Pagination } from '@/components/ui/pagination'
 import { STATUS_MAP, formatWIBDate } from '@/lib/pengguguran-utils'
 import { StudentDetailModal } from '@/components/pengguguran/student-detail-modal'
+import {
+  getPortalCache,
+  setPortalCache,
+  invalidatePortalPengguguranCache,
+  PORTAL_CACHE_TTL,
+} from '@/lib/portal-cache'
 
 export default function StudentRiwayatPage() {
   const [items, setItems] = useState<any[]>([])
@@ -29,9 +35,18 @@ export default function StudentRiwayatPage() {
   const [selectedItem, setSelectedItem] = useState<any>(null)
   const [showDetailModal, setShowDetailModal] = useState(false)
 
-  const fetchSubmissions = async () => {
-    try {
+  const fetchSubmissions = async (force = false) => {
+    const cacheKey = `pengguguran:${page}:${pageSize}:${selectedStatus}`
+    const cached = !force ? getPortalCache(cacheKey, PORTAL_CACHE_TTL.submissions) : null
+    if (cached?.success) {
+      setItems(cached.data)
+      setTotalItems(cached.meta.total)
+      setLoading(false)
+    } else {
       setLoading(true)
+    }
+
+    try {
       const p = new URLSearchParams({
         page: String(page),
         limit: String(pageSize),
@@ -42,6 +57,7 @@ export default function StudentRiwayatPage() {
       if (json.success) {
         setItems(json.data)
         setTotalItems(json.meta.total)
+        setPortalCache(cacheKey, json)
       }
     } catch (err) {
       console.error('Error fetching submissions:', err)
@@ -295,7 +311,10 @@ export default function StudentRiwayatPage() {
         open={showDetailModal}
         item={selectedItem}
         onClose={() => setShowDetailModal(false)}
-        onUpdated={fetchSubmissions}
+        onUpdated={() => {
+          invalidatePortalPengguguranCache()
+          void fetchSubmissions(true)
+        }}
       />
     </div>
   )

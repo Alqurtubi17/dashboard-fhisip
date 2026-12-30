@@ -19,6 +19,14 @@ import {
 } from 'lucide-react'
 import { STATUS_MAP, formatWIBDate, formatWIBDateShort, cleanStudentName } from '@/lib/pengguguran-utils'
 import { StudentDetailModal } from '@/components/pengguguran/student-detail-modal'
+import {
+  getPortalCache,
+  setPortalCache,
+  fetchPortalMe,
+  prefetchPortalData,
+  invalidatePortalPengguguranCache,
+  PORTAL_CACHE_TTL,
+} from '@/lib/portal-cache'
 
 export default function StudentDashboardPage() {
   const [data, setData] = useState<any>(null)
@@ -28,17 +36,30 @@ export default function StudentDashboardPage() {
   const [showDetailModal, setShowDetailModal] = useState(false)
 
   const loadDashboard = () => {
+    const cachedMe = getPortalCache('me', PORTAL_CACHE_TTL.me)
+    const cachedSubs = getPortalCache('pengguguran:1:5:ALL', PORTAL_CACHE_TTL.submissions)
+
+    if (cachedMe?.success) {
+      setData(cachedMe)
+      if (cachedSubs?.success) {
+        setRecentSubmissions(cachedSubs.data)
+      }
+      setLoading(false)
+    }
+
     Promise.all([
-      fetch('/api/mahasiswa/me').then((r) => r.json()),
+      fetchPortalMe(true),
       fetch('/api/mahasiswa/pengguguran?limit=5', { cache: 'no-store' }).then((r) => r.json()),
     ])
       .then(([meRes, subRes]) => {
-        if (meRes.success) {
+        if (meRes?.success) {
           setData(meRes)
         }
-        if (subRes.success) {
+        if (subRes?.success) {
           setRecentSubmissions(subRes.data)
+          setPortalCache('pengguguran:1:5:ALL', subRes)
         }
+        prefetchPortalData()
       })
       .catch((err) => console.error('Dashboard load error:', err))
       .finally(() => setLoading(false))
@@ -393,7 +414,10 @@ export default function StudentDashboardPage() {
         open={showDetailModal}
         item={selectedItem}
         onClose={() => setShowDetailModal(false)}
-        onUpdated={loadDashboard}
+        onUpdated={() => {
+          invalidatePortalPengguguranCache()
+          loadDashboard()
+        }}
       />
     </div>
   )
