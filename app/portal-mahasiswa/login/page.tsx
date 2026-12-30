@@ -55,14 +55,14 @@ function StudentLoginContent() {
         if (json.needsVerification) {
           setUnverifiedNim(json.nim || email.trim().split('@')[0])
         }
+        setLoading(false)
         return
       }
 
-      // Berhasil login
-      router.push('/portal-mahasiswa/dashboard')
+      // Berhasil login — pertahankan status loading sampai halaman berpindah
+      window.location.assign('/portal-mahasiswa/dashboard')
     } catch {
-      setErrorMessage('Terjadi gangguan jaringan server. Silakan coba sesaat lagi.')
-    } finally {
+      setErrorMessage('Terjadi gangguan koneksi. Silakan coba beberapa saat lagi.')
       setLoading(false)
     }
   }

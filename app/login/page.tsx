@@ -40,14 +40,13 @@ function LoginFormContent() {
       const json = await res.json()
       if (!res.ok) {
         setServerError(json.error ?? 'Login gagal')
+        setLoading(false)
         return
       }
       const redirectTo = searchParams.get('redirect') || '/akademik/pengguguran'
-      router.push(redirectTo)
-      router.refresh()
+      window.location.assign(redirectTo)
     } catch {
       setServerError('Terjadi kesalahan jaringan, coba lagi.')
-    } finally {
       setLoading(false)
     }
   }
@@ -127,7 +126,7 @@ export default function LoginPage() {
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Dashboard FHISIP UT</h1>
           <p className="text-xs text-slate-300 font-medium max-w-xs mx-auto">
-            Fakultas Hukum, Ilmu Sosial, dan Ilmu Politik &bull; Universitas Terbuka
+            Fakultas Hukum, Ilmu Sosial, dan Ilmu Politik Universitas Terbuka
           </p>
         </div>
 

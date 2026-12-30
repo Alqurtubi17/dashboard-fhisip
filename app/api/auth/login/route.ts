@@ -34,19 +34,22 @@ export async function POST(req: NextRequest) {
     }
 
     const payload = { sub: user.id, email: user.email, role: user.role.slug, name: user.name }
-    const accessToken = await signAccessToken(payload)
-    const refreshToken = await signRefreshToken(payload)
-
     const ip = getClientIp(req.headers)
 
-    await prisma.auditLog.create({
-      data: {
-        userId: user.id,
-        action: 'LOGIN',
-        ip,
-        browser: req.headers.get('user-agent') ?? undefined,
-      },
-    })
+    const [accessToken, refreshToken] = await Promise.all([
+      signAccessToken(payload),
+      signRefreshToken(payload),
+      prisma.auditLog
+        .create({
+          data: {
+            userId: user.id,
+            action: 'LOGIN',
+            ip,
+            browser: req.headers.get('user-agent') ?? undefined,
+          },
+        })
+        .catch(() => null),
+    ])
 
     const res = NextResponse.json({
       user: { id: user.id, name: user.name, email: user.email, role: user.role.slug, roleName: user.role.name },
