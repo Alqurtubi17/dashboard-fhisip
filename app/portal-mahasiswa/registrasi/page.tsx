@@ -40,17 +40,17 @@ export default function StudentRegisterPage() {
   useEffect(() => {
     const clean = email.trim().toLowerCase()
     const atIndex = clean.indexOf('@')
-    if (atIndex === -1) {
-      lastCheckedNimRef.current = ''
-      setNimPreview(null)
-      setCheckingNim(false)
-      return
-    }
+    const nimPart =
+      atIndex !== -1
+        ? clean.slice(0, atIndex).trim()
+        : /^\d{9}$/.test(clean)
+        ? clean
+        : ''
 
-    const nimPart = clean.slice(0, atIndex).trim()
     if (!nimPart || nimPart.length < 5 || !/^[a-z0-9]+$/i.test(nimPart)) {
       lastCheckedNimRef.current = ''
       setNimPreview(null)
+      setCheckingNim(false)
       return
     }
 
