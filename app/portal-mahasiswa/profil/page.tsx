@@ -26,7 +26,6 @@ export default function StudentProfilePage() {
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
-    document.title = 'Profil Mahasiswa | Portal Mahasiswa FHISIP'
     Promise.all([
       fetch('/api/mahasiswa/me').then((r) => r.json()),
       fetch('/api/mahasiswa/mata-kuliah').then((r) => r.json()),

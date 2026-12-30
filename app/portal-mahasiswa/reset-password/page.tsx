@@ -40,10 +40,6 @@ function ResetPasswordContent() {
   const [cooldown, setCooldown] = useState(0)
 
   useEffect(() => {
-    document.title = 'Atur Ulang Password | Portal Mahasiswa FHISIP UT'
-  }, [])
-
-  useEffect(() => {
     if (cooldown <= 0) return
     const timer = setInterval(() => {
       setCooldown((prev) => (prev > 0 ? prev - 1 : 0))

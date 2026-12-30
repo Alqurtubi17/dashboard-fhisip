@@ -45,7 +45,6 @@ export default function StudentDashboardPage() {
   }
 
   useEffect(() => {
-    document.title = 'Dashboard | Portal Mahasiswa FHISIP'
     loadDashboard()
   }, [])
 

@@ -31,7 +31,6 @@ export default function StudentRegisterPage() {
   const checkAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    document.title = 'Registrasi Akun | Portal Mahasiswa FHISIP UT'
     return () => {
       checkAbortRef.current?.abort()
     }
@@ -199,6 +198,7 @@ export default function StudentRegisterPage() {
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
+                  placeholder="Masukkan email ecampus Anda"
                   required
                   autoFocus
                   value={email}

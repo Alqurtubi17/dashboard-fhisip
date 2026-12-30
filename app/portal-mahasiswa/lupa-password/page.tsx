@@ -20,10 +20,6 @@ export default function StudentForgotPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  useEffect(() => {
-    document.title = 'Lupa Password | Portal Mahasiswa FHISIP UT'
-  }, [])
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)

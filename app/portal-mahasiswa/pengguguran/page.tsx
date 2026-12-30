@@ -78,7 +78,6 @@ export default function StudentPengguguranPage() {
 
   useEffect(() => {
     setMounted(true)
-    document.title = 'Pengajuan Pengguguran Mata Kuliah | Portal Mahasiswa FHISIP'
   }, [])
 
   // Lock body scroll when modal is open

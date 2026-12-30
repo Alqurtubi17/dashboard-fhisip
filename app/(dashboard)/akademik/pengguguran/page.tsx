@@ -316,10 +316,9 @@ export default function PengguguranMataKuliahPage() {
     isActive: true,
   })
 
-  // Set document title & mounted
+  // Set mounted
   useEffect(() => {
     setMounted(true)
-    document.title = 'Pengguguran Mata Kuliah | FHISIP UT'
   }, [])
 
   // Lock body scroll when any modal is open

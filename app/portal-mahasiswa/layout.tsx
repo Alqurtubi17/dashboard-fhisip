@@ -43,26 +43,6 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
 
   const isPublicPage = PUBLIC_STUDENT_PATHS.includes(pathname)
 
-  // Set webpage title dynamically based on active page
-  useEffect(() => {
-    const titles: Record<string, string> = {
-      '/portal-mahasiswa/dashboard': 'Dashboard | Portal Mahasiswa FHISIP',
-      '/portal-mahasiswa/pengguguran': 'Pengajuan Pengguguran | Portal Mahasiswa FHISIP',
-      '/portal-mahasiswa/riwayat': 'Riwayat Pengajuan | Portal Mahasiswa FHISIP',
-      '/portal-mahasiswa/profil': 'Profil Mahasiswa | Portal Mahasiswa FHISIP',
-      '/portal-mahasiswa/login': 'Login | Portal Mahasiswa FHISIP',
-      '/portal-mahasiswa/registrasi': 'Registrasi Akun | Portal Mahasiswa FHISIP',
-      '/portal-mahasiswa/verifikasi': 'Verifikasi Email | Portal Mahasiswa FHISIP',
-      '/portal-mahasiswa/lupa-password': 'Lupa Password | Portal Mahasiswa FHISIP',
-      '/portal-mahasiswa/reset-password': 'Atur Ulang Password | Portal Mahasiswa FHISIP',
-    }
-
-    if (pathname.startsWith('/portal-mahasiswa/pengguguran/')) {
-      document.title = 'Detail Pengajuan | Portal Mahasiswa FHISIP'
-    } else {
-      document.title = titles[pathname] || 'Portal Mahasiswa FHISIP'
-    }
-  }, [pathname])
 
   useEffect(() => {
     if (isPublicPage) return
