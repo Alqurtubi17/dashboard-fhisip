@@ -19,7 +19,7 @@ async function getAuthenticatedStudent(req: Request) {
     }
   }
   if (!nim) return null
-  return prisma.mahasiswa.findUnique({ where: { nim } })
+  return prisma.portalMahasiswa.findUnique({ where: { nim } })
 }
 
 export async function PATCH(req: NextRequest) {
@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10)
-    await prisma.mahasiswa.update({
+    await prisma.portalMahasiswa.update({
       where: { nim: student.nim },
       data: { password: hashedPassword },
     })

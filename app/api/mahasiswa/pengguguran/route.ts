@@ -26,7 +26,7 @@ async function getAuthenticatedStudent(req: Request) {
     }
   }
   if (!nim) return null
-  return prisma.mahasiswa.findUnique({ where: { nim } })
+  return prisma.portalMahasiswa.findUnique({ where: { nim } })
 }
 
 export async function GET(req: NextRequest) {
@@ -188,10 +188,16 @@ export async function POST(req: NextRequest) {
     // Validasi Ketentuan IPK & Semester Prodi
     const prodiInfo = resolveProdiInfo(student.prodiCode) || resolveProdiInfo(student.prodi)
     const officialProdiCode = prodiInfo?.officialCode || student.prodiCode || 'FSIH'
-    const policies = await ensureProdiPolicies()
+    const [policies, masterStudent] = await Promise.all([
+      ensureProdiPolicies(),
+      prisma.mahasiswa.findUnique({
+        where: { nim: student.nim },
+        select: { ipk: true, semester: true },
+      }),
+    ])
     const policy = policies.find((p) => p.prodiCode === officialProdiCode)
-    const numericIpk = parseFloat(String(ipkSaatPengajuan ?? student.ipk ?? '0').replace(',', '.')) || 0
-    const numericSemester = Number(student.semester) || 1
+    const numericIpk = parseFloat(String(ipkSaatPengajuan ?? masterStudent?.ipk ?? '0').replace(',', '.')) || 0
+    const numericSemester = Number(masterStudent?.semester) || 1
 
     if (policy && numericSemester > policy.maxSemIpk && numericIpk < policy.minIpk) {
       return NextResponse.json(
@@ -393,7 +399,7 @@ export async function POST(req: NextRequest) {
           masaRegistrasiSurat: masaRegistrasiSurat ? String(masaRegistrasiSurat).trim() : null,
           kotaSurat: kotaSurat ? String(kotaSurat).trim() : null,
           totalSksDitempuh: typeof totalSksDitempuh === 'number' ? totalSksDitempuh : null,
-          ipkSaatPengajuan: ipkSaatPengajuan ? String(ipkSaatPengajuan) : student.ipk,
+          ipkSaatPengajuan: ipkSaatPengajuan ? String(ipkSaatPengajuan) : masterStudent?.ipk || null,
           status: 'MENUNGGU_VERIFIKASI_PRODI',
           items: {
             create: validatedCourses.map((course) => ({

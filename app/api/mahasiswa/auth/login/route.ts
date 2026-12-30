@@ -24,8 +24,8 @@ export async function POST(req: NextRequest) {
       : rawIdentifier
     const cleanPassword = String(password).trim()
 
-    // Cari Mahasiswa di Database berdasarkan Email Ecampus atau NIM
-    const student = await prisma.mahasiswa.findFirst({
+    // Cari Akun Portal Mahasiswa di Database berdasarkan Email Ecampus atau NIM
+    const student = await prisma.portalMahasiswa.findFirst({
       where: {
         OR: [
           { email: { equals: cleanIdentifier, mode: 'insensitive' } },
@@ -73,11 +73,17 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Update lastLoginAt
-    await prisma.mahasiswa.update({
-      where: { nim: student.nim },
-      data: { lastLoginAt: new Date() },
-    })
+    // Update lastLoginAt & ambil data akademik ringkas dari master mahasiswa
+    const [, masterStudent] = await Promise.all([
+      prisma.portalMahasiswa.update({
+        where: { nim: student.nim },
+        data: { lastLoginAt: new Date() },
+      }),
+      prisma.mahasiswa.findUnique({
+        where: { nim: student.nim },
+        select: { semester: true, status: true, ipk: true },
+      }),
+    ])
 
     // Resolusi kode prodi resmi (FSIH, FSAP, FSAB, FSIP, FSIK, FSSO, FSSI, FSSP)
     const prodiInfo = resolveProdiInfo(student.prodiCode) || resolveProdiInfo(student.prodi)
@@ -100,9 +106,9 @@ export async function POST(req: NextRequest) {
         name: student.name,
         prodi: prodiInfo?.name || student.prodi,
         prodiCode: officialProdiCode,
-        semester: student.semester,
-        status: student.status,
-        ipk: student.ipk,
+        semester: masterStudent?.semester ?? 1,
+        status: masterStudent?.status || 'Aktif',
+        ipk: masterStudent?.ipk || '0.00',
         kurikulum: student.kurikulum || '2024',
       },
     })

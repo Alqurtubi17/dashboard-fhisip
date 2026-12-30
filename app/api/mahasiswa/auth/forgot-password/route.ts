@@ -27,8 +27,8 @@ export async function POST(req: NextRequest) {
 
     const cleanInput = String(body.identifier).trim()
 
-    // Cari berdasarkan NIM atau Email
-    const student = await prisma.mahasiswa.findFirst({
+    // Cari berdasarkan NIM atau Email di akun portal mahasiswa
+    const student = await prisma.portalMahasiswa.findFirst({
       where: {
         OR: [
           { nim: cleanInput },

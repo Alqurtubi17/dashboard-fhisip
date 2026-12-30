@@ -68,8 +68,8 @@ export async function POST(req: NextRequest) {
       data: { usedAt: new Date() },
     })
 
-    // Aktifkan akun mahasiswa
-    await prisma.mahasiswa.update({
+    // Aktifkan akun portal mahasiswa
+    await prisma.portalMahasiswa.update({
       where: { nim: authTokenRecord.nim },
       data: {
         isVerified: true,

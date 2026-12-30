@@ -24,7 +24,7 @@ async function getAuthenticatedStudent(req: Request) {
     }
   }
   if (!nim) return null
-  return prisma.mahasiswa.findUnique({
+  return prisma.portalMahasiswa.findUnique({
     where: { nim },
   })
 }
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Sesi mahasiswa tidak ditemukan' }, { status: 401 })
     }
 
-    const [activePeriode, submissionStats, srsSuratDefaults] = await Promise.all([
+    const [activePeriode, submissionStats, srsSuratDefaults, masterStudent] = await Promise.all([
       prisma.periodePengguguran.findFirst({
         where: { isActive: true },
         orderBy: { createdAt: 'desc' },
@@ -47,6 +47,10 @@ export async function GET(req: NextRequest) {
         _count: { _all: true },
       }),
       getStudentSrsSuratDefaults(student.nim),
+      prisma.mahasiswa.findUnique({
+        where: { nim: student.nim },
+        select: { semester: true, status: true, ipk: true, phone: true, kurikulum: true },
+      }),
     ])
 
     const stats = {
@@ -84,12 +88,12 @@ export async function GET(req: NextRequest) {
         name: student.name,
         prodi: prodiInfo?.name || student.prodi,
         prodiCode: officialProdiCode,
-        semester: student.semester,
-        status: student.status,
-        ipk: student.ipk,
-        kurikulum: student.kurikulum || '2024',
+        semester: masterStudent?.semester ?? 1,
+        status: masterStudent?.status || 'Aktif',
+        ipk: masterStudent?.ipk || '0.00',
+        kurikulum: masterStudent?.kurikulum || student.kurikulum || '2024',
         email: student.email,
-        phone: student.phone,
+        phone: masterStudent?.phone || null,
         utDaerah: srsSuratDefaults.utDaerah,
         kota: srsSuratDefaults.kota,
         lastLoginAt: student.lastLoginAt,

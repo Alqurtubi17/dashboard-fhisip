@@ -206,6 +206,26 @@ model Mahasiswa {
   @@map("mahasiswa")
 }
 
+model PortalMahasiswa {
+  nim             String    @id
+  email           String    @unique
+  password        String
+  name            String
+  prodi           String
+  prodiCode       String?
+  kurikulum       String?   @default("2024")
+  isVerified      Boolean   @default(false)
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([prodiCode])
+  @@index([isVerified])
+  @@index([lastLoginAt])
+  @@map("portal_mahasiswa")
+}
+
 model StudentAuthToken {
   id        String    @id @default(cuid())
   nim       String

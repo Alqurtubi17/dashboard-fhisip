@@ -40,17 +40,21 @@ export async function checkStudentSrsEligibility(nim: string): Promise<SrsStuden
   }
 
   const task = (async (): Promise<SrsStudentCheckResult> => {
-    const existing = await prisma.mahasiswa.findUnique({
-      where: { nim: cleanNim },
-      select: {
-        nim: true,
-        name: true,
-        prodi: true,
-        prodiCode: true,
-        isVerified: true,
-        password: true,
-      },
-    })
+    const [existing, portalAccount] = await Promise.all([
+      prisma.mahasiswa.findUnique({
+        where: { nim: cleanNim },
+        select: {
+          nim: true,
+          name: true,
+          prodi: true,
+          prodiCode: true,
+        },
+      }),
+      prisma.portalMahasiswa.findUnique({
+        where: { nim: cleanNim },
+        select: { isVerified: true },
+      }),
+    ])
 
     if (existing) {
       const rawProdi = existing.prodiCode || existing.prodi || ''
@@ -70,7 +74,7 @@ export async function checkStudentSrsEligibility(nim: string): Promise<SrsStuden
       const res = {
         found: true,
         notFhisip: false,
-        alreadyRegistered: Boolean(existing.isVerified && existing.password),
+        alreadyRegistered: Boolean(portalAccount?.isVerified),
         name: existing.name || '',
         prodiCode: prodiInfo?.officialCode || existing.prodiCode || 'FSIH',
         prodiName: prodiInfo?.name || existing.prodi || '',
