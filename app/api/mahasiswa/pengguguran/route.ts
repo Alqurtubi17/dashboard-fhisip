@@ -229,60 +229,127 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // 2. Validasi & Siapkan Setiap Mata Kuliah
-    const validatedCourses: any[] = []
-
-    for (const cInput of inputCourses) {
-      const rawCode = String(cInput.kodeMatkul || cInput.kode_mk || '').trim().toUpperCase()
-      if (!rawCode) continue
-      const primaryCode = rawCode.split('(')[0].trim()
-
-      let course = await prisma.mataKuliah.findFirst({
-        where: {
-          OR: [
-            { kodeMatkul: rawCode },
-            { kodeMatkul: primaryCode },
-          ],
-        },
+    // 2. Validasi & Siapkan Setiap Mata Kuliah (batch lookup untuk menghindari N+1 query)
+    const parsedInputs = inputCourses
+      .map((cInput: any) => {
+        const rawCode = String(cInput.kodeMatkul || cInput.kode_mk || '').trim().toUpperCase()
+        if (!rawCode) return null
+        const primaryCode = rawCode.split('(')[0].trim()
+        return { rawCode, primaryCode, cInput }
       })
+      .filter((x): x is { rawCode: string; primaryCode: string; cInput: any } => Boolean(x))
 
-      if (!course) {
-        // Deteksi kategori Inti vs Non-Inti sebelum auto-upsert agar MK Inti tidak pernah lolos
-        const courseName = String(cInput.namaMatkul || cInput.nama_mk || primaryCode)
-        const upperName = courseName.toUpperCase()
-        const isCore =
-          isGeneralUniversityCourse(primaryCode) ||
-          primaryCode.startsWith('MKWN') ||
-          primaryCode.startsWith('MKWU') ||
-          primaryCode.startsWith('MKDU') ||
-          primaryCode.startsWith('MKDI') ||
-          primaryCode.endsWith('4500') ||
-          primaryCode.endsWith('4560') ||
-          upperName.includes('TUGAS AKHIR PROGRAM') ||
-          upperName.includes('KARYA ILMIAH') ||
-          upperName.includes('PANCASILA') ||
-          upperName.includes('KEWARGANEGARAAN') ||
-          upperName.includes('BAHASA INDONESIA') ||
-          upperName.includes('AGAMA')
+    const allLookupCodes = Array.from(
+      new Set(parsedInputs.flatMap((p) => [p.rawCode, p.primaryCode]))
+    )
 
-        course = await prisma.mataKuliah.create({
-          data: {
-            kodeMatkul: primaryCode,
-            namaMatkul: courseName,
-            sks: parseInt(String(cInput.sks || '3'), 10) || 3,
-            prodiCode: student.prodiCode || 'FSIH',
-            prodiName: student.prodi || 'FHISIP',
-            kategori: isCore ? 'INTI' : 'NON_INTI',
-            isActive: true,
-          },
-        })
+    const existingCourses =
+      allLookupCodes.length > 0
+        ? await prisma.mataKuliah.findMany({
+            where: { kodeMatkul: { in: allLookupCodes } },
+          })
+        : []
+
+    const courseByCode = new Map(existingCourses.map((c) => [c.kodeMatkul, c]))
+
+    // Buat mata kuliah yang belum ada di master secara batch
+    const missingCoursesData: any[] = []
+    const seenMissingCodes = new Set<string>()
+    for (const { rawCode, primaryCode, cInput } of parsedInputs) {
+      if (courseByCode.has(rawCode) || courseByCode.has(primaryCode) || seenMissingCodes.has(primaryCode)) {
+        continue
       }
+      seenMissingCodes.add(primaryCode)
+      const courseName = String(cInput.namaMatkul || cInput.nama_mk || primaryCode)
+      const upperName = courseName.toUpperCase()
+      const isCore =
+        isGeneralUniversityCourse(primaryCode) ||
+        primaryCode.startsWith('MKWN') ||
+        primaryCode.startsWith('MKWU') ||
+        primaryCode.startsWith('MKDU') ||
+        primaryCode.startsWith('MKDI') ||
+        primaryCode.endsWith('4500') ||
+        primaryCode.endsWith('4560') ||
+        upperName.includes('TUGAS AKHIR PROGRAM') ||
+        upperName.includes('KARYA ILMIAH') ||
+        upperName.includes('PANCASILA') ||
+        upperName.includes('KEWARGANEGARAAN') ||
+        upperName.includes('BAHASA INDONESIA') ||
+        upperName.includes('AGAMA')
 
+      missingCoursesData.push({
+        kodeMatkul: primaryCode,
+        namaMatkul: courseName,
+        sks: parseInt(String(cInput.sks || '3'), 10) || 3,
+        prodiCode: student.prodiCode || 'FSIH',
+        prodiName: student.prodi || 'FHISIP',
+        kategori: isCore ? 'INTI' : 'NON_INTI',
+        isActive: true,
+      })
+    }
+
+    if (missingCoursesData.length > 0) {
+      await prisma.mataKuliah.createMany({
+        data: missingCoursesData,
+        skipDuplicates: true,
+      })
+      const createdCourses = await prisma.mataKuliah.findMany({
+        where: { kodeMatkul: { in: missingCoursesData.map((m) => m.kodeMatkul) } },
+      })
+      for (const c of createdCourses) {
+        courseByCode.set(c.kodeMatkul, c)
+      }
+    }
+
+    const resolvedCourses = parsedInputs
+      .map(({ rawCode, primaryCode, cInput }) => ({
+        course: courseByCode.get(rawCode) || courseByCode.get(primaryCode),
+        cInput,
+      }))
+      .filter((x): x is { course: NonNullable<typeof x.course>; cInput: any } => Boolean(x.course))
+
+    const resolvedCourseIds = Array.from(new Set(resolvedCourses.map((r) => r.course.id)))
+
+    const [existingItemsList, existingLegacyList] =
+      resolvedCourseIds.length > 0
+        ? await Promise.all([
+            prisma.pengajuanMatkulItem.findMany({
+              where: {
+                mataKuliahId: { in: resolvedCourseIds },
+                status: { in: ['MENUNGGU_VERIFIKASI_PRODI', 'DISETUJUI_PRODI', 'DISETUJUI_AKADEMIK'] },
+                pengajuan: {
+                  nim: student.nim,
+                  periodeId: activePeriode.id,
+                },
+              },
+              include: { pengajuan: { select: { nomorPengajuan: true } } },
+            }),
+            prisma.pengajuanPengguguran.findMany({
+              where: {
+                nim: student.nim,
+                mataKuliahId: { in: resolvedCourseIds },
+                periodeId: activePeriode.id,
+                status: { in: ['MENUNGGU_VERIFIKASI_PRODI', 'DISETUJUI_PRODI', 'DISETUJUI_AKADEMIK'] },
+                items: { none: {} },
+              },
+              select: { mataKuliahId: true, nomorPengajuan: true },
+            }),
+          ])
+        : [[], []]
+
+    const activeItemByCourseId = new Map(
+      existingItemsList.map((it) => [it.mataKuliahId, it.pengajuan.nomorPengajuan])
+    )
+    const activeLegacyByCourseId = new Map(
+      existingLegacyList.map((it) => [it.mataKuliahId, it.nomorPengajuan])
+    )
+
+    const validatedCourses: any[] = []
+    for (const { course, cInput } of resolvedCourses) {
       if (!course.isActive) {
         return NextResponse.json({ error: `Mata kuliah ${course.kodeMatkul} sedang tidak aktif.` }, { status: 400 })
       }
 
-      // Validasi Utama: Kategori Inti vs Non-Inti & Kebijakan Prodi (canDrop)
       if (course.kategori === 'INTI') {
         return NextResponse.json(
           {
@@ -301,36 +368,12 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      // Pencegahan Pengajuan Ganda (cek baik di PengajuanMatkulItem maupun PengajuanPengguguran)
-      const existingItem = await prisma.pengajuanMatkulItem.findFirst({
-        where: {
-          mataKuliahId: course.id,
-          status: { in: ['MENUNGGU_VERIFIKASI_PRODI', 'DISETUJUI_PRODI', 'DISETUJUI_AKADEMIK'] },
-          pengajuan: {
-            nim: student.nim,
-            periodeId: activePeriode.id,
-          },
-        },
-        include: { pengajuan: { select: { nomorPengajuan: true } } },
-      })
-
-      const existingLegacy = !existingItem
-        ? await prisma.pengajuanPengguguran.findFirst({
-            where: {
-              nim: student.nim,
-              mataKuliahId: course.id,
-              periodeId: activePeriode.id,
-              status: { in: ['MENUNGGU_VERIFIKASI_PRODI', 'DISETUJUI_PRODI', 'DISETUJUI_AKADEMIK'] },
-              items: { none: {} },
-            },
-          })
-        : null
-
-      if (existingItem || existingLegacy) {
-        const noPengajuan = existingItem?.pengajuan.nomorPengajuan || existingLegacy?.nomorPengajuan
+      const duplicateNo =
+        activeItemByCourseId.get(course.id) || activeLegacyByCourseId.get(course.id)
+      if (duplicateNo) {
         return NextResponse.json(
           {
-            error: `Anda sudah memiliki pengajuan aktif (${noPengajuan}) untuk mata kuliah ${course.kodeMatkul} pada periode ini.`,
+            error: `Anda sudah memiliki pengajuan aktif (${duplicateNo}) untuk mata kuliah ${course.kodeMatkul} pada periode ini.`,
           },
           { status: 400 }
         )

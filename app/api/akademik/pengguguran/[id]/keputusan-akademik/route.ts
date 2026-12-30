@@ -119,19 +119,21 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
               .filter((it) => it.status === 'DISETUJUI_PRODI')
               .map((it) => ({ itemId: it.id, keputusan, catatan }))
 
-        for (const dec of decList) {
-          const itemStatus = dec.keputusan === 'SETUJU' ? 'DISETUJUI_AKADEMIK' : 'DITOLAK_AKADEMIK'
-          await tx.pengajuanMatkulItem.updateMany({
-            where: { id: dec.itemId, pengajuanId: id, status: 'DISETUJUI_PRODI' },
-            data: {
-              status: itemStatus,
-              keputusanAkademikId: user.id,
-              keputusanAkademikName: user.name,
-              keputusanAkademikAt: now,
-              catatanAkademik: dec.catatan ? String(dec.catatan).trim() : null,
-            },
+        await Promise.all(
+          decList.map((dec) => {
+            const itemStatus = dec.keputusan === 'SETUJU' ? 'DISETUJUI_AKADEMIK' : 'DITOLAK_AKADEMIK'
+            return tx.pengajuanMatkulItem.updateMany({
+              where: { id: dec.itemId, pengajuanId: id, status: 'DISETUJUI_PRODI' },
+              data: {
+                status: itemStatus,
+                keputusanAkademikId: user.id,
+                keputusanAkademikName: user.name,
+                keputusanAkademikAt: now,
+                catatanAkademik: dec.catatan ? String(dec.catatan).trim() : null,
+              },
+            })
           })
-        }
+        )
 
         const refreshedItems = await tx.pengajuanMatkulItem.findMany({ where: { pengajuanId: id } })
         const nextParentStatus = computeParentStatus(refreshedItems.map((i) => i.status))
