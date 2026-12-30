@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as Icons from 'lucide-react'
 import { ChevronDown, X } from 'lucide-react'
 import { FhisipLogo } from '../ui/fhisip-logo'
@@ -30,9 +30,15 @@ export default function Sidebar({
   onMobileClose?: () => void
 }) {
   const pathname = usePathname()
-  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const [openId, setOpenId] = useState<string | null | undefined>(undefined)
 
-  const toggle = (id: string) => setOpen((prev) => ({ ...prev, [id]: !prev[id] }))
+  useEffect(() => {
+    setOpenId(undefined)
+  }, [pathname])
+
+  const toggle = (id: string, currentlyExpanded: boolean) => {
+    setOpenId(currentlyExpanded ? null : id)
+  }
 
   const isUrlActive = (url?: string | null) => {
     if (!url || url === '#') return false
@@ -43,7 +49,7 @@ export default function Sidebar({
   const content = (
     <aside className="w-72 h-full bg-[#002B49] text-slate-100 flex flex-col shadow-2xl relative z-30">
       {/* Brand Header */}
-      <div className="p-5 border-b border-white/10 bg-gradient-to-b from-black/20 to-transparent">
+      <div className="px-5 py-4 border-b border-white/10 bg-gradient-to-b from-black/20 to-transparent">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <FhisipLogo className="w-8 h-8" variant="gold" />
@@ -63,8 +69,8 @@ export default function Sidebar({
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto no-scrollbar py-4 px-3 space-y-1.5">
-        <div className="px-3 pb-2 text-[10px] font-bold text-amber-400/80 uppercase tracking-widest">Navigasi Utama</div>
+      <nav className="flex-1 overflow-y-auto no-scrollbar py-3 px-3 space-y-1">
+        <div className="px-3 pb-1 text-[10px] font-bold text-amber-400/80 uppercase tracking-widest">Navigasi Utama</div>
 
         {menus.map((menu) => {
           const hasChildren = menu.children && menu.children.length > 0
@@ -77,7 +83,7 @@ export default function Sidebar({
                 key={menu.id}
                 href={menu.url || '#'}
                 onClick={onMobileClose}
-                className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                className={`flex items-center gap-3.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-150 ${
                   isActive
                     ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-md shadow-amber-500/20 font-bold'
                     : 'text-slate-200 hover:bg-white/10 hover:text-white'
@@ -89,7 +95,7 @@ export default function Sidebar({
             )
           }
 
-          const expanded = open[menu.id] ?? isParentActive
+          const expanded = openId === undefined ? Boolean(isParentActive) : openId === menu.id
 
           return (
             <div key={menu.id}>
@@ -104,17 +110,17 @@ export default function Sidebar({
                   <Link
                     href={menu.url}
                     onClick={() => {
-                      setOpen((prev) => ({ ...prev, [menu.id]: true }))
+                      setOpenId(menu.id)
                       onMobileClose?.()
                     }}
-                    className="flex-1 flex items-center gap-3.5 py-2.5 min-w-0"
+                    className="flex-1 flex items-center gap-3.5 py-2 min-w-0"
                   >
                     <DynamicIcon name={menu.icon} className="w-4 h-4 text-amber-400 shrink-0" />
                     <span className="truncate">{menu.name}</span>
                   </Link>
                   <button
                     type="button"
-                    onClick={() => toggle(menu.id)}
+                    onClick={() => toggle(menu.id, expanded)}
                     aria-label={`Toggle submenu ${menu.name}`}
                     className="p-1.5 rounded-lg hover:bg-white/10 transition shrink-0"
                   >
@@ -123,8 +129,8 @@ export default function Sidebar({
                 </div>
               ) : (
                 <button
-                  onClick={() => toggle(menu.id)}
-                  className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                  onClick={() => toggle(menu.id, expanded)}
+                  className={`w-full flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-150 ${
                     isParentActive
                       ? 'bg-white/10 text-white font-bold border-l-4 border-amber-400 pl-2.5'
                       : 'text-slate-200 hover:bg-white/10 hover:text-white'
@@ -138,7 +144,7 @@ export default function Sidebar({
                 </button>
               )}
               {expanded && (
-                <div className="ml-5 mt-1.5 space-y-1 border-l border-amber-400/30 pl-3">
+                <div className="ml-5 mt-1 space-y-0.5 border-l border-amber-400/30 pl-3">
                   {menu.children!.map((child) => {
                     const isChildActive = isUrlActive(child.url)
                     return (
@@ -146,7 +152,7 @@ export default function Sidebar({
                         key={child.id}
                         href={child.url || '#'}
                         onClick={onMobileClose}
-                        className={`block px-3 py-2 rounded-lg text-xs transition-all duration-150 ${
+                        className={`block px-3 py-1.5 rounded-lg text-xs transition-all duration-150 ${
                           isChildActive
                             ? 'text-amber-300 font-bold bg-white/10 shadow-sm'
                             : 'text-slate-300 hover:text-white hover:bg-white/5'
