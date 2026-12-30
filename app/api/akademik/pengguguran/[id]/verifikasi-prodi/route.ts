@@ -134,19 +134,21 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
               .filter((it) => it.status === 'MENUNGGU_VERIFIKASI_PRODI')
               .map((it) => ({ itemId: it.id, keputusan, catatan }))
 
-        for (const dec of decList) {
-          const itemStatus = dec.keputusan === 'SETUJU' ? 'DISETUJUI_PRODI' : 'DITOLAK_PRODI'
-          await tx.pengajuanMatkulItem.updateMany({
-            where: { id: dec.itemId, pengajuanId: id, status: 'MENUNGGU_VERIFIKASI_PRODI' },
-            data: {
-              status: itemStatus,
-              verifikatorProdiId: user.id,
-              verifikatorProdiName: user.name,
-              verifikasiProdiAt: now,
-              catatanProdi: dec.catatan ? String(dec.catatan).trim() : null,
-            },
+        await Promise.all(
+          decList.map((dec) => {
+            const itemStatus = dec.keputusan === 'SETUJU' ? 'DISETUJUI_PRODI' : 'DITOLAK_PRODI'
+            return tx.pengajuanMatkulItem.updateMany({
+              where: { id: dec.itemId, pengajuanId: id, status: 'MENUNGGU_VERIFIKASI_PRODI' },
+              data: {
+                status: itemStatus,
+                verifikatorProdiId: user.id,
+                verifikatorProdiName: user.name,
+                verifikasiProdiAt: now,
+                catatanProdi: dec.catatan ? String(dec.catatan).trim() : null,
+              },
+            })
           })
-        }
+        )
 
         const refreshedItems = await tx.pengajuanMatkulItem.findMany({ where: { pengajuanId: id } })
         const nextParentStatus = computeParentStatus(refreshedItems.map((i) => i.status))
