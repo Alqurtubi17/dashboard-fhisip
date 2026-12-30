@@ -1,10 +1,55 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { createAuditLog } from '@/lib/audit'
 
-export async function GET() {
+export const dynamic = 'force-dynamic'
+
+export async function GET(req: NextRequest) {
   try {
+    const { searchParams } = new URL(req.url)
+    const pageParam = searchParams.get('page')
+    const search = searchParams.get('search')?.trim() || ''
+
+    const where: any = search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { code: { contains: search, mode: 'insensitive' } },
+            { targetUrl: { contains: search, mode: 'insensitive' } },
+            { provider: { name: { contains: search, mode: 'insensitive' } } },
+          ],
+        }
+      : {}
+
+    if (pageParam) {
+      const page = Math.max(1, parseInt(pageParam, 10) || 1)
+      const limit = Math.min(100, Math.max(5, parseInt(searchParams.get('limit') || '10', 10) || 10))
+      const [total, items] = await Promise.all([
+        prisma.apiConfig.count({ where }),
+        prisma.apiConfig.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip: (page - 1) * limit,
+          take: limit,
+          include: {
+            provider: {
+              select: { id: true, name: true, loginUrl: true, status: true, cachedToken: true, tokenExpiresAt: true },
+            },
+          },
+        }),
+      ])
+
+      return NextResponse.json({
+        items,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      })
+    }
+
     const configs = await prisma.apiConfig.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       include: {
         provider: {

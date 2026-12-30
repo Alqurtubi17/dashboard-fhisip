@@ -13,7 +13,36 @@ const roleSchema = z.object({
   description: z.string().optional(),
 })
 
-export async function GET() {
+export const dynamic = 'force-dynamic'
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url)
+  const pageParam = searchParams.get('page')
+
+  if (pageParam) {
+    const page = Math.max(1, parseInt(pageParam, 10) || 1)
+    const limit = Math.min(100, Math.max(5, parseInt(searchParams.get('limit') || '10', 10) || 10))
+    const [total, items] = await Promise.all([
+      prisma.role.count(),
+      prisma.role.findMany({
+        include: {
+          _count: { select: { users: true, permissions: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ])
+
+    return NextResponse.json({
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    })
+  }
+
   const roles = await prisma.role.findMany({
     include: {
       _count: { select: { users: true, permissions: true } },

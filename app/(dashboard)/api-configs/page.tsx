@@ -85,6 +85,8 @@ export default function ApiConfigsPage() {
   const [providers, setProviders] = useState<Provider[]>([])
   const [configs, setConfigs] = useState<ApiConfig[]>([])
   const [loading, setLoading] = useState(true)
+  const [searchQuery, setSearchQuery] = useState('')
+  const debouncedSearchQuery = useDebounce(searchQuery, 300)
 
   // Custom UI Notifications
   const [toast, setToast] = useState<ToastState>(null)
@@ -199,21 +201,44 @@ export default function ApiConfigsPage() {
   // Pagination states
   const [provPage, setProvPage] = useState(1)
   const [provPageSize, setProvPageSize] = useState(10)
+  const [provTotal, setProvTotal] = useState(0)
 
   const [confPage, setConfPage] = useState(1)
   const [confPageSize, setConfPageSize] = useState(10)
+  const [confTotal, setConfTotal] = useState(0)
 
   const loadData = async () => {
     setLoading(true)
-    const [resP, resC] = await Promise.all([fetch('/api/auth-providers'), fetch('/api/api-configs')])
-    if (resP.ok) setProviders(await resP.json())
-    if (resC.ok) setConfigs(await resC.json())
+    const pParams = new URLSearchParams({
+      page: String(provPage),
+      limit: String(provPageSize),
+      search: debouncedSearchQuery,
+    })
+    const cParams = new URLSearchParams({
+      page: String(confPage),
+      limit: String(confPageSize),
+      search: debouncedSearchQuery,
+    })
+    const [resP, resC] = await Promise.all([
+      fetch(`/api/auth-providers?${pParams.toString()}`, { cache: 'no-store' }),
+      fetch(`/api/api-configs?${cParams.toString()}`, { cache: 'no-store' }),
+    ])
+    if (resP.ok) {
+      const jsonP = await resP.json()
+      setProviders(Array.isArray(jsonP) ? jsonP : jsonP.items || [])
+      setProvTotal(Array.isArray(jsonP) ? jsonP.length : jsonP.total ?? 0)
+    }
+    if (resC.ok) {
+      const jsonC = await resC.json()
+      setConfigs(Array.isArray(jsonC) ? jsonC : jsonC.items || [])
+      setConfTotal(Array.isArray(jsonC) ? jsonC.length : jsonC.total ?? 0)
+    }
     setLoading(false)
   }
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [provPage, provPageSize, confPage, confPageSize, debouncedSearchQuery])
 
   // Provider CRUD Handlers
   const openCreateProvider = () => {
@@ -484,31 +509,17 @@ export default function ApiConfigsPage() {
   }
 
 
-  const [searchQuery, setSearchQuery] = useState('')
-  const debouncedSearchQuery = useDebounce(searchQuery, 300)
+  const filteredProviders = providers
+  const filteredConfigs = configs
 
-  const filteredProviders = providers.filter(
-    (p) =>
-      p.name.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-      p.loginUrl.toLowerCase().includes(debouncedSearchQuery.toLowerCase())
-  )
-
-  const filteredConfigs = configs.filter(
-    (c) =>
-      c.name.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-      c.code.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-      c.targetUrl.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-      (c.provider?.name || '').toLowerCase().includes(debouncedSearchQuery.toLowerCase())
-  )
-
-  const sortedProviders = [...filteredProviders].sort((a, b) => {
+  const sortedProviders = [...providers].sort((a, b) => {
     if (a.name.toLowerCase().includes('registrasi')) return 1
     if (b.name.toLowerCase().includes('registrasi')) return -1
     return 0
   })
 
-  const paginatedProviders = sortedProviders.slice((provPage - 1) * provPageSize, provPage * provPageSize)
-  const paginatedConfigs = filteredConfigs.slice((confPage - 1) * confPageSize, confPage * confPageSize)
+  const paginatedProviders = sortedProviders
+  const paginatedConfigs = configs
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto relative">
@@ -718,10 +729,13 @@ export default function ApiConfigsPage() {
             {!loading && (
               <Pagination
                 currentPage={provPage}
-                totalItems={filteredProviders.length}
+                totalItems={provTotal}
                 pageSize={provPageSize}
                 onPageChange={setProvPage}
-                onPageSizeChange={setProvPageSize}
+                onPageSizeChange={(s) => {
+                  setProvPageSize(s)
+                  setProvPage(1)
+                }}
               />
             )}
           </div>
@@ -822,10 +836,13 @@ export default function ApiConfigsPage() {
             {!loading && (
               <Pagination
                 currentPage={confPage}
-                totalItems={filteredConfigs.length}
+                totalItems={confTotal}
                 pageSize={confPageSize}
                 onPageChange={setConfPage}
-                onPageSizeChange={setConfPageSize}
+                onPageSizeChange={(s) => {
+                  setConfPageSize(s)
+                  setConfPage(1)
+                }}
               />
             )}
           </div>
