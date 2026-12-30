@@ -26,7 +26,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const visibleMenus = filterMenuByPermissions(menuTree as any, permissionKeys)
 
   return (
-    <DashboardShell menus={visibleMenus as any} user={{ name: user.name, role: user.role.name }}>
+    <DashboardShell menus={visibleMenus as any} user={{ name: user.name, role: user.role.name, roleSlug: user.role.slug }}>
       {children}
     </DashboardShell>
   )

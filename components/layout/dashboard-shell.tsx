@@ -19,7 +19,7 @@ export default function DashboardShell({
   children,
 }: {
   menus: MenuItem[]
-  user: { name: string; role: string }
+  user: { name: string; role: string; roleSlug?: string }
   children: React.ReactNode
 }) {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -50,6 +50,7 @@ export default function DashboardShell({
         '/akademik': 'Layanan Akademik',
         '/kemahasiswaan': 'Kemahasiswaan',
         '/audit': 'Audit Log',
+        '/maintenance-admin': 'Pemeliharaan Sistem',
       }
       pageTitle = pathMap[pathname]
 

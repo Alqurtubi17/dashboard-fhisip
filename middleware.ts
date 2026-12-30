@@ -17,8 +17,11 @@ import { studentLoadBalancer } from '@/lib/load-balancer'
 // Routes and static assets that don't require authentication
 const PUBLIC_PATHS = [
   '/login',
+  '/maintenance',
+  '/api/maintenance',
   '/api/auth/login',
   '/api/auth/refresh',
+  '/api/auth/logout',
   '/favicon.ico',
   '/icon.png',
   '/ut-logo.png',
@@ -31,12 +34,42 @@ const SUPERADMIN_ONLY = [
   '/menus',
   '/users',
   '/audit',
+  '/maintenance-admin',
   '/api/roles',
   '/api/menus',
   '/api/permissions',
   '/api/users',
   '/api/audit',
 ]
+
+const globalForEdgeMaint = globalThis as unknown as {
+  __edgeMaint?: { enabled: boolean; ts: number }
+}
+
+async function isMaintenanceActive(req: NextRequest): Promise<boolean> {
+  const cached = globalForEdgeMaint.__edgeMaint
+  if (cached && Date.now() - cached.ts < 2000) {
+    return cached.enabled
+  }
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 1200)
+    const res = await fetch(new URL('/api/maintenance', req.url), {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+    clearTimeout(timer)
+    if (res.ok) {
+      const json = await res.json()
+      const enabled = Boolean(json?.enabled)
+      globalForEdgeMaint.__edgeMaint = { enabled, ts: Date.now() }
+      return enabled
+    }
+  } catch {
+    // Fallback to false so site never breaks if internal fetch fails
+  }
+  return false
+}
 
 // Helper to attach security headers to responses
 function addSecurityHeaders(response: NextResponse): NextResponse {
@@ -104,7 +137,29 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith('/_next') ||
     /\.(png|jpg|jpeg|svg|ico|webp)$/i.test(pathname)
   ) {
-    return addSecurityHeaders(NextResponse.next())
+    if (!(pathname === '/api/maintenance' && method !== 'GET')) {
+      return addSecurityHeaders(NextResponse.next())
+    }
+  }
+
+  // Maintenance Mode Gate (Super Admin bypasses completely)
+  if (pathname !== '/maintenance' && pathname !== '/api/maintenance') {
+    const maintOn = await isMaintenanceActive(req)
+    if (maintOn) {
+      const token = req.cookies.get(ACCESS_COOKIE)?.value
+      const staffSess = token ? await verifyAccessToken(token) : null
+      if (!staffSess || staffSess.role !== 'superadmin') {
+        if (pathname.startsWith('/api')) {
+          return addSecurityHeaders(
+            NextResponse.json(
+              { error: 'Sistem sedang dalam pemeliharaan. Silakan coba kembali beberapa saat lagi.' },
+              { status: 503 }
+            )
+          )
+        }
+        return addSecurityHeaders(NextResponse.redirect(new URL('/maintenance', req.url)))
+      }
+    }
   }
 
   // Redirect alias /mahasiswa/login to /portal-mahasiswa/login
