@@ -50,7 +50,15 @@ const MENUS: {
       { name: 'Pengguguran Mata Kuliah', icon: 'BookX', url: '/akademik/pengguguran', permissionKey: 'akademik.view', sort: 3 },
     ],
   },
-  { name: 'Kemahasiswaan', icon: 'Award', url: '/kemahasiswaan/prestasi', permissionKey: 'kemahasiswaan.view', sort: 4 },
+  {
+    name: 'Kemahasiswaan',
+    icon: 'Award',
+    permissionKey: 'kemahasiswaan.view',
+    sort: 4,
+    children: [
+      { name: 'Prestasi Mahasiswa', icon: 'Trophy', url: '/kemahasiswaan/prestasi', permissionKey: 'kemahasiswaan.view', sort: 1 },
+    ],
+  },
   {
     name: 'Pengaturan Akses',
     icon: 'Settings',
