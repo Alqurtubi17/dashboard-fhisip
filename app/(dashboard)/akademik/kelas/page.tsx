@@ -215,10 +215,12 @@ export default function KebutuhanKelasPage() {
                   showToast(data.message || 'Sinkronisasi Data Peserta Tuton Berhasil Selesai!', 'success')
                 }, 1000)
               } else if (data.type === 'error') {
-                showToast(data.error || 'Gagal sinkronisasi data peserta Tuton.', 'error')
+                const errMsg = data.error || 'Gagal sinkronisasi data peserta Tuton.'
+                setTutonResult({ success: false, message: errMsg })
+                showToast(errMsg, 'error')
                 setTimeout(() => {
                   setShowTutonModal(false)
-                }, 1000)
+                }, 1500)
               }
             } catch {}
           }

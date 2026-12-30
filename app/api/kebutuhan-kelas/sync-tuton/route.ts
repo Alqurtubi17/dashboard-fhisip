@@ -228,6 +228,9 @@ export async function POST(req: Request) {
 
         let successCount = 0
         const details: any[] = []
+        let daakSystemErrorCount = 0
+        const DAAK_OUTAGE_MSG =
+          'Terjadi gangguan sistem pada portal registrasi DAAK Universitas Terbuka. Silakan coba kembali beberapa saat lagi.'
 
         // 4. Query student entries per course directly via the authenticated session
         for (let i = 0; i < matkulList.length; i++) {
@@ -350,7 +353,18 @@ export async function POST(req: Request) {
               }
             }
           } catch (err: any) {
-            console.error(`[SYNC TUTON] Error on ${kode}:`, err?.message || err)
+            const errMsg = String(err?.message || err || '')
+            console.error(`[SYNC TUTON] Error on ${kode}:`, errMsg)
+            if (/Unexpected token '<'|is not valid JSON|<html|502|503|504|ECONNREFUSED|ETIMEDOUT/i.test(errMsg)) {
+              daakSystemErrorCount += 1
+              if (daakSystemErrorCount >= 3 && successCount === 0) {
+                send({
+                  type: 'error',
+                  error: DAAK_OUTAGE_MSG,
+                })
+                return
+              }
+            }
           }
 
           // Upsert to PostgreSQL database
@@ -416,6 +430,14 @@ export async function POST(req: Request) {
           }
         }
 
+        if (successCount === 0 && daakSystemErrorCount > 0) {
+          send({
+            type: 'error',
+            error: DAAK_OUTAGE_MSG,
+          })
+          return
+        }
+
         send({
           type: 'complete',
           success: true,
@@ -426,9 +448,13 @@ export async function POST(req: Request) {
         })
       } catch (error: any) {
         console.error('Failed sync tuton:', error)
+        const rawErr = String(error?.message || '')
+        const friendlyErr = /Unexpected token '<'|is not valid JSON|<html|502|503|504|ECONNREFUSED|ETIMEDOUT/i.test(rawErr)
+          ? 'Terjadi gangguan sistem pada portal registrasi DAAK Universitas Terbuka. Silakan coba kembali beberapa saat lagi.'
+          : rawErr || 'Kendala koneksi saat menghubungi portal registrasi.'
         send({
           type: 'error',
-          error: `Gagal melakukan sinkronisasi data peserta Tuton: ${error?.message || 'Server error'}`,
+          error: `Gagal melakukan sinkronisasi data peserta Tuton: ${friendlyErr}`,
         })
       } finally {
         if (browser) {
