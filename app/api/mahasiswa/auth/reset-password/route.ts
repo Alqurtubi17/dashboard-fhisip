@@ -69,8 +69,8 @@ export async function POST(req: NextRequest) {
 
     const hashedPassword = await bcrypt.hash(String(newPassword).trim(), 10)
 
-    // Perbarui password mahasiswa dan pastikan status verified aktif
-    await prisma.mahasiswa.update({
+    // Perbarui password akun portal mahasiswa dan pastikan status verified aktif
+    await prisma.portalMahasiswa.update({
       where: { nim: authTokenRecord.nim },
       data: {
         password: hashedPassword,

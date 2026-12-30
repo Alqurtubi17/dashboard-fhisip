@@ -50,8 +50,8 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Cek apakah email sudah digunakan oleh NIM lain
-    const emailOwner = await prisma.mahasiswa.findFirst({
+    // Cek apakah email sudah digunakan oleh NIM lain di akun portal
+    const emailOwner = await prisma.portalMahasiswa.findFirst({
       where: {
         email: { equals: cleanEmail, mode: 'insensitive' },
         nim: { not: cleanNim },
@@ -66,8 +66,8 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Cek apakah mahasiswa sudah ada di database lokal
-    const existingStudent = await prisma.mahasiswa.findUnique({
+    // Cek apakah akun portal sudah ada di database lokal
+    const existingStudent = await prisma.portalMahasiswa.findUnique({
       where: { nim: cleanNim },
     })
 
@@ -129,17 +129,19 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      await prisma.mahasiswa.update({
+      await prisma.portalMahasiswa.update({
         where: { nim: cleanNim },
         data: {
           email: cleanEmail,
           password: hashedPassword,
           isVerified: false,
           name: studentName,
+          prodi: officialProdiName,
+          prodiCode: officialProdiCode,
         },
       })
     } else {
-      await prisma.mahasiswa.create({
+      await prisma.portalMahasiswa.create({
         data: {
           nim: cleanNim,
           name: studentName,
@@ -147,13 +149,26 @@ export async function POST(req: NextRequest) {
           password: hashedPassword,
           prodi: officialProdiName,
           prodiCode: officialProdiCode,
-          semester: 1,
-          status: 'Aktif',
           kurikulum: '2024',
           isVerified: false,
         },
       })
     }
+
+    // Pastikan data induk mahasiswa tersedia untuk relasi pengajuan akademik
+    await prisma.mahasiswa.upsert({
+      where: { nim: cleanNim },
+      update: {},
+      create: {
+        nim: cleanNim,
+        name: studentName,
+        prodi: officialProdiName,
+        prodiCode: officialProdiCode,
+        semester: 1,
+        status: 'Aktif',
+        kurikulum: '2024',
+      },
+    })
 
     // Nonaktifkan token verifikasi lama jika ada
     await prisma.studentAuthToken.updateMany({

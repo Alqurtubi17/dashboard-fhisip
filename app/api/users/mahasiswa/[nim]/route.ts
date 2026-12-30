@@ -11,9 +11,9 @@ export async function PUT(req: NextRequest, { params }: { params: { nim: string 
       return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 })
     }
 
-    const existing = await prisma.mahasiswa.findUnique({ where: { nim } })
+    const existing = await prisma.portalMahasiswa.findUnique({ where: { nim } })
     if (!existing) {
-      return NextResponse.json({ error: 'Data mahasiswa tidak ditemukan' }, { status: 404 })
+      return NextResponse.json({ error: 'Akun portal mahasiswa tidak ditemukan' }, { status: 404 })
     }
 
     const updateData: Record<string, any> = {}
@@ -30,8 +30,6 @@ export async function PUT(req: NextRequest, { params }: { params: { nim: string 
           return NextResponse.json({ error: 'Format alamat email tidak valid' }, { status: 400 })
         }
         updateData.email = cleanEmail
-      } else {
-        updateData.email = null
       }
     }
 
@@ -52,7 +50,7 @@ export async function PUT(req: NextRequest, { params }: { params: { nim: string 
       updateData.password = await bcrypt.hash(cleanPass, 10)
     }
 
-    const updated = await prisma.mahasiswa.update({
+    const updated = await prisma.portalMahasiswa.update({
       where: { nim },
       data: updateData,
       select: {
@@ -87,13 +85,8 @@ export async function PUT(req: NextRequest, { params }: { params: { nim: string 
 export async function DELETE(req: NextRequest, { params }: { params: { nim: string } }) {
   try {
     const nim = decodeURIComponent(params.nim).trim()
-    const existing = await prisma.mahasiswa.findUnique({
+    const existing = await prisma.portalMahasiswa.findUnique({
       where: { nim },
-      include: {
-        _count: {
-          select: { pengajuanPengguguran: true },
-        },
-      },
     })
 
     if (!existing) {
@@ -105,36 +98,13 @@ export async function DELETE(req: NextRequest, { params }: { params: { nim: stri
       where: { nim },
     })
 
-    if (existing._count.pengajuanPengguguran === 0) {
-      await prisma.mahasiswa.delete({ where: { nim } })
-      await createAuditLog(`HAPUS_AKUN_MAHASISWA: ${nim} (${existing.name})`, req)
-
-      return NextResponse.json({
-        success: true,
-        mode: 'deleted',
-        message: `Akun mahasiswa ${nim} (${existing.name}) berhasil dihapus.`,
-      })
-    }
-
-    // Jika mahasiswa memiliki riwayat pengajuan akademik, hapus kredensial login & email portal
-    // agar akun tidak bisa digunakan masuk namun integritas data pengajuan tetap terjaga.
-    await prisma.mahasiswa.update({
-      where: { nim },
-      data: {
-        password: null,
-        email: null,
-        isVerified: false,
-        emailVerifiedAt: null,
-        lastLoginAt: null,
-      },
-    })
-
-    await createAuditLog(`HAPUS_AKSES_PORTAL_MAHASISWA: ${nim} (${existing.name})`, req)
+    await prisma.portalMahasiswa.delete({ where: { nim } })
+    await createAuditLog(`HAPUS_AKUN_MAHASISWA: ${nim} (${existing.name})`, req)
 
     return NextResponse.json({
       success: true,
-      mode: 'credentials_cleared',
-      message: `Akun portal mahasiswa ${nim} berhasil dihapus (riwayat pengajuan akademik tetap tersimpan).`,
+      mode: 'deleted',
+      message: `Akun portal mahasiswa ${nim} (${existing.name}) berhasil dihapus.`,
     })
   } catch (error) {
     console.error('Error deleting student account:', error)

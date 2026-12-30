@@ -12,16 +12,9 @@ export async function GET(req: NextRequest) {
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
     const limit = Math.min(100, Math.max(5, parseInt(searchParams.get('limit') || '10', 10)))
     const search = searchParams.get('search')?.trim() || ''
-    const scope = searchParams.get('scope')?.trim() || 'registered' // 'registered' | 'all'
     const verifiedFilter = searchParams.get('verified')?.trim() || 'ALL' // 'ALL' | 'VERIFIED' | 'UNVERIFIED'
 
     const andConditions: any[] = []
-
-    if (scope === 'registered') {
-      andConditions.push({
-        OR: [{ password: { not: null } }, { lastLoginAt: { not: null } }],
-      })
-    }
 
     if (verifiedFilter === 'VERIFIED') {
       andConditions.push({ isVerified: true })
@@ -44,16 +37,14 @@ export async function GET(req: NextRequest) {
     const where = andConditions.length > 0 ? { AND: andConditions } : {}
 
     const [total, items, totalRegistered, totalVerified, totalUnverified] = await Promise.all([
-      prisma.mahasiswa.count({ where }),
-      prisma.mahasiswa.findMany({
+      prisma.portalMahasiswa.count({ where }),
+      prisma.portalMahasiswa.findMany({
         where,
         select: {
           nim: true,
           name: true,
           prodi: true,
           prodiCode: true,
-          semester: true,
-          status: true,
           email: true,
           password: true,
           isVerified: true,
@@ -61,38 +52,38 @@ export async function GET(req: NextRequest) {
           lastLoginAt: true,
           createdAt: true,
           updatedAt: true,
-          _count: {
-            select: { pengajuanPengguguran: true },
-          },
         },
         orderBy: [{ lastLoginAt: 'desc' }, { updatedAt: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
-      prisma.mahasiswa.count({
-        where: { OR: [{ password: { not: null } }, { lastLoginAt: { not: null } }] },
+      prisma.portalMahasiswa.count(),
+      prisma.portalMahasiswa.count({
+        where: { isVerified: true },
       }),
-      prisma.mahasiswa.count({
-        where: {
-          OR: [{ password: { not: null } }, { lastLoginAt: { not: null } }],
-          isVerified: true,
-        },
-      }),
-      prisma.mahasiswa.count({
-        where: {
-          OR: [{ password: { not: null } }, { lastLoginAt: { not: null } }],
-          isVerified: false,
-        },
+      prisma.portalMahasiswa.count({
+        where: { isVerified: false },
       }),
     ])
+
+    const nims = items.map((m) => m.nim)
+    const pengajuanCounts =
+      nims.length > 0
+        ? await prisma.pengajuanPengguguran.groupBy({
+            by: ['nim'],
+            where: { nim: { in: nims } },
+            _count: { _all: true },
+          })
+        : []
+    const countMap = new Map(pengajuanCounts.map((c) => [c.nim, c._count._all]))
 
     const sanitizedItems = items.map((m) => ({
       nim: m.nim,
       name: m.name,
       prodi: m.prodi,
       prodiCode: m.prodiCode,
-      semester: m.semester,
-      status: m.status,
+      semester: 1,
+      status: 'Aktif',
       email: m.email,
       hasPassword: Boolean(m.password),
       isVerified: m.isVerified,
@@ -100,7 +91,7 @@ export async function GET(req: NextRequest) {
       lastLoginAt: m.lastLoginAt,
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
-      pengajuanCount: m._count.pengajuanPengguguran,
+      pengajuanCount: countMap.get(m.nim) || 0,
     }))
 
     return NextResponse.json({
@@ -147,49 +138,46 @@ export async function POST(req: NextRequest) {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10)
-    const existing = await prisma.mahasiswa.findUnique({ where: { nim } })
+    const existing = await prisma.portalMahasiswa.findUnique({ where: { nim } })
 
     if (existing) {
-      if (existing.password) {
-        return NextResponse.json(
-          { error: 'Akun portal untuk NIM ini sudah aktif. Gunakan tombol Edit untuk mengubah password.' },
-          { status: 409 }
-        )
-      }
-
-      const updated = await prisma.mahasiswa.update({
-        where: { nim },
-        data: {
-          name: name || existing.name,
-          email: email || existing.email,
-          password: hashedPassword,
-          isVerified,
-          emailVerifiedAt: isVerified ? existing.emailVerifiedAt || new Date() : null,
-        },
-      })
-
-      await createAuditLog(`AKTIVASI_AKUN_MAHASISWA: ${updated.nim} (${updated.name})`, req)
-
-      return NextResponse.json({
-        success: true,
-        message: `Akun portal mahasiswa ${updated.nim} berhasil diaktifkan.`,
-      })
+      return NextResponse.json(
+        { error: 'Akun portal untuk NIM ini sudah terdaftar. Gunakan tombol Edit untuk mengubah password.' },
+        { status: 409 }
+      )
     }
 
     const pInfo = resolveProdiInfo(prodiCode)
-    const created = await prisma.mahasiswa.create({
+    const finalEmail = email || `${nim}@ecampus.ut.ac.id`
+    const finalName = name || `Mahasiswa ${nim}`
+    const finalProdi = pInfo?.name || 'S1 Ilmu Hukum'
+    const finalProdiCode = pInfo?.officialCode || 'FSIH'
+
+    const created = await prisma.portalMahasiswa.create({
       data: {
         nim,
-        name: name || `Mahasiswa ${nim}`,
-        email: email || null,
+        name: finalName,
+        email: finalEmail,
         password: hashedPassword,
-        prodi: pInfo?.name || 'S1 Ilmu Hukum',
-        prodiCode: pInfo?.officialCode || 'FSIH',
-        semester: 1,
-        status: 'Aktif',
+        prodi: finalProdi,
+        prodiCode: finalProdiCode,
         kurikulum: '2024',
         isVerified,
         emailVerifiedAt: isVerified ? new Date() : null,
+      },
+    })
+
+    await prisma.mahasiswa.upsert({
+      where: { nim },
+      update: {},
+      create: {
+        nim,
+        name: finalName,
+        prodi: finalProdi,
+        prodiCode: finalProdiCode,
+        semester: 1,
+        status: 'Aktif',
+        kurikulum: '2024',
       },
     })
 

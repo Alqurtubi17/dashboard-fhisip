@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
 
     const cleanNim = String(body.nim).trim()
 
-    const student = await prisma.mahasiswa.findUnique({
+    const student = await prisma.portalMahasiswa.findUnique({
       where: { nim: cleanNim },
     })
 
