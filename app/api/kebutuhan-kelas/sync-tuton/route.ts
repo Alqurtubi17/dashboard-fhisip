@@ -367,6 +367,17 @@ export async function POST(req: Request) {
             }
           }
 
+          // Jangan simpan data dummy jika penarikan dari portal registrasi gagal
+          if (!fetchedSuccessfully) {
+            details.push({
+              kodeMatkul: kode,
+              namaMatkul: item.namaMatkul,
+              jumlahTuton: 0,
+              success: false,
+            })
+            continue
+          }
+
           // Upsert to PostgreSQL database
           try {
             const existing = await (prisma as any).prediksiKelas.findUnique({
