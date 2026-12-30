@@ -34,6 +34,12 @@ export default function Sidebar({
 
   const toggle = (id: string) => setOpen((prev) => ({ ...prev, [id]: !prev[id] }))
 
+  const isUrlActive = (url?: string | null) => {
+    if (!url || url === '#') return false
+    if (url === '/') return pathname === '/'
+    return pathname === url || pathname.startsWith(`${url}/`)
+  }
+
   const content = (
     <aside className="w-72 h-full bg-[#002B49] text-slate-100 flex flex-col shadow-2xl relative z-30">
       {/* Brand Header */}
@@ -62,8 +68,8 @@ export default function Sidebar({
 
         {menus.map((menu) => {
           const hasChildren = menu.children && menu.children.length > 0
-          const isActive = menu.url && pathname === menu.url
-          const isParentActive = hasChildren && menu.children!.some((c) => c.url === pathname)
+          const isActive = isUrlActive(menu.url)
+          const isParentActive = hasChildren && menu.children!.some((c) => isUrlActive(c.url))
 
           if (!hasChildren) {
             return (
@@ -104,7 +110,7 @@ export default function Sidebar({
               {expanded && (
                 <div className="ml-5 mt-1.5 space-y-1 border-l border-amber-400/30 pl-3">
                   {menu.children!.map((child) => {
-                    const isChildActive = pathname === child.url
+                    const isChildActive = isUrlActive(child.url)
                     return (
                       <Link
                         key={child.id}
