@@ -15,6 +15,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
+import { clearAllPortalCache } from '@/lib/portal-cache'
 
 function StudentLoginContent() {
   const router = useRouter()
@@ -59,7 +60,8 @@ function StudentLoginContent() {
         return
       }
 
-      // Berhasil login — pertahankan status loading sampai halaman berpindah
+      // Berhasil login — bersihkan cache sesi sebelumnya & pertahankan status loading sampai halaman berpindah
+      clearAllPortalCache()
       window.location.assign('/portal-mahasiswa/dashboard')
     } catch {
       setErrorMessage('Terjadi gangguan koneksi. Silakan coba beberapa saat lagi.')

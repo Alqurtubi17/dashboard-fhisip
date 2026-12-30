@@ -16,6 +16,7 @@ import {
   Clock,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
+import { clearAllPortalCache, setPortalCache } from '@/lib/portal-cache'
 import { cleanStudentName } from '@/lib/pengguguran-utils'
 
 type StudentProfile = {
@@ -59,9 +60,7 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
     fetch('/api/mahasiswa/me')
       .then((res) => {
         if (!res.ok) {
-          try {
-            sessionStorage.removeItem('pm_student_header')
-          } catch {}
+          clearAllPortalCache()
           router.replace('/portal-mahasiswa/login')
           return null
         }
@@ -70,6 +69,7 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
       .then((json) => {
         if (json && json.success) {
           setStudent(json.student)
+          setPortalCache('me', json)
           try {
             sessionStorage.setItem('pm_student_header', JSON.stringify(json.student))
           } catch {}
@@ -83,9 +83,7 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
   const handleLogout = async () => {
     try {
       setLoggingOut(true)
-      try {
-        sessionStorage.removeItem('pm_student_header')
-      } catch {}
+      clearAllPortalCache()
       await fetch('/api/mahasiswa/auth/logout', { method: 'POST' })
       router.replace('/portal-mahasiswa/login')
     } catch {

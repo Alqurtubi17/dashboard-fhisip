@@ -11,6 +11,12 @@ import {
   Award,
 } from 'lucide-react'
 import { cleanStudentName, formatAcademicStatus } from '@/lib/pengguguran-utils'
+import {
+  getPortalCache,
+  fetchPortalMe,
+  fetchPortalCourses,
+  PORTAL_CACHE_TTL,
+} from '@/lib/portal-cache'
 
 export default function StudentProfilePage() {
   const [student, setStudent] = useState<any>(null)
@@ -26,28 +32,36 @@ export default function StudentProfilePage() {
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/mahasiswa/me').then((r) => r.json()),
-      fetch('/api/mahasiswa/mata-kuliah').then((r) => r.json()),
-    ])
+    const applyProfileData = (meJson: any, mkJson: any) => {
+      if (meJson?.success) {
+        setStudent(meJson.student)
+        if (meJson.student?.ipk != null) {
+          setIpkValue(Number(meJson.student.ipk))
+        }
+      }
+      if (mkJson?.success) {
+        if (mkJson.meta?.totalSksDitempuh != null) {
+          setTotalSks(Number(mkJson.meta.totalSksDitempuh))
+        } else if (Array.isArray(mkJson.data)) {
+          const sum = mkJson.data.reduce((acc: number, c: any) => acc + (Number(c.sks) || 0), 0)
+          setTotalSks(sum)
+        }
+        if (mkJson.student?.ipk != null) {
+          setIpkValue(Number(mkJson.student.ipk))
+        }
+      }
+    }
+
+    const cachedMe = getPortalCache('me', PORTAL_CACHE_TTL.me)
+    const cachedMk = getPortalCache('mataKuliah', PORTAL_CACHE_TTL.mataKuliah)
+    if (cachedMe && cachedMk) {
+      applyProfileData(cachedMe, cachedMk)
+      setLoading(false)
+    }
+
+    Promise.all([fetchPortalMe(!cachedMe), fetchPortalCourses(!cachedMk)])
       .then(([meJson, mkJson]) => {
-        if (meJson.success) {
-          setStudent(meJson.student)
-          if (meJson.student?.ipk != null) {
-            setIpkValue(Number(meJson.student.ipk))
-          }
-        }
-        if (mkJson.success) {
-          if (mkJson.meta?.totalSksDitempuh != null) {
-            setTotalSks(Number(mkJson.meta.totalSksDitempuh))
-          } else if (Array.isArray(mkJson.data)) {
-            const sum = mkJson.data.reduce((acc: number, c: any) => acc + (Number(c.sks) || 0), 0)
-            setTotalSks(sum)
-          }
-          if (mkJson.student?.ipk != null) {
-            setIpkValue(Number(mkJson.student.ipk))
-          }
-        }
+        applyProfileData(meJson, mkJson)
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false))
