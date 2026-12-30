@@ -544,7 +544,7 @@ export default function MahasiswaPage() {
             borderHover: 'hover:border-emerald-400',
           },
           {
-            label: 'Mahasiswa Non-Aktif',
+            label: 'Non-Aktif',
             val: (categoryStats.nonAktif || 0).toLocaleString('id-ID'),
             sub: `${((categoryStats.nonAktif / grandTotal) * 100).toFixed(1)}% dari total`,
             statusCode: 'non-aktif',
@@ -625,16 +625,12 @@ export default function MahasiswaPage() {
             <div>
               <h2 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-ut-navy" />
-                <span>Daftar Mahasiswa FHISIP UT</span>
-                <span className="text-slate-400 font-normal text-xs">·</span>
-                <span className="text-xs font-semibold text-slate-500">
-                  {loading
-                    ? 'Memuat data...'
-                    : `${totalCount.toLocaleString('id-ID')} Data Ditemukan`}
-                </span>
+                <span>Daftar Mahasiswa</span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Menampilkan halaman {currentPage.toLocaleString('id-ID')} ({students.length} mahasiswa per halaman)
+                {loading
+                  ? 'Memuat daftar mahasiswa...'
+                  : `Total ${totalCount.toLocaleString('id-ID')} mahasiswa terdaftar`}
               </p>
             </div>
 
