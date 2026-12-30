@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
+  GraduationCap,
 } from 'lucide-react'
 import { FhisipLogo } from '@/components/ui/fhisip-logo'
 
@@ -212,11 +213,27 @@ export default function StudentRegisterPage() {
                 )}
               </div>
               {nimPreview && (
-                <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {nimPreview.name} &bull; {nimPreview.prodiName}
-                  </span>
+                <div className="mt-2.5 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/90 flex items-center justify-between gap-3 animate-in fade-in duration-150">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#002B49] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      {nimPreview.name.trim().charAt(0).toUpperCase() || 'M'}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        {nimPreview.name
+                          .toLowerCase()
+                          .replace(/\b\w/g, (ch) => ch.toUpperCase())}
+                      </div>
+                      <div className="flex items-center gap-1 text-[11px] text-slate-600 truncate">
+                        <GraduationCap className="w-3.5 h-3.5 text-[#002B49] shrink-0" />
+                        <span className="truncate">{nimPreview.prodiName}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>FHISIP</span>
+                  </div>
                 </div>
               )}
               <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
