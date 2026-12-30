@@ -605,7 +605,8 @@ export default function PengguguranMataKuliahPage() {
           : 'Pengajuan pengguguran berhasil dibuat dan diteruskan ke Program Studi.',
         'success'
       )
-      fetchData()
+      pengguguranTabCache.clear()
+      fetchData(true)
     } catch (err: any) {
       setFormError(getSafeErrorMessage(err, 'Terjadi kendala saat mengirim pengajuan. Silakan coba kembali.'))
     } finally {
@@ -954,7 +955,8 @@ export default function PengguguranMataKuliahPage() {
           showToast(json.message || 'Operasi massal berhasil dijalankan.', 'success')
           setArchiveModal({ open: false, item: null, isBatchAll: false, selectedBatchIds: [], isRestore: false, isPermanentDelete: false, submitting: false })
           setSelectedIds([])
-          fetchData()
+          pengguguranTabCache.clear()
+          fetchData(true)
         } else {
           showToast(json.error || 'Gagal memproses pengajuan terpilih', 'error')
         }
@@ -966,7 +968,8 @@ export default function PengguguranMataKuliahPage() {
         if (json.success) {
           showToast(json.message || 'Pengajuan berhasil dihapus secara permanen dari arsip.', 'success')
           setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, isPermanentDelete: false, submitting: false })
-          fetchData()
+          pengguguranTabCache.clear()
+          fetchData(true)
         } else {
           showToast(json.error || 'Gagal menghapus pengajuan secara permanen', 'error')
         }
@@ -983,7 +986,8 @@ export default function PengguguranMataKuliahPage() {
         if (json.success) {
           showToast(json.message || 'Pengajuan selesai atau ditolak berhasil dipindahkan ke menu Arsip.', 'success')
           setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, isPermanentDelete: false, submitting: false })
-          fetchData()
+          pengguguranTabCache.clear()
+          fetchData(true)
         } else {
           showToast(json.error || 'Gagal memindahkan ke arsip', 'error')
         }
@@ -1002,7 +1006,8 @@ export default function PengguguranMataKuliahPage() {
             'success'
           )
           setArchiveModal({ open: false, item: null, isBatchAll: false, isRestore: false, isPermanentDelete: false, submitting: false })
-          fetchData()
+          pengguguranTabCache.clear()
+          fetchData(true)
         } else {
           showToast(json.error || 'Gagal mengubah status arsip', 'error')
         }
@@ -1093,7 +1098,8 @@ export default function PengguguranMataKuliahPage() {
         showToast('Batas akhir seluruh tahapan periode berhasil diperpanjang.', 'success')
         setExtendModal({ open: false, period: null, newEnd: '', reason: '', submitting: false })
         fetchPeriodes()
-        fetchData()
+        pengguguranTabCache.clear()
+        fetchData(true)
       } else {
         showToast(json.error || 'Gagal memperpanjang periode', 'error')
         setExtendModal((prev) => ({ ...prev, submitting: false }))
@@ -1487,7 +1493,7 @@ export default function PengguguranMataKuliahPage() {
                 </button>
               )}
               <button
-                onClick={() => fetchData()}
+                onClick={() => fetchData(true)}
                 className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
                 title="Refresh Data"
               >
@@ -2130,7 +2136,7 @@ export default function PengguguranMataKuliahPage() {
               </div>
 
               <button
-                onClick={() => fetchData()}
+                onClick={() => fetchData(true)}
                 className="self-end sm:self-auto p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
                 title="Refresh Data Arsip"
               >
@@ -2470,7 +2476,8 @@ export default function PengguguranMataKuliahPage() {
                                   if (res.ok) {
                                     showToast(`Periode "${p.nama}" diaktifkan.`, 'success')
                                     fetchPeriodes()
-                                    fetchData()
+                                    pengguguranTabCache.clear()
+                                    fetchData(true)
                                   }
                                 }}
                                 className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
@@ -3460,7 +3467,8 @@ export default function PengguguranMataKuliahPage() {
                     setShowPeriodeModal(false)
                     setEditingPeriodeId(null)
                     fetchPeriodes()
-                    fetchData()
+                    pengguguranTabCache.clear()
+                    fetchData(true)
                   } else {
                     showToast(json.error || 'Gagal menyimpan periode.', 'error')
                   }
@@ -4075,7 +4083,8 @@ export default function PengguguranMataKuliahPage() {
                     showToast(json.message || 'Periode berhasil dihapus.', 'success')
                     setDeletePeriodeModal({ open: false, period: null, submitting: false })
                     fetchPeriodes()
-                    fetchData()
+                    pengguguranTabCache.clear()
+                    fetchData(true)
                   } catch {
                     showToast('Gagal menghubungi server.', 'error')
                     setDeletePeriodeModal((prev) => ({ ...prev, submitting: false }))
