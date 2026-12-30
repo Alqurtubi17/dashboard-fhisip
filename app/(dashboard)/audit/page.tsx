@@ -2,9 +2,25 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Search, Monitor, User, Globe, Activity, RefreshCw, Trash2, AlertTriangle, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
+import {
+  Search,
+  Monitor,
+  User,
+  Globe,
+  RefreshCw,
+  Trash2,
+  AlertTriangle,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Calendar,
+  Download,
+  RotateCcw,
+} from 'lucide-react'
+import * as XLSX from 'xlsx'
 import { Pagination } from '@/components/ui/pagination'
 import { PageBanner } from '@/components/ui/page-banner'
+import { formatAuditActionLabel } from '@/lib/audit-format'
 
 type AuditLogItem = {
   id: string
@@ -59,6 +75,9 @@ export default function AuditLogPage() {
   const debouncedSearch = useDebounce(search, 300)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [exporting, setExporting] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [resetModalOpen, setResetModalOpen] = useState(false)
   const [resetSubmitting, setResetSubmitting] = useState(false)
@@ -81,6 +100,8 @@ export default function AuditLogPage() {
         limit: String(pageSize),
         search: debouncedSearch,
       })
+      if (startDate) params.set('startDate', startDate)
+      if (endDate) params.set('endDate', endDate)
       const res = await fetch(`/api/audit?${params.toString()}`, { cache: 'no-store' })
       if (res.ok) {
         const json = await res.json()
@@ -119,21 +140,100 @@ export default function AuditLogPage() {
 
   useEffect(() => {
     fetchLogs()
-  }, [currentPage, pageSize, debouncedSearch])
+  }, [currentPage, pageSize, debouncedSearch, startDate, endDate])
 
   const handleSearchChange = (val: string) => {
     setSearch(val)
     setCurrentPage(1)
   }
 
+  const applyDatePreset = (days: number | null) => {
+    if (days === null) {
+      setStartDate('')
+      setEndDate('')
+      setCurrentPage(1)
+      return
+    }
+    const end = new Date()
+    const start = new Date()
+    if (days > 0) start.setDate(start.getDate() - days)
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    setStartDate(fmt(start))
+    setEndDate(fmt(end))
+    setCurrentPage(1)
+  }
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true)
+      const params = new URLSearchParams({ export: 'true', search: debouncedSearch })
+      if (startDate) params.set('startDate', startDate)
+      if (endDate) params.set('endDate', endDate)
+
+      const res = await fetch(`/api/audit?${params.toString()}`, { cache: 'no-store' })
+      if (!res.ok) {
+        showToast('Gagal mengunduh data catatan aktivitas.', 'error')
+        return
+      }
+      const json = await res.json()
+      const rows: AuditLogItem[] = json.items || []
+      if (rows.length === 0) {
+        showToast('Tidak ada data catatan aktivitas untuk diekspor.', 'error')
+        return
+      }
+
+      const sheetData = rows.map((log, idx) => ({
+        No: idx + 1,
+        Aktivitas: formatAuditActionLabel(log.action),
+        'Kode Aksi': log.action,
+        Pengguna: log.user?.name || 'Sistem / Tamu',
+        Email: log.user?.email || '-',
+        Peran: log.user?.role?.name || '-',
+        'Alamat IP': formatIp(log.ip),
+        'Perangkat & Browser': parseUserAgent(log.browser),
+        Waktu: new Date(log.createdAt).toLocaleString('id-ID', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+      }))
+
+      const ws = XLSX.utils.json_to_sheet(sheetData)
+      ws['!cols'] = [
+        { wch: 6 },
+        { wch: 42 },
+        { wch: 28 },
+        { wch: 22 },
+        { wch: 26 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 22 },
+        { wch: 24 },
+      ]
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, 'Catatan Aktivitas')
+      const today = new Date().toISOString().slice(0, 10)
+      XLSX.writeFile(wb, `Catatan-Aktivitas-${today}.xlsx`)
+      showToast(`Berhasil mengekspor ${rows.length} catatan aktivitas ke Excel.`, 'success')
+    } catch {
+      showToast('Terjadi kendala saat mengekspor ke Excel.', 'error')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const paginatedLogs = logs
 
   const getActionBadge = (action: string) => {
     const act = action.toUpperCase()
-    if (act.startsWith('TAMBAH') || act.startsWith('CREATE')) {
+    if (act.startsWith('TAMBAH') || act.startsWith('CREATE') || act.startsWith('AKTIVASI')) {
       return 'bg-blue-50 text-blue-700 border-blue-200'
     }
-    if (act.startsWith('EDIT') || act.startsWith('UPDATE')) {
+    if (act.startsWith('EDIT') || act.startsWith('UPDATE') || act.startsWith('UBAH')) {
       return 'bg-amber-50 text-amber-700 border-amber-200'
     }
     if (act.startsWith('HAPUS') || act.startsWith('DELETE')) {
@@ -152,35 +252,104 @@ export default function AuditLogPage() {
         description="Riwayat aktivitas pengguna dan sesi masuk pada sistem administrasi FHISIP Universitas Terbuka."
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder="Cari aksi, nama user, atau IP..."
-            className="input pl-10"
-          />
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-sm min-w-[220px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              placeholder="Cari aktivitas, nama user, atau IP..."
+              className="input pl-10"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleExportExcel}
+              disabled={exporting || loading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition disabled:opacity-60"
+            >
+              {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              <span>Ekspor Excel</span>
+            </button>
+            <button
+              onClick={fetchLogs}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Muat Ulang</span>
+            </button>
+            <button
+              onClick={handleResetLogs}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Bersihkan Catatan</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchLogs}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Muat Ulang</span>
-          </button>
-          <button
-            onClick={handleResetLogs}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Bersihkan Catatan</span>
-          </button>
+        {/* Filter Waktu */}
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-slate-500 font-semibold">
+              <Calendar className="w-3.5 h-3.5 text-[#005691]" />
+              <span>Filter Waktu:</span>
+            </span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value)
+                setCurrentPage(1)
+              }}
+              aria-label="Tanggal mulai"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+            />
+            <span className="text-slate-400">s/d</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value)
+                setCurrentPage(1)
+              }}
+              aria-label="Tanggal akhir"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+            />
+            {(startDate || endDate) && (
+              <button
+                type="button"
+                onClick={() => applyDatePreset(null)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 font-semibold transition"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { label: 'Semua', days: null },
+              { label: 'Hari Ini', days: 0 },
+              { label: '7 Hari', days: 7 },
+              { label: '30 Hari', days: 30 },
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => applyDatePreset(preset.days)}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium transition"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -200,7 +369,7 @@ export default function AuditLogPage() {
               {loading && (
                 <tr>
                   <td colSpan={5} className="px-5 py-6 text-center text-slate-400">
-                    Memuat data audit log...
+                    Memuat catatan aktivitas...
                   </td>
                 </tr>
               )}
@@ -215,11 +384,12 @@ export default function AuditLogPage() {
                 <tr key={log.id} className="border-t border-slate-100">
                   <td className="px-5 py-3">
                     <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getActionBadge(
+                      className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${getActionBadge(
                         log.action
                       )}`}
+                      title={log.action}
                     >
-                      {log.action}
+                      {formatAuditActionLabel(log.action)}
                     </span>
                   </td>
                   <td className="px-5 py-3">
