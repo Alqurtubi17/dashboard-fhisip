@@ -93,20 +93,50 @@ export default function Sidebar({
 
           return (
             <div key={menu.id}>
-              <button
-                onClick={() => toggle(menu.id)}
-                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
-                  isParentActive
-                    ? 'bg-white/10 text-white font-bold border-l-4 border-amber-400 pl-2.5'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-3.5">
-                  <DynamicIcon name={menu.icon} className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>{menu.name}</span>
-                </span>
-                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${expanded ? 'rotate-180 text-amber-400' : ''}`} />
-              </button>
+              {menu.url ? (
+                <div
+                  className={`w-full flex items-center justify-between rounded-xl text-sm font-semibold transition-all duration-150 ${
+                    isParentActive
+                      ? 'bg-white/10 text-white font-bold border-l-4 border-amber-400 pl-2.5 pr-2'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-white pl-3.5 pr-2'
+                  }`}
+                >
+                  <Link
+                    href={menu.url}
+                    onClick={() => {
+                      setOpen((prev) => ({ ...prev, [menu.id]: true }))
+                      onMobileClose?.()
+                    }}
+                    className="flex-1 flex items-center gap-3.5 py-2.5 min-w-0"
+                  >
+                    <DynamicIcon name={menu.icon} className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span className="truncate">{menu.name}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => toggle(menu.id)}
+                    aria-label={`Toggle submenu ${menu.name}`}
+                    className="p-1.5 rounded-lg hover:bg-white/10 transition shrink-0"
+                  >
+                    <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${expanded ? 'rotate-180 text-amber-400' : ''}`} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => toggle(menu.id)}
+                  className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                    isParentActive
+                      ? 'bg-white/10 text-white font-bold border-l-4 border-amber-400 pl-2.5'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-3.5">
+                    <DynamicIcon name={menu.icon} className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>{menu.name}</span>
+                  </span>
+                  <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${expanded ? 'rotate-180 text-amber-400' : ''}`} />
+                </button>
+              )}
               {expanded && (
                 <div className="ml-5 mt-1.5 space-y-1 border-l border-amber-400/30 pl-3">
                   {menu.children!.map((child) => {
