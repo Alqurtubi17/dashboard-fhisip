@@ -34,6 +34,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     '/users',
     '/api-configs',
     '/audit',
+    ...(user.role.slug === 'superadmin' ? ['/maintenance-admin'] : []),
   ])
 
   const scopedMenus = visibleMenus
