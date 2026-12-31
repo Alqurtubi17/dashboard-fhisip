@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import * as XLSX from 'xlsx'
+import { calcKebutuhanKelas } from '@/lib/kelas-capacity'
 
 const PRODI_MAP: Record<string, { code: string; name: string }> = {
   FSIH: { code: 'HKUM', name: 'S1 Ilmu Hukum' },
@@ -106,8 +107,7 @@ export async function POST(request: Request) {
         totalMahasiswa = sipasNonTtm + nonSipas + tutonSipas
       }
 
-      const kebutuhanKelas = Math.ceil(totalMahasiswa / 50)
-      const kebutuhanTutorMin = Math.ceil(kebutuhanKelas / 4)
+      const { kebutuhanKelas, kebutuhanTutorMin } = calcKebutuhanKelas(totalMahasiswa, kodeMatkul)
 
       parsedItems.push({
         masa,

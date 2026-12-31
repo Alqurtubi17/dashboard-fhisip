@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import * as xlsx from 'xlsx'
 import fhisipPrediksiData from '@/data/fhisip-prediksi-kelas.json'
+import { calcKebutuhanKelas } from '@/lib/kelas-capacity'
 
 function mapProdiNumericCode(prodiCode: string): string {
   switch (prodiCode.toUpperCase()) {
@@ -84,6 +85,8 @@ export async function GET(request: Request) {
       const concatCode = `458${item.kodeMatkul}`
       const semNumber = item.semester || getSemesterFromCourse(item.kodeMatkul)
 
+      const calc = calcKebutuhanKelas(item.totalMahasiswa || 0, item.kodeMatkul)
+
       return {
         concat: concatCode,
         singkatan: 'FHISIP',
@@ -98,8 +101,9 @@ export async function GET(request: Request) {
         'Tuton  sipas semi & Penuh': item.tutonSipas || 0,
         'Jumlah TTM': item.jumlahTTM || 0,
         'Jumlah Tuton': item.jumlahTuton || item.totalMahasiswa || 0,
-        'Prediksi Kelas (50 mhs/kls)': item.kebutuhanKelas || Math.ceil((item.totalMahasiswa || 0) / 50),
-        'Kebutuhan Minimal Tutor (max 4 kls/tutor)': item.kebutuhanTutorMin || Math.ceil((item.kebutuhanKelas || 1) / 4),
+        'Maks Mhs/Kelas': calc.maxPerKelas,
+        'Prediksi Kelas': calc.kebutuhanKelas,
+        'Kebutuhan Minimal Tutor (max 4 kls/tutor)': calc.kebutuhanTutorMin,
       }
     })
 

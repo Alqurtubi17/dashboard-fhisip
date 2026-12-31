@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import fhisipPrediksiData from '@/data/fhisip-prediksi-kelas.json'
+import { calcKebutuhanKelas } from '@/lib/kelas-capacity'
 import puppeteer from 'puppeteer-core'
 import fs from 'fs'
 
@@ -395,8 +396,7 @@ export async function POST(req: Request) {
               : existing?.totalMahasiswa && existing.totalMahasiswa > 0
                 ? existing.totalMahasiswa
                 : (sipasNonTtm + nonSipas + ttmSipas + tutonCount) || 100
-            const kebutuhanKelas = Math.ceil(totalMahasiswa / 50)
-            const kebutuhanTutorMin = Math.ceil(kebutuhanKelas / 4)
+            const { kebutuhanKelas, kebutuhanTutorMin } = calcKebutuhanKelas(totalMahasiswa, kode)
 
             await (prisma as any).prediksiKelas.upsert({
               where: { masa_kodeMatkul: { masa, kodeMatkul: kode } },

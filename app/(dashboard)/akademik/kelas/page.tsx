@@ -49,6 +49,7 @@ type KebutuhanKelasItem = {
   jumlahTTM?: number
   jumlahTuton?: number
   totalMahasiswa: number
+  maxPerKelas?: number
   kebutuhanKelas: number
   kebutuhanTutorMin: number
   deltaMahasiswa?: number
@@ -943,7 +944,7 @@ export default function KebutuhanKelasPage() {
                   1. Formula Prediksi Kelas:
                 </p>
                 <p className="font-mono text-xs text-emerald-900 font-bold bg-white p-2 rounded border border-emerald-300 text-center">
-                  ⌈{selectedItem.totalMahasiswa.toLocaleString('id-ID')} Mhs ÷ 50 Mhs⌉ = {selectedItem.kebutuhanKelas.toLocaleString('id-ID')} Kelas Tuton
+                  ⌈{selectedItem.totalMahasiswa.toLocaleString('id-ID')} Mhs ÷ {selectedItem.maxPerKelas || 50} Mhs/Kelas⌉ = {selectedItem.kebutuhanKelas.toLocaleString('id-ID')} Kelas Tuton
                 </p>
               </div>
 

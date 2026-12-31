@@ -4435,5 +4435,22 @@
     "totalMahasiswa": 985,
     "kebutuhanKelas": 20,
     "kebutuhanTutorMin": 5
+  },
+  {
+    "id": "pred-unique-FSSP4406",
+    "kodeMatkul": "FSSP4406",
+    "namaMatkul": "Etika Profesi Pajak",
+    "sks": 3,
+    "prodiCode": "PAJAK",
+    "prodiName": "S1 Perpajakan",
+    "sipasNonTtm": 0,
+    "nonSipas": 0,
+    "ttmSipas": 0,
+    "tutonSipas": 0,
+    "jumlahTTM": 0,
+    "jumlahTuton": 0,
+    "totalMahasiswa": 0,
+    "kebutuhanKelas": 0,
+    "kebutuhanTutorMin": 0
   }
 ]
