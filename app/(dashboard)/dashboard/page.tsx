@@ -90,7 +90,7 @@ export default function DashboardPage() {
 
         <div className="relative z-10 space-y-4 max-w-3xl">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
-            Fakultas Hukum, Ilmu Sosial dan Ilmu Politik
+            Fakultas Hukum, Ilmu Sosial, dan Ilmu Politik
           </h1>
           <p className="text-sm text-slate-200 leading-relaxed">
             Pusat kendali administrasi akademik dan pengelolaan layanan mahasiswa Pendidikan Tinggi Terbuka dan Jarak Jauh (PTTJJ) Universitas Terbuka.
@@ -118,7 +118,7 @@ export default function DashboardPage() {
           {
             title: 'Program Studi',
             value: '9',
-            desc: '9 Program Studi FHISIP UT',
+            desc: 'Program Studi Aktif FHISIP UT',
             icon: BookOpen,
             color: 'bg-emerald-700 text-white',
           },
@@ -160,7 +160,7 @@ export default function DashboardPage() {
           <div>
             <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-ut-blue" />
-              Program Studi FHISIP UT (9 Prodi)
+              Program Studi FHISIP UT
             </h2>
             <p className="text-xs text-slate-500">Distribusi mahasiswa terdaftar aktif per program studi FHISIP UT</p>
           </div>

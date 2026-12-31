@@ -160,8 +160,8 @@ export default function KebutuhanKelasPage() {
       percentage: 0,
       current: 0,
       total: 100,
-      itemLabel: 'Inisialisasi Peramban...',
-      statusText: 'Menghubungkan ke Portal Registrasi UT...',
+      itemLabel: 'Menyiapkan pengambilan data...',
+      statusText: 'Menghubungkan ke layanan registrasi UT...',
     })
 
     try {
@@ -175,7 +175,7 @@ export default function KebutuhanKelasPage() {
       })
 
       if (!res.ok || !res.body) {
-        throw new Error('Gagal tersambung ke peladen sinkronisasi.')
+        throw new Error('Gagal terhubung ke layanan pembaruan data.')
       }
 
       const reader = res.body.getReader()
@@ -208,12 +208,12 @@ export default function KebutuhanKelasPage() {
                   current: data.totalMatkul || 261,
                   total: data.totalMatkul || 261,
                   itemLabel: 'Selesai',
-                  statusText: 'Sinkronisasi berhasil!',
+                  statusText: 'Pembaruan data berhasil!',
                 })
                 fetchData()
                 setTimeout(() => {
                   setShowTutonModal(false)
-                  showToast(data.message || 'Sinkronisasi Data Peserta Tuton Berhasil Selesai!', 'success')
+                  showToast(data.message || 'Pembaruan data peserta Tuton selesai!', 'success')
                 }, 1000)
               } else if (data.type === 'error') {
                 const errMsg = data.error || 'Terjadi gangguan sistem pada portal registrasi DAAK Universitas Terbuka. Silakan coba kembali beberapa saat lagi.'
@@ -225,7 +225,7 @@ export default function KebutuhanKelasPage() {
         }
       }
     } catch (err: any) {
-      showToast(err?.message || 'Gagal tersambung ke peladen sinkronisasi.', 'error')
+      showToast(err?.message || 'Gagal terhubung ke layanan pembaruan data.', 'error')
     } finally {
       setSyncingTuton(false)
     }
@@ -431,10 +431,10 @@ export default function KebutuhanKelasPage() {
                 setShowTutonModal(true)
               }}
               className="btn-primary py-2 px-3.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 rounded-xl shadow-xs hover:shadow-md transition bg-ut-navy hover:bg-ut-navy/90 text-white"
-              title="Khusus Super Admin: Sinkronkan total peserta Tuton dari Portal Registrasi UT"
+              title="Perbarui jumlah peserta Tuton dari data registrasi UT"
             >
               <RefreshCw className="w-4 h-4 text-amber-400" />
-              <span>Sinkronisasi Peserta Tuton</span>
+              <span>Perbarui Peserta Tuton</span>
             </button>
           )}
 
@@ -442,10 +442,10 @@ export default function KebutuhanKelasPage() {
           <button
             onClick={handleExportExcel}
             className="btn-primary py-2 px-3.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 rounded-xl shadow-xs hover:shadow-md transition bg-emerald-600 hover:bg-emerald-700 text-white"
-            title="Download Format Excel (.xlsx)"
+            title="Unduh Rekap Excel (.xlsx)"
           >
             <Download className="w-4 h-4" />
-            <span>Download Excel</span>
+            <span>Unduh Excel</span>
           </button>
         </div>
       </div>
@@ -779,7 +779,7 @@ export default function KebutuhanKelasPage() {
                   <h3 className="font-bold text-slate-900 text-base">Unggah Data Prediksi Pembentukan Kelas</h3>
                   <p className="text-xs text-slate-500 flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 inline" />
-                    Otoritas Super Admin
+                    Khusus Pengelola Utama
                   </p>
                 </div>
               </div>
@@ -941,7 +941,7 @@ export default function KebutuhanKelasPage() {
               <div className="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200 space-y-1">
                 <p className="font-bold text-emerald-900 text-xs flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  1. Formula Prediksi Kelas:
+                  1. Perhitungan Kebutuhan Kelas:
                 </p>
                 <p className="font-mono text-xs text-emerald-900 font-bold bg-white p-2 rounded border border-emerald-300 text-center">
                   ⌈{selectedItem.totalMahasiswa.toLocaleString('id-ID')} Mhs ÷ {selectedItem.maxPerKelas || 50} Mhs/Kelas⌉ = {selectedItem.kebutuhanKelas.toLocaleString('id-ID')} Kelas Tuton
@@ -952,7 +952,7 @@ export default function KebutuhanKelasPage() {
               <div className="bg-purple-50 p-3.5 rounded-xl border border-purple-200 space-y-1">
                 <p className="font-bold text-purple-900 text-xs flex items-center gap-1.5">
                   <UserCheck className="w-4 h-4 text-purple-600" />
-                  2. Formula Kebutuhan Minimal Tutor:
+                  2. Perhitungan Kebutuhan Minimal Tutor:
                 </p>
                 <p className="font-mono text-xs text-purple-900 font-bold bg-white p-2 rounded border border-purple-300 text-center">
                   ⌈{selectedItem.kebutuhanKelas.toLocaleString('id-ID')} Kelas ÷ 4 Kelas/Tutor⌉ = {selectedItem.kebutuhanTutorMin.toLocaleString('id-ID')} Tutor Minimal
@@ -986,8 +986,8 @@ export default function KebutuhanKelasPage() {
                   <RefreshCw className={`w-5 h-5 text-ut-navy ${syncingTuton ? 'animate-spin' : ''}`} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base">Sinkronisasi Peserta Tuton</h3>
-                  <p className="text-xs text-slate-500">Pembaruan Data Otomatis</p>
+                  <h3 className="font-bold text-slate-900 text-base">Perbarui Data Peserta Tuton</h3>
+                  <p className="text-xs text-slate-500">Ambil data peserta Tuton terbaru per mata kuliah</p>
                 </div>
               </div>
               <button
@@ -1022,7 +1022,7 @@ export default function KebutuhanKelasPage() {
                 <div className="space-y-1.5">
                   <label className="font-bold text-slate-700 text-xs block flex items-center justify-between">
                     <span>Pilih Program Studi Dituju:</span>
-                    <span className="text-[11px] font-normal text-slate-500">Filter Khusus / All</span>
+                    <span className="text-[11px] font-normal text-slate-500">Opsional</span>
                   </label>
                   <select
                     value={syncProdi}
@@ -1030,7 +1030,7 @@ export default function KebutuhanKelasPage() {
                     disabled={syncingTuton}
                     className="w-full text-xs font-semibold rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-800 focus:border-ut-navy focus:ring-1 focus:ring-ut-navy disabled:opacity-50"
                   >
-                    <option value="ALL">Seluruh Program Studi FHISIP (Semua 261 Matkul)</option>
+                    <option value="ALL">Seluruh Program Studi FHISIP (Semua Mata Kuliah)</option>
                     <option value="HKUM">S1 Ilmu Hukum (FSIH / HKUM)</option>
                     <option value="ADPU">S1 Administrasi Publik (FSAP / ADPU)</option>
                     <option value="ADBI">S1 Administrasi Bisnis (FSAB / ADBI)</option>
@@ -1054,7 +1054,7 @@ export default function KebutuhanKelasPage() {
                         <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                       </span>
                       <span className="font-extrabold text-slate-800 text-xs">
-                        Proses Sinkronisasi Berlangsung...
+                        Memperbarui Data Peserta Tuton...
                       </span>
                     </div>
                     <span className="font-black text-ut-navy text-xs bg-ut-navy/10 px-2.5 py-1 rounded-lg border border-ut-navy/20 font-mono">
@@ -1134,12 +1134,12 @@ export default function KebutuhanKelasPage() {
                     {syncingTuton ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Memproses Sinkronisasi Tuton...</span>
+                        <span>Memperbarui Data...</span>
                       </>
                     ) : (
                       <>
                         <RefreshCw className="w-4 h-4" />
-                        <span>Mulai Sinkronisasi Tuton</span>
+                        <span>Mulai Pembaruan Data</span>
                       </>
                     )}
                   </button>
