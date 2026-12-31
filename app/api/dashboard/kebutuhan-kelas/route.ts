@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import fhisipPrediksiData from '@/data/fhisip-prediksi-kelas.json'
+import { calcKebutuhanKelas } from '@/lib/kelas-capacity'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -112,11 +113,17 @@ export async function GET(request: Request) {
       )
     }
 
-    // Attach semester to each item
-    items = items.map((i) => ({
-      ...i,
-      semester: i.semester || getSemesterFromCourse(i.kodeMatkul),
-    }))
+    // Recalculate per-course maxPerKelas, kebutuhanKelas, and kebutuhanTutorMin
+    items = items.map((i) => {
+      const calc = calcKebutuhanKelas(i.totalMahasiswa || 0, i.kodeMatkul)
+      return {
+        ...i,
+        maxPerKelas: calc.maxPerKelas,
+        kebutuhanKelas: calc.kebutuhanKelas,
+        kebutuhanTutorMin: calc.kebutuhanTutorMin,
+        semester: i.semester || getSemesterFromCourse(i.kodeMatkul),
+      }
+    })
 
     // Semester filter (GANJIL, GENAP, or specific 1-8)
     if (semesterFilter !== 'ALL') {
@@ -161,7 +168,7 @@ export async function GET(request: Request) {
           totalDeltaMahasiswa,
           totalDeltaKelas,
           totalDeltaTutor,
-          rasioKuota: '50 Mhs/Kelas',
+          rasioKuota: 'Sesuai MK (15–50 Mhs/Kls)',
           rasioTutor: 'Max 4 Kelas/Tutor',
           sourceApi: 'PostgreSQL Database & SRS UT API',
         },
