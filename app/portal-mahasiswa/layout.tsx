@@ -57,13 +57,14 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
       // ignore storage errors
     }
 
-    fetch('/api/mahasiswa/me')
+    fetch('/api/mahasiswa/me', { cache: 'no-store' })
       .then((res) => {
-        if (!res.ok) {
+        if (res.status === 401) {
           clearAllPortalCache()
           router.replace('/portal-mahasiswa/login')
           return null
         }
+        if (!res.ok) return null
         return res.json()
       })
       .then((json) => {
@@ -76,7 +77,7 @@ export default function StudentPortalLayout({ children }: { children: React.Reac
         }
       })
       .catch(() => {
-        router.replace('/portal-mahasiswa/login')
+        // Jangan logout paksa saat gangguan jaringan sementara / server restart
       })
   }, [pathname, isPublicPage, router])
 
