@@ -17,8 +17,10 @@ import { studentLoadBalancer } from '@/lib/load-balancer'
 // Routes and static assets that don't require authentication
 const PUBLIC_PATHS = [
   '/login',
+  '/peta-sebaran',
   '/maintenance',
   '/api/maintenance',
+  '/api/sebaran-daerah',
   '/api/auth/login',
   '/api/auth/refresh',
   '/api/auth/logout',
