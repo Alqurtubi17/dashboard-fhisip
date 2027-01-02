@@ -55,22 +55,22 @@ const CENTER_LNG = 117.8
 const CENTER_LAT = -2.4
 const SCALE_X = 0.78
 const SCALE_Z = 0.88
-const ISLAND_HEIGHT = 0.36
+const ISLAND_HEIGHT = 0.44
 
 function projectLngLat(lng: number, lat: number): [number, number] {
   return [(lng - CENTER_LNG) * SCALE_X, -(lat - CENTER_LAT) * SCALE_Z]
 }
 
-/** Warna bola berdasarkan persentase mahasiswa aktif: 0% terakota redup -> 3% emas gading -> 6%+ hijau sage */
+/** Warna bola berdasarkan persentase mahasiswa aktif: 0% terakota redup -> 25% emas gading -> 50%+ hijau sage */
 function getActiveRateColor(pct: number): THREE.Color {
   const terracotta = new THREE.Color('#b56553')
   const ivoryGold = new THREE.Color('#d8be7d')
   const sageGreen = new THREE.Color('#6ea388')
-  const clamped = Math.max(0, Math.min(6, pct))
-  if (clamped <= 3) {
-    return terracotta.clone().lerp(ivoryGold, clamped / 3)
+  const clamped = Math.max(0, Math.min(50, pct))
+  if (clamped <= 25) {
+    return terracotta.clone().lerp(ivoryGold, clamped / 25)
   }
-  return ivoryGold.clone().lerp(sageGreen, (clamped - 3) / 3)
+  return ivoryGold.clone().lerp(sageGreen, (clamped - 25) / 25)
 }
 
 function createHaloTexture(): THREE.CanvasTexture {
@@ -157,8 +157,8 @@ export function Indonesia3DMap({
   const hemiLightRef = useRef<THREE.HemisphereLight | null>(null)
   const keyLightRef = useRef<THREE.DirectionalLight | null>(null)
   const shadowMatRef = useRef<THREE.ShadowMaterial | null>(null)
-  const darkGridRef = useRef<THREE.GridHelper | null>(null)
-  const lightGridRef = useRef<THREE.GridHelper | null>(null)
+  const stageRingsRef = useRef<Array<{ mat: THREE.MeshBasicMaterial; baseOpacity: number }>>([])
+  const stageDiscMatRef = useRef<THREE.MeshBasicMaterial | null>(null)
   const dustMatRef = useRef<THREE.PointsMaterial | null>(null)
 
   const sphereEntriesRef = useRef<
@@ -299,10 +299,16 @@ export function Indonesia3DMap({
       keyLightRef.current.intensity = isLight ? 1.35 : 1.45
     }
     if (shadowMatRef.current) {
-      shadowMatRef.current.opacity = isLight ? 0.18 : 0.34
+      shadowMatRef.current.opacity = isLight ? 0.2 : 0.36
     }
-    if (darkGridRef.current) darkGridRef.current.visible = !isLight
-    if (lightGridRef.current) lightGridRef.current.visible = isLight
+    if (stageDiscMatRef.current) {
+      stageDiscMatRef.current.color.set(isLight ? '#cadbeb' : '#09182b')
+      stageDiscMatRef.current.opacity = isLight ? 0.35 : 0.45
+    }
+    for (const sr of stageRingsRef.current) {
+      sr.mat.color.set(isLight ? '#7c9abb' : '#2a4a6e')
+      sr.mat.opacity = isLight ? sr.baseOpacity * 1.2 : sr.baseOpacity
+    }
     if (dustMatRef.current) {
       dustMatRef.current.color.set(isLight ? '#7a95b5' : '#e6d8b8')
       dustMatRef.current.opacity = isLight ? 0.22 : 0.28
@@ -365,7 +371,7 @@ export function Indonesia3DMap({
     scene.add(rimLight)
 
     // Soft shadow receiver plane beneath archipelago
-    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.34 })
+    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.36 })
     shadowMatRef.current = shadowMat
     const shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(140, 80),
@@ -376,21 +382,35 @@ export function Indonesia3DMap({
     shadowPlane.receiveShadow = true
     scene.add(shadowPlane)
 
-    // Subtle ocean grids (dark & light)
-    const darkGrid = new THREE.GridHelper(120, 48, '#284566', '#16283f')
-    darkGrid.position.y = -0.03
-    ;(darkGrid.material as THREE.Material).transparent = true
-    ;(darkGrid.material as THREE.Material).opacity = 0.22
-    darkGridRef.current = darkGrid
-    scene.add(darkGrid)
+    // Smooth 3D stage disc & subtle concentric horizon rings (no boxy grid)
+    const stageDiscMat = new THREE.MeshBasicMaterial({
+      color: '#09182b',
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    })
+    stageDiscMatRef.current = stageDiscMat
+    const stageDisc = new THREE.Mesh(new THREE.CircleGeometry(36, 72), stageDiscMat)
+    stageDisc.rotation.x = -Math.PI / 2
+    stageDisc.position.y = -0.045
+    scene.add(stageDisc)
 
-    const lightGrid = new THREE.GridHelper(120, 48, '#95aec9', '#b5c8dd')
-    lightGrid.position.y = -0.03
-    ;(lightGrid.material as THREE.Material).transparent = true
-    ;(lightGrid.material as THREE.Material).opacity = 0.38
-    lightGrid.visible = false
-    lightGridRef.current = lightGrid
-    scene.add(lightGrid)
+    stageRingsRef.current = []
+    ;[18, 25, 33].forEach((r, idx) => {
+      const baseOpacity = 0.18 - idx * 0.045
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: '#2a4a6e',
+        transparent: true,
+        opacity: baseOpacity,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.06, 96), ringMat)
+      ring.rotation.x = -Math.PI / 2
+      ring.position.y = -0.032
+      stageRingsRef.current.push({ mat: ringMat, baseOpacity })
+      scene.add(ring)
+    })
 
     // Subtle floating light dust particles
     const dustCount = reducedMotion ? 60 : 160
@@ -1165,7 +1185,7 @@ export function Indonesia3DMap({
 
       {/* Calm Official Legend (Bottom-Left) */}
       <div
-        className={`pointer-events-none absolute bottom-4 left-4 z-10 max-w-[270px] rounded-xl border px-3.5 py-2.5 text-[11px] space-y-1.5 backdrop-blur-md shadow-lg ${
+        className={`pointer-events-none absolute bottom-4 left-4 z-10 max-w-[260px] rounded-xl border px-3.5 py-2.5 text-[11px] space-y-1.5 backdrop-blur-md shadow-lg ${
           isLight
             ? 'border-slate-300/80 text-[#1e293b]'
             : 'border-white/15 text-[#e7e2d5]'
@@ -1173,7 +1193,7 @@ export function Indonesia3DMap({
         style={{ backgroundColor: isLight ? 'rgba(255, 255, 255, 0.90)' : 'rgba(8, 19, 34, 0.88)' }}
       >
         <div className={`font-medium ${isLight ? 'text-[#0f2137]' : 'text-[#f5efe2]'}`}>
-          Warna menunjukkan persentase mahasiswa yang aktif
+          Persentase mahasiswa aktif
         </div>
         <div className="space-y-1">
           <div
@@ -1188,8 +1208,8 @@ export function Indonesia3DMap({
             }`}
           >
             <span>0%</span>
-            <span>3%</span>
-            <span>6% atau lebih</span>
+            <span>25%</span>
+            <span>50% atau lebih</span>
           </div>
         </div>
         <div
@@ -1197,20 +1217,8 @@ export function Indonesia3DMap({
             isLight ? 'text-slate-600 border-slate-200' : 'text-slate-300 border-white/10'
           }`}
         >
-          Besar bola menunjukkan jumlah mahasiswa
+          Ukuran bola menunjukkan jumlah mahasiswa
         </div>
-      </div>
-
-      {/* Interaction Hint (Bottom-Center) */}
-      <div
-        className={`pointer-events-none hidden sm:block absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-xl border text-[11px] whitespace-nowrap backdrop-blur-md shadow-lg ${
-          isLight
-            ? 'border-slate-300/80 text-[#334155]'
-            : 'border-white/15 text-[#ded8ca]'
-        }`}
-        style={{ backgroundColor: isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(8, 19, 34, 0.85)' }}
-      >
-        Ketuk pulau untuk memperbesar · Ketuk pulau yang sama untuk kembali · Ketuk bola untuk melihat rincian
       </div>
     </div>
   )
