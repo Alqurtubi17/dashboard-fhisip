@@ -317,6 +317,12 @@ export default function PengguguranMataKuliahPage() {
     keterangan: '',
     isActive: true,
   })
+  const [mkConfirmModal, setMkConfirmModal] = useState<{
+    open: boolean
+    course: MataKuliahItem | null
+    action: 'kategori' | 'canDrop'
+    submitting: boolean
+  }>({ open: false, course: null, action: 'kategori', submitting: false })
 
   // Set mounted
   useEffect(() => {
@@ -1045,6 +1051,7 @@ export default function PengguguranMataKuliahPage() {
   // Toggle Course Category (Admin Master MK)
   const handleToggleKategori = async (course: MataKuliahItem) => {
     const nextKategori = course.kategori === 'INTI' ? 'NON_INTI' : 'INTI'
+    const nextLabel = nextKategori === 'INTI' ? 'Inti' : 'Non-Inti'
     try {
       const res = await fetch('/api/akademik/pengguguran/mata-kuliah', {
         method: 'PATCH',
@@ -1053,7 +1060,7 @@ export default function PengguguranMataKuliahPage() {
       })
       const json = await res.json()
       if (json.success) {
-        showToast(`Kategori mata kuliah ${course.kodeMatkul} berhasil diubah ke ${nextKategori}.`, 'success')
+        showToast(`Kategori mata kuliah ${course.kodeMatkul} berhasil diubah ke ${nextLabel}.`, 'success')
         fetchCourses()
       } else {
         showToast(json.error || 'Gagal mengubah kategori', 'error')
@@ -2714,7 +2721,14 @@ export default function PengguguranMataKuliahPage() {
                         <td className="px-4 py-2.5 text-center">
                           <div className="flex items-center justify-center gap-1.5 flex-nowrap">
                             <button
-                              onClick={() => handleToggleKategori(mk)}
+                              onClick={() =>
+                                setMkConfirmModal({
+                                  open: true,
+                                  course: mk,
+                                  action: 'kategori',
+                                  submitting: false,
+                                })
+                              }
                               title={`Ubah kategori menjadi ${mk.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}`}
                               className="h-8 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold whitespace-nowrap shrink-0 shadow-2xs transition active:scale-95"
                             >
@@ -2723,7 +2737,14 @@ export default function PengguguranMataKuliahPage() {
                             </button>
                             {mk.kategori === 'NON_INTI' && (
                               <button
-                                onClick={() => handleToggleCanDrop(mk)}
+                                onClick={() =>
+                                  setMkConfirmModal({
+                                    open: true,
+                                    course: mk,
+                                    action: 'canDrop',
+                                    submitting: false,
+                                  })
+                                }
                                 title={
                                   mk.canDrop === false
                                     ? 'Izinkan mata kuliah ini diajukan untuk pengguguran'
@@ -4176,6 +4197,112 @@ export default function PengguguranMataKuliahPage() {
           readOnly={true}
           viewerRole="staff"
         />
+      )}
+
+      {/* MODAL: Konfirmasi Ubah Kategori / Kebijakan Mata Kuliah */}
+      {mounted && mkConfirmModal.open && mkConfirmModal.course && createPortal(
+        <div
+          className="fixed inset-0 w-screen h-screen min-h-screen bg-slate-900/60 backdrop-blur-sm z-[999999] p-4 overflow-y-auto flex items-center justify-center animate-in fade-in duration-150"
+          onClick={() => !mkConfirmModal.submitting && setMkConfirmModal({ open: false, course: null, action: 'kategori', submitting: false })}
+        >
+          <div
+            className="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-100 text-amber-700">
+                  <AlertCircle className="w-4 h-4" />
+                </div>
+                <h3 className="font-bold text-slate-900 text-sm">
+                  {mkConfirmModal.action === 'kategori'
+                    ? 'Konfirmasi Perubahan Kategori Mata Kuliah'
+                    : 'Konfirmasi Kebijakan Pengguguran'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={mkConfirmModal.submitting}
+                onClick={() => setMkConfirmModal({ open: false, course: null, action: 'kategori', submitting: false })}
+                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3 text-xs text-slate-600">
+              {mkConfirmModal.action === 'kategori' ? (
+                <>
+                  <p className="leading-relaxed">
+                    Apakah Anda yakin ingin mengubah kategori mata kuliah{' '}
+                    <strong className="text-slate-900">
+                      {mkConfirmModal.course.kodeMatkul} &ndash; {mkConfirmModal.course.namaMatkul}
+                    </strong>{' '}
+                    menjadi{' '}
+                    <strong className="text-slate-900">
+                      {mkConfirmModal.course.kategori === 'INTI' ? 'Non-Inti' : 'Inti'}
+                    </strong>
+                    ?
+                  </p>
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                    {mkConfirmModal.course.kategori === 'INTI'
+                      ? 'Setelah diubah ke Non-Inti, mata kuliah ini dapat diajukan untuk pengguguran oleh mahasiswa (selama tidak dikecualikan).'
+                      : 'Setelah diubah ke Inti, mata kuliah ini terkunci dan tidak dapat diajukan untuk pengguguran oleh mahasiswa.'}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="leading-relaxed">
+                    Apakah Anda yakin ingin{' '}
+                    <strong className="text-slate-900">
+                      {mkConfirmModal.course.canDrop === false ? 'mengizinkan' : 'mengecualikan'}
+                    </strong>{' '}
+                    pengguguran untuk mata kuliah{' '}
+                    <strong className="text-slate-900">
+                      {mkConfirmModal.course.kodeMatkul} &ndash; {mkConfirmModal.course.namaMatkul}
+                    </strong>
+                    ?
+                  </p>
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                    {mkConfirmModal.course.canDrop === false
+                      ? 'Mata kuliah ini akan kembali dapat dipilih mahasiswa pada pengajuan pengguguran.'
+                      : 'Mata kuliah ini akan ditandai Dikecualikan dan tidak dapat diajukan untuk pengguguran.'}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={mkConfirmModal.submitting}
+                onClick={() => setMkConfirmModal({ open: false, course: null, action: 'kategori', submitting: false })}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={mkConfirmModal.submitting}
+                onClick={async () => {
+                  const targetCourse = mkConfirmModal.course
+                  if (!targetCourse) return
+                  setMkConfirmModal((prev) => ({ ...prev, submitting: true }))
+                  if (mkConfirmModal.action === 'kategori') {
+                    await handleToggleKategori(targetCourse)
+                  } else {
+                    await handleToggleCanDrop(targetCourse)
+                  }
+                  setMkConfirmModal({ open: false, course: null, action: 'kategori', submitting: false })
+                }}
+                className="px-5 py-2 rounded-xl bg-ut-navy hover:bg-ut-navy/90 text-white text-xs font-semibold shadow-xs transition disabled:opacity-60"
+              >
+                {mkConfirmModal.submitting ? 'Menyimpan...' : 'Ya, Lanjutkan'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* Floating Toast Notification Container (createPortal document.body) */}
