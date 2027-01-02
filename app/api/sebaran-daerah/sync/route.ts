@@ -165,10 +165,10 @@ export async function POST(req: NextRequest) {
         ])
 
         const dpConfig =
-          (vaConfig && vaConfig.status !== 'INACTIVE' ? vaConfig : null) ||
           (hsConfig && hsConfig.status !== 'INACTIVE' ? hsConfig : null) ||
-          vaConfig ||
-          hsConfig
+          (vaConfig && vaConfig.status !== 'INACTIVE' ? vaConfig : null) ||
+          hsConfig ||
+          vaConfig
 
         const providerId = dpConfig?.providerId || 'cms2xftc200005b3u3qzeqr8l'
         const tokenRes = await getExternalToken(providerId)
@@ -187,8 +187,17 @@ export async function POST(req: NextRequest) {
           [tokenRes.headerName]: `${tokenRes.headerPrefix}${tokenRes.token}`,
         }
 
-        // Bersihkan rekap masa lama sebelum menyimpan hasil kompresi baru secara langsung per batch
-        await prisma.$executeRawUnsafe(`DELETE FROM "sebaran_ut_daerah" WHERE "masa" = $1`, masa)
+        // Siapkan token terpisah untuk Phase 2 (Billing) jika menggunakan penyedia API berbeda
+        let billAuthHeaders: Record<string, string> = authHeaders
+        if (billConfig?.providerId && billConfig.providerId !== providerId) {
+          const billTokenRes = await getExternalToken(billConfig.providerId)
+          if (billTokenRes.success && billTokenRes.token) {
+            billAuthHeaders = {
+              'Content-Type': 'application/json',
+              [billTokenRes.headerName]: `${billTokenRes.headerPrefix}${billTokenRes.token}`,
+            }
+          }
+        }
 
         const getOrCreateBucket = (
           map: Map<string, AggBucket>,
@@ -298,7 +307,7 @@ export async function POST(req: NextRequest) {
                 const u = new URL(dpBaseUrl)
                 u.searchParams.set('limit', String(limitPerPage))
                 u.searchParams.set('page', String(pIdx))
-                const res = await fetch(u.toString(), { headers: authHeaders })
+                const res = await fetch(u.toString(), { headers: billAuthHeaders })
                 if (!res.ok) return { items: [], totalPages: null }
                 const json = await res.json()
                 const totalPagesVal =
@@ -433,7 +442,7 @@ export async function POST(req: NextRequest) {
                 u.searchParams.set('masa', masa)
                 u.searchParams.set('limit', String(limitPerPage))
                 u.searchParams.set('page', String(pIdx))
-                const res = await fetch(u.toString(), { headers: authHeaders })
+                const res = await fetch(u.toString(), { headers: billAuthHeaders })
                 if (!res.ok) return { items: [], totalPages: null }
                 const json = await res.json()
                 const totalPagesVal =
@@ -510,13 +519,22 @@ export async function POST(req: NextRequest) {
           }
         }
 
+        if (aggBuckets.size === 0 || totalProcessed === 0) {
+          send({
+            type: 'error',
+            error: 'Tidak ada data mahasiswa yang berhasil ditarik dari layanan UT. Data sebelumnya tetap dipertahankan.',
+          })
+          controller.close()
+          return
+        }
+
         send({
           type: 'progress',
           percentage: 95,
           statusText: 'Menyimpan rekapitulasi sebaran UT Daerah...',
         })
 
-        // Simpan satu kali di akhir (hanya beberapa query ringkas agar connection pool tidak penuh)
+        // Simpan satu kali di akhir hanya jika penarikan data berhasil (agar data lama tidak hilang jika gagal)
         await prisma.$executeRawUnsafe(`DELETE FROM "sebaran_ut_daerah" WHERE "masa" = $1`, masa)
         await flushBucketsToDb(masa, aggBuckets, new Date())
         aggBuckets.clear()
