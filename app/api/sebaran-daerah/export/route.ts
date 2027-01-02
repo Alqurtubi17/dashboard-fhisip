@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as XLSX from 'xlsx'
 import { prisma } from '@/lib/prisma'
-import { UT_DAERAH_BY_CODE } from '@/lib/ut-daerah-geo'
+import { UT_DAERAH_BY_CODE, normalizeUtDaerah } from '@/lib/ut-daerah-geo'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,19 +63,19 @@ export async function GET(req: NextRequest) {
        FROM "sebaran_ut_daerah"
        WHERE "masa" = $1
          AND ($2 = 'ALL' OR UPPER("fakultasCode") = $2)
-         AND ($3 = '' OR "kodeUpbjj" = $3)
        ORDER BY "namaUpbjj" ASC, "totalCount" DESC`,
       masa,
-      fakultas,
-      upbjj
+      fakultas
     )
 
     // Gabungkan prodi yang dinormalisasi (mis. 320 + FSIP -> S1 Ilmu Perpustakaan)
     const mergedMap = new Map<string, (typeof rawRows)[number]>()
     for (const r of rawRows) {
+      const geo = normalizeUtDaerah(r.kodeUpbjj, r.namaUpbjj)
+      if (upbjj && geo.kodeUpbjj !== upbjj) continue
       const norm = normalizeSebaranProdi(r.prodiCode, r.prodiName)
       if (prodi !== 'ALL' && norm.code !== prodi) continue
-      const key = `${r.kodeUpbjj}|${r.fakultasCode}|${norm.code}`
+      const key = `${geo.kodeUpbjj}|${r.fakultasCode}|${norm.code}`
       const existing = mergedMap.get(key)
       if (existing) {
         existing.aktifCount += r.aktifCount
@@ -86,6 +86,8 @@ export async function GET(req: NextRequest) {
       } else {
         mergedMap.set(key, {
           ...r,
+          kodeUpbjj: geo.kodeUpbjj,
+          namaUpbjj: geo.namaUpbjj,
           prodiCode: norm.code,
           prodiName: norm.name,
         })

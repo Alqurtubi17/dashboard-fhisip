@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { UT_DAERAH_BY_CODE, UT_DAERAH_GEO } from '@/lib/ut-daerah-geo'
+import { UT_DAERAH_GEO, normalizeUtDaerah } from '@/lib/ut-daerah-geo'
 
 export const dynamic = 'force-dynamic'
 
@@ -165,24 +165,8 @@ export async function GET(req: NextRequest) {
         lastSyncedAt = r.syncedAt
       }
 
-      const geo = UT_DAERAH_BY_CODE.get(r.kodeUpbjj)
-      let upbjjEntry = upbjjMap.get(r.kodeUpbjj)
-      if (!upbjjEntry) {
-        upbjjEntry = {
-          kodeUpbjj: r.kodeUpbjj,
-          namaUpbjj: geo?.namaUpbjj || r.namaUpbjj,
-          lat: geo?.lat ?? -6.2088,
-          lng: geo?.lng ?? 106.8456,
-          region: geo?.region || 'Luar Negeri',
-          aktifCount: 0,
-          nonAktifCount: 0,
-          belumRegCount: 0,
-          belumBayarCount: 0,
-          totalCount: 0,
-          prodiBreakdown: [],
-        }
-        upbjjMap.set(r.kodeUpbjj, upbjjEntry)
-      }
+      const geo = normalizeUtDaerah(r.kodeUpbjj, r.namaUpbjj)
+      const upbjjEntry = upbjjMap.get(geo.kodeUpbjj)!
 
       const normProdi = normalizeSebaranProdi(r.prodiCode, r.prodiName)
       upbjjEntry.aktifCount += r.aktifCount

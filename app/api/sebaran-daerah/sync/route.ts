@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { getExternalToken } from '@/lib/external-auth'
 import { resolveProdiInfo } from '@/lib/prodi-codes'
-import { UT_DAERAH_BY_CODE } from '@/lib/ut-daerah-geo'
+import { UT_DAERAH_BY_CODE, normalizeUtDaerah } from '@/lib/ut-daerah-geo'
 
 export const dynamic = 'force-dynamic'
 
@@ -304,10 +304,12 @@ export async function POST(req: NextRequest) {
               .toUpperCase()
             const prodiName = prodiInfo?.name || rawProdiName || `Program Studi ${prodiCode}`
 
-            const kodeUpbjj = String(item.info_ut?.upbjj?.kode_upbjj || '00')
-              .trim()
-              .padStart(2, '0')
-            const namaUpbjj = String(item.info_ut?.upbjj?.nama_upbjj || 'Lain lain').trim()
+            const normGeo = normalizeUtDaerah(
+              String(item.info_ut?.upbjj?.kode_upbjj || '90'),
+              String(item.info_ut?.upbjj?.nama_upbjj || 'Layanan Luar Negeri')
+            )
+            const kodeUpbjj = normGeo.kodeUpbjj
+            const namaUpbjj = normGeo.namaUpbjj
 
             const statusStr = String(item.status_data_pribadi?.keterangan || '')
               .trim()
@@ -415,10 +417,12 @@ export async function POST(req: NextRequest) {
             const rawBillUpbjj = bill.billing_info?.[0]?.wilayah_ujian?.upbjj
             const rawBillProdi = bill.billing_info?.[0]?.program_studi || bill.program_studi
 
-            const kodeUpbjj = String(rawBillUpbjj?.kode_upbjj || '00')
-              .trim()
-              .padStart(2, '0')
-            const namaUpbjj = String(rawBillUpbjj?.nama_upbjj || 'Lain lain').trim()
+            const normGeo = normalizeUtDaerah(
+              String(rawBillUpbjj?.kode_upbjj || '90'),
+              String(rawBillUpbjj?.nama_upbjj || 'Layanan Luar Negeri')
+            )
+            const kodeUpbjj = normGeo.kodeUpbjj
+            const namaUpbjj = normGeo.namaUpbjj
 
             const rawCode = String(rawBillProdi?.kode_program_studi || '').trim()
             const rawName = String(rawBillProdi?.nama_program_studi || '').trim()

@@ -53,6 +53,27 @@ export const UT_DAERAH_GEO: UtDaerahGeo[] = [
 export const UT_DAERAH_BY_CODE = new Map(UT_DAERAH_GEO.map((u) => [u.kodeUpbjj, u]))
 
 /**
+ * Normalisasi kode & nama UT Daerah; seluruh entri Luar Negeri / Lain-lain disatukan ke kode '90' (Layanan Luar Negeri).
+ */
+export function normalizeUtDaerah(rawKode: string, rawNama: string): UtDaerahGeo {
+  const kode = String(rawKode || '').trim().padStart(2, '0')
+  const namaLower = String(rawNama || '').trim().toLowerCase()
+  const known = UT_DAERAH_BY_CODE.get(kode)
+
+  if (
+    known &&
+    known.kodeUpbjj !== '90' &&
+    !namaLower.includes('luar negeri') &&
+    !namaLower.includes('lain')
+  ) {
+    return known
+  }
+
+  // Satukan semua entri Luar Negeri / Lain-lain / kode non-domestik ke satu entry '90'
+  return UT_DAERAH_BY_CODE.get('90')!
+}
+
+/**
  * Poligon garis besar kepulauan Indonesia (lon, lat) untuk ekstrusi peta 3D Three.js.
  */
 export const INDONESIA_ISLANDS_POLYGONS: Array<{ name: string; coords: Array<[number, number]> }> = [
