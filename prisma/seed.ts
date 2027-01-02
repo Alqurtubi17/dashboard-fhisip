@@ -39,11 +39,12 @@ const MENUS: {
 }[] = [
   { name: 'Dashboard', icon: 'LayoutDashboard', url: '/dashboard', permissionKey: 'dashboard.view', sort: 1 },
   { name: 'Mahasiswa', icon: 'GraduationCap', url: '/mahasiswa', permissionKey: 'mahasiswa.view', sort: 2 },
+  { name: 'Sebaran UT Daerah', icon: 'MapPin', url: '/sebaran-daerah', permissionKey: 'mahasiswa.view', sort: 3 },
   {
     name: 'Akademik',
     icon: 'BookOpen',
     permissionKey: 'akademik.view',
-    sort: 3,
+    sort: 4,
     children: [
       { name: 'Jadwal dan Agenda Akademik', icon: 'Calendar', url: '/akademik/jadwal', permissionKey: 'akademik.view', sort: 1 },
       { name: 'Kebutuhan Kelas & Tutor', icon: 'LayoutGrid', url: '/akademik/kelas', permissionKey: 'akademik.view', sort: 2 },

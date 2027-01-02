@@ -226,6 +226,27 @@ model PortalMahasiswa {
   @@map("portal_mahasiswa")
 }
 
+model SebaranUtDaerah {
+  id              String   @id @default(cuid())
+  masa            String   @default("20261")
+  kodeUpbjj       String
+  namaUpbjj       String
+  prodiCode       String
+  prodiName       String
+  aktifCount      Int      @default(0)
+  nonAktifCount   Int      @default(0)
+  belumRegCount   Int      @default(0)
+  belumBayarCount Int      @default(0)
+  totalCount      Int      @default(0)
+  syncedAt        DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([masa, kodeUpbjj, prodiCode])
+  @@index([masa, kodeUpbjj])
+  @@index([masa, prodiCode])
+  @@map("sebaran_ut_daerah")
+}
+
 model StudentAuthToken {
   id        String    @id @default(cuid())
   nim       String
