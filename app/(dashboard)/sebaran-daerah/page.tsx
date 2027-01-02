@@ -203,12 +203,12 @@ export default function SebaranDaerahPage() {
       />
 
       {/* Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="bg-white rounded-2xl border border-slate-200/90 px-4 py-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
           <select
             value={masa}
             onChange={(e) => setMasa(e.target.value)}
-            className="px-3 py-2 text-xs font-bold text-[#002B49] bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+            className="h-9 px-3 text-xs font-bold text-[#002B49] bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 shrink-0"
           >
             {MASA_OPTIONS.map((m) => (
               <option key={m.value} value={m.value}>{m.label}</option>
@@ -221,7 +221,7 @@ export default function SebaranDaerahPage() {
               setFakultas(e.target.value)
               setProdi('ALL')
             }}
-            className="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+            className="h-9 px-3 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 max-w-[200px] truncate"
           >
             <option value="ALL">Semua Fakultas UT</option>
             {fakultasList.map((f) => (
@@ -232,7 +232,7 @@ export default function SebaranDaerahPage() {
           <select
             value={prodi}
             onChange={(e) => setProdi(e.target.value)}
-            className="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 max-w-[260px]"
+            className="h-9 px-3 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 max-w-[210px] truncate"
           >
             <option value="ALL">Semua Program Studi</option>
             {prodiList.map((p) => (
@@ -241,9 +241,9 @@ export default function SebaranDaerahPage() {
           </select>
 
           {lastSyncedAt && (
-            <span className="text-xs text-slate-500">
-              Pembaruan terakhir:{' '}
-              <strong className="text-slate-700">
+            <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 whitespace-nowrap">
+              <span>Pembaruan:</span>
+              <strong className="text-slate-700 font-semibold">
                 {new Date(lastSyncedAt).toLocaleString('id-ID', {
                   day: 'numeric',
                   month: 'short',
@@ -256,7 +256,7 @@ export default function SebaranDaerahPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
           {isSuperAdmin && (
             <button
               type="button"
@@ -265,7 +265,7 @@ export default function SebaranDaerahPage() {
                 setSyncProgress(null)
                 setSyncModalOpen(true)
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold shadow-sm transition"
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-[#002B49] hover:bg-[#003B64] text-white text-xs font-semibold shadow-sm whitespace-nowrap transition"
             >
               <RefreshCw className="w-3.5 h-3.5 text-amber-300" />
               <span>Perbarui Data Peta</span>
@@ -273,7 +273,7 @@ export default function SebaranDaerahPage() {
           )}
           <a
             href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&fakultas=${encodeURIComponent(fakultas)}&prodi=${encodeURIComponent(prodi)}`}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition"
+            className="h-9 inline-flex items-center gap-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm whitespace-nowrap transition"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Unduh Excel</span>
