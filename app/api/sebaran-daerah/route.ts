@@ -25,19 +25,21 @@ export async function GET(req: NextRequest) {
     >()
 
     for (const r of allMasaRows) {
-      const fEntry = fakultasMap.get(r.fakultasCode) || {
-        code: r.fakultasCode,
-        name: r.fakultasName,
+      const fCode = r.fakultasCode || 'UT'
+      const fName = r.fakultasName || 'Universitas Terbuka'
+      const fEntry = fakultasMap.get(fCode) || {
+        code: fCode,
+        name: fName,
         totalCount: 0,
       }
       fEntry.totalCount += r.totalCount
-      fakultasMap.set(r.fakultasCode, fEntry)
+      fakultasMap.set(fCode, fEntry)
 
-      if (fakultas === 'ALL' || r.fakultasCode.toUpperCase() === fakultas) {
+      if (fakultas === 'ALL' || fCode.toUpperCase() === fakultas) {
         const pEntry = prodiOptionMap.get(r.prodiCode) || {
           code: r.prodiCode,
           name: r.prodiName,
-          fakultasCode: r.fakultasCode,
+          fakultasCode: fCode,
           totalCount: 0,
         }
         pEntry.totalCount += r.totalCount
@@ -46,7 +48,8 @@ export async function GET(req: NextRequest) {
     }
 
     const rows = allMasaRows.filter((r) => {
-      if (fakultas !== 'ALL' && r.fakultasCode.toUpperCase() !== fakultas) return false
+      const fCode = (r.fakultasCode || 'UT').toUpperCase()
+      if (fakultas !== 'ALL' && fCode !== fakultas) return false
       if (prodi !== 'ALL' && r.prodiCode.toUpperCase() !== prodi) return false
       return true
     })
