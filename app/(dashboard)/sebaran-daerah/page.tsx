@@ -454,7 +454,7 @@ export default function SebaranDaerahPage() {
 
             {syncing && (
               <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium">
-                Proses kompresi dan penyimpanan sedang berjalan. Jendela ini dikunci sementara agar pembaruan tidak terputus.
+                Pembaruan data sedang berlangsung. Mohon tunggu hingga proses selesai sebelum menutup tampilan ini.
               </div>
             )}
 

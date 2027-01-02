@@ -70,8 +70,8 @@ async function flushBucketsToDb(masa: string, buckets: Map<string, AggBucket>, n
   const rows = Array.from(buckets.values())
   if (rows.length === 0) return
 
-  // Batch upsert ringkas langsung ke tabel sebaran_ut_daerah (data terkompresi per UPBJJ & Prodi)
-  const chunkSize = 150
+  // Batch upsert ringkas ke tabel sebaran_ut_daerah (hanya ~400-1500 baris agregasi)
+  const chunkSize = 400
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize)
     const values: any[] = []
@@ -221,7 +221,9 @@ export async function POST(req: NextRequest) {
         let detectedTotalPages: number | null = null
         let totalProcessed = 0
 
-        // Phase 1: Tarik Data Pribadi, langsung kompres per UT Daerah & Prodi, lalu simpan langsung per batch ke DB
+        // Phase 1: Tarik Data Pribadi seluruh fakultas & rangkum langsung di memori (~1.500 baris agregasi, < 1 MB)
+        const aggBuckets = new Map<string, AggBucket>()
+
         for (let start = 1; start <= maxPages; start += concurrency) {
           const effectiveMax: number = detectedTotalPages
             ? Math.min(maxPages, detectedTotalPages)
@@ -239,8 +241,8 @@ export async function POST(req: NextRequest) {
             type: 'progress',
             percentage: pct,
             statusText: detectedTotalPages
-              ? `Mengompresi & menyimpan data mahasiswa (hal. ${pages[0]}–${pages[pages.length - 1]} dari ${detectedTotalPages})...`
-              : `Mengompresi & menyimpan data mahasiswa (hal. ${pages[0]}–${pages[pages.length - 1]})...`,
+              ? `Mengambil data mahasiswa seluruh fakultas (hal. ${pages[0]}–${pages[pages.length - 1]} dari ${detectedTotalPages})...`
+              : `Mengambil data mahasiswa seluruh fakultas (hal. ${pages[0]}–${pages[pages.length - 1]})...`,
           })
 
           const results: PageFetchResult[] = await Promise.all(
@@ -279,7 +281,6 @@ export async function POST(req: NextRequest) {
           const flat: any[] = results.flatMap((r: PageFetchResult) => r.items)
           if (flat.length === 0) break
 
-          const batchBuckets = new Map<string, AggBucket>()
           for (const item of flat) {
             const rawProdiCode = String(
               item.info_ut?.program_studi?.kode_program_studi || ''
@@ -312,7 +313,7 @@ export async function POST(req: NextRequest) {
               .trim()
               .toLowerCase()
             const b = getOrCreateBucket(
-              batchBuckets,
+              aggBuckets,
               fakultasCode,
               fakultasName,
               kodeUpbjj,
@@ -331,15 +332,13 @@ export async function POST(req: NextRequest) {
           }
 
           totalProcessed += flat.length
-          await flushBucketsToDb(masa, batchBuckets, new Date())
-          batchBuckets.clear()
 
           if (flat.length < pages.length * limitPerPage) {
             break
           }
         }
 
-        // Phase 2: Tarik Data Billing Masa & langsung simpan agregasi Belum Bayar Registrasi per batch
+        // Phase 2: Tarik Data Billing Masa & rangkum tagihan Belum Bayar Registrasi
         const billBaseUrl =
           billConfig?.targetUrl || 'https://api-srs.ut.ac.id/api-srs-mahasiswa/v1/data-billing'
         const maxBillPages = isFullSync ? 500 : Math.min(maxPages, 200)
@@ -357,12 +356,12 @@ export async function POST(req: NextRequest) {
             (_, i) => start + i
           )
           const denom: number = detectedBillPages || 60
-          const pct = 58 + Math.min(38, Math.round((start / denom) * 38))
+          const pct = 58 + Math.min(34, Math.round((start / denom) * 34))
 
           send({
             type: 'progress',
             percentage: pct,
-            statusText: `Mengompresi tagihan registrasi masa ${masa} (hal. ${pages[0]}–${pages[pages.length - 1]})...`,
+            statusText: `Memeriksa tagihan registrasi masa ${masa} (hal. ${pages[0]}–${pages[pages.length - 1]})...`,
           })
 
           const results: PageFetchResult[] = await Promise.all(
@@ -402,7 +401,6 @@ export async function POST(req: NextRequest) {
           const flat: any[] = results.flatMap((r: PageFetchResult) => r.items)
           if (flat.length === 0) break
 
-          const batchBuckets = new Map<string, AggBucket>()
           for (const bill of flat) {
             const kodeStatusBayar = String(bill.status_pembayaran?.kode_status_terbayar ?? '')
             const kodeStatusBilling = String(
@@ -432,7 +430,7 @@ export async function POST(req: NextRequest) {
             const prodiName = pInfo?.name || rawName || 'Program Studi Lainnya'
 
             const b = getOrCreateBucket(
-              batchBuckets,
+              aggBuckets,
               fk.fakultasCode,
               fk.fakultasName,
               kodeUpbjj,
@@ -443,18 +441,26 @@ export async function POST(req: NextRequest) {
             b.belumBayarCount += 1
           }
 
-          await flushBucketsToDb(masa, batchBuckets, new Date())
-          batchBuckets.clear()
-
           if (flat.length < pages.length * limitPerPage) {
             break
           }
         }
 
         send({
+          type: 'progress',
+          percentage: 95,
+          statusText: 'Menyimpan rekapitulasi sebaran UT Daerah...',
+        })
+
+        // Simpan satu kali di akhir (hanya beberapa query ringkas agar connection pool tidak penuh)
+        await prisma.$executeRawUnsafe(`DELETE FROM "sebaran_ut_daerah" WHERE "masa" = $1`, masa)
+        await flushBucketsToDb(masa, aggBuckets, new Date())
+        aggBuckets.clear()
+
+        send({
           type: 'complete',
           percentage: 100,
-          message: `Pembaruan peta sebaran masa ${masa} selesai (${totalProcessed.toLocaleString('id-ID')} data mahasiswa dikompresi & disimpan langsung ke database).`,
+          message: `Pembaruan peta sebaran masa ${masa} selesai (${totalProcessed.toLocaleString('id-ID')} data mahasiswa telah dirangkum).`,
         })
       } catch (err: any) {
         send({
