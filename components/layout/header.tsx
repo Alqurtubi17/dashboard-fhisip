@@ -53,7 +53,7 @@ export default function Header({
           <p className="text-sm font-semibold text-slate-800">
             Selamat datang, <span className="text-ut-navy font-bold">{user.name}</span>
           </p>
-          <p className="text-[11px] text-slate-500 hidden sm:block">Panel Administrasi Akademik & Layanan Data</p>
+          <p className="text-[11px] text-slate-500 hidden sm:block">Layanan Terpadu Akademik, Kemahasiswaan &amp; Sumber Daya</p>
         </div>
       </div>
 
