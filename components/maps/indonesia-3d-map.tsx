@@ -107,7 +107,7 @@ export function Indonesia3DMap({
     y: number
   } | null>(null)
   const [labels, setLabels] = useState<
-    Array<{ kode: string; nama: string; x: number; y: number; active: boolean }>
+    Array<{ kode: string; nama: string; totalCount: number; x: number; y: number; active: boolean }>
   >([])
 
   const onSelectPointRef = useRef(onSelectPoint)
@@ -320,6 +320,13 @@ export function Indonesia3DMap({
     shadowPlane.position.y = -0.04
     shadowPlane.receiveShadow = true
     scene.add(shadowPlane)
+
+    // Subtle dark ocean grid
+    const oceanGrid = new THREE.GridHelper(120, 48, '#284566', '#16283f')
+    oceanGrid.position.y = -0.03
+    ;(oceanGrid.material as THREE.Material).transparent = true
+    ;(oceanGrid.material as THREE.Material).opacity = 0.22
+    scene.add(oceanGrid)
 
     // Subtle floating light dust particles
     const dustCount = reducedMotion ? 60 : 160
@@ -721,22 +728,29 @@ export function Indonesia3DMap({
           .sort((a, b) => b.point.totalCount - a.point.totalCount)
           .slice(0, activeReg ? 12 : 7)
 
-        const placed: Array<{ kode: string; nama: string; x: number; y: number; active: boolean }> = []
+        const placed: Array<{
+          kode: string
+          nama: string
+          totalCount: number
+          x: number
+          y: number
+          active: boolean
+        }> = []
         const worldPos = new THREE.Vector3()
         for (const c of candidates) {
           c.wrapper.getWorldPosition(worldPos)
-          worldPos.y += 0.55
+          worldPos.y += 0.58
           worldPos.project(camera)
           if (worldPos.z > 1) continue
           const sx = (worldPos.x * 0.5 + 0.5) * w
           const sy = (-worldPos.y * 0.5 + 0.5) * h
           if (sx < 40 || sx > w - 40 || sy < 40 || sy > h - 50) continue
-          // Avoid overlapping labels
-          const overlaps = placed.some((p) => Math.abs(p.x - sx) < 88 && Math.abs(p.y - sy) < 24)
+          const overlaps = placed.some((p) => Math.abs(p.x - sx) < 95 && Math.abs(p.y - sy) < 34)
           if (!overlaps) {
             placed.push({
               kode: c.kodeUpbjj,
               nama: c.point.namaUpbjj,
+              totalCount: c.point.totalCount,
               x: sx,
               y: sy,
               active: selectedKodeRef.current === c.kodeUpbjj,
@@ -982,19 +996,24 @@ export function Indonesia3DMap({
         }}
       />
 
-      {/* Non-overlapping UT Daerah Floating Labels */}
+      {/* Non-overlapping UT Daerah Floating Labels (Nama + Jumlah) */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {labels.map((lbl) => (
           <div
             key={lbl.kode}
-            style={{ left: lbl.x, top: lbl.y }}
-            className={`absolute -translate-x-1/2 -translate-y-full px-2 py-0.5 rounded text-[11px] font-medium tracking-wide whitespace-nowrap transition-opacity duration-200 ${
-              lbl.active
-                ? 'bg-[#1b2e46]/90 text-[#f5e6c4] border border-[#d8be7d]/50'
-                : 'bg-[#0b1829]/70 text-[#e9e3d5]/90 border border-white/10'
+            style={{
+              left: lbl.x,
+              top: lbl.y,
+              textShadow: '0 1px 6px rgba(4, 10, 20, 0.95)',
+            }}
+            className={`absolute -translate-x-1/2 -translate-y-full text-center whitespace-nowrap transition-opacity duration-200 ${
+              lbl.active ? 'text-[#f5e6c4]' : 'text-[#f1ece1]'
             }`}
           >
-            {lbl.nama}
+            <div className="text-[11px] font-semibold leading-tight">{lbl.nama}</div>
+            <div className="text-[10px] text-slate-300 tabular-nums leading-tight">
+              {lbl.totalCount.toLocaleString('id-ID')}
+            </div>
           </div>
         ))}
       </div>

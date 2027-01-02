@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { Download, Search, X } from 'lucide-react'
 import {
   Indonesia3DMap,
   type MapMetricKey,
@@ -376,6 +376,16 @@ export default function StandalonePetaSebaranPage() {
                     ))}
                 </div>
               </div>
+
+              <div className="pt-2 border-t border-white/10">
+                <a
+                  href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&upbjj=${encodeURIComponent(selectedPoint.kodeUpbjj)}`}
+                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/12 text-xs font-medium text-[#e7decb] active:scale-[0.99] transition"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#d8be7d]" />
+                  <span>Unduh Rincian UT Daerah (Excel)</span>
+                </a>
+              </div>
             </div>
           ) : (
             /* Ringkasan Keseluruhan / Wilayah */
@@ -401,39 +411,51 @@ export default function StandalonePetaSebaranPage() {
                 style={{ transitionDelay: '120ms' }}
               >
                 <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="text-[11px] text-slate-300">Aktif</div>
-                  <div className="text-sm font-semibold text-[#7db395] mt-0.5 tabular-nums">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-[#6ea388]" />
+                    <span>Aktif</span>
+                  </div>
+                  <div className="text-sm font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
                     {formatIdInt(animAktif)}
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    {formatIdPct(summary.aktifCount, summary.totalCount)}
+                    {formatIdPct(summary.aktifCount, summary.totalCount)} dari total
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="text-[11px] text-slate-300">Non-Aktif</div>
-                  <div className="text-sm font-semibold text-[#d8be7d] mt-0.5 tabular-nums">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-[#b56553]" />
+                    <span>Non-Aktif</span>
+                  </div>
+                  <div className="text-sm font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
                     {formatIdInt(animNonAktif)}
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    {formatIdPct(summary.nonAktifCount, summary.totalCount)}
+                    {formatIdPct(summary.nonAktifCount, summary.totalCount)} dari total
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="text-[11px] text-slate-300">Belum Registrasi</div>
-                  <div className="text-sm font-semibold text-slate-200 mt-0.5 tabular-nums">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-[#d8be7d]" />
+                    <span>Belum Registrasi</span>
+                  </div>
+                  <div className="text-sm font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
                     {formatIdInt(animBelumReg)}
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    {formatIdPct(summary.belumRegCount, summary.totalCount)}
+                    {formatIdPct(summary.belumRegCount, summary.totalCount)} dari total
                   </div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="text-[11px] text-slate-300">Belum Bayar</div>
-                  <div className="text-sm font-semibold text-[#c97a68] mt-0.5 tabular-nums">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-[#9288b8]" />
+                    <span>Belum Bayar</span>
+                  </div>
+                  <div className="text-sm font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
                     {formatIdInt(animBelumBayar)}
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    {formatIdPct(summary.belumBayarCount, summary.totalCount)}
+                    {formatIdPct(summary.belumBayarCount, summary.totalCount)} dari total
                   </div>
                 </div>
               </div>
@@ -628,6 +650,17 @@ export default function StandalonePetaSebaranPage() {
                         )
                       })}
                 </div>
+              </div>
+
+              {/* Unduh Data Lengkap Excel */}
+              <div className="pt-2 border-t border-white/10">
+                <a
+                  href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}`}
+                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/12 text-xs font-medium text-[#e7decb] active:scale-[0.99] transition"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#d8be7d]" />
+                  <span>Unduh Data Lengkap (Excel)</span>
+                </a>
               </div>
             </div>
           )}
