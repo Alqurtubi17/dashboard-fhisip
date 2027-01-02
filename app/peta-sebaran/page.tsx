@@ -1,112 +1,89 @@
 'use client'
 
-import React, { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
-import {
-  MapPin,
-  Download,
-  Users,
-  UserCheck,
-  Clock,
-  CreditCard,
-  Search,
-  X,
-  Globe2,
-  Sun,
-  Moon,
-} from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Search, X } from 'lucide-react'
 import {
   Indonesia3DMap,
   type MapMetricKey,
   type UpbjjMapPoint,
 } from '@/components/maps/indonesia-3d-map'
-import { useDebounce } from '@/hooks/useDebounce'
+import type { UtRegion } from '@/lib/ut-daerah-geo'
 
-const MASA_OPTIONS = [
-  { value: '20261', label: '2026 Ganjil (20261)' },
-  { value: '20252', label: '2025 Genap (20252)' },
-  { value: '20251', label: '2025 Ganjil (20251)' },
+function formatIdInt(n: number): string {
+  return Math.round(n).toLocaleString('id-ID')
+}
+
+function formatIdPct(part: number, total: number): string {
+  if (!total || total <= 0) return '0,0%'
+  return `${((part / total) * 100).toFixed(1).replace('.', ',')}%`
+}
+
+/** Menghitung angka berjalan halus selama ~1,5 detik */
+function useAnimatedNumber(target: number, duration = 1450): number {
+  const [display, setDisplay] = useState(0)
+  const currentRef = useRef(0)
+
+  useEffect(() => {
+    const startVal = currentRef.current
+    const diff = target - startVal
+    if (diff === 0) return
+    const startTime = performance.now()
+    let raf = 0
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration)
+      const ease = 1 - Math.pow(1 - t, 3)
+      const val = startVal + diff * ease
+      currentRef.current = val
+      setDisplay(val)
+      if (t < 1) {
+        raf = requestAnimationFrame(step)
+      } else {
+        currentRef.current = target
+        setDisplay(target)
+      }
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [target, duration])
+
+  return display
+}
+
+const METRIC_OPTIONS: Array<{ key: MapMetricKey; label: string }> = [
+  { key: 'totalCount', label: 'Total' },
+  { key: 'aktifCount', label: 'Aktif' },
+  { key: 'nonAktifCount', label: 'Non-Aktif' },
+  { key: 'belumRegCount', label: 'Belum Registrasi' },
+  { key: 'belumBayarCount', label: 'Belum Bayar' },
 ]
 
 export default function StandalonePetaSebaranPage() {
-  const [mounted, setMounted] = useState(false)
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
-  const [masa, setMasa] = useState('20261')
-  const [fakultas, setFakultas] = useState('ALL')
-  const [prodi, setProdi] = useState('ALL')
+  const [masa] = useState('20261')
   const [metric, setMetric] = useState<MapMetricKey>('totalCount')
+  const [groupMode, setGroupMode] = useState<'daerah' | 'wilayah'>('daerah')
   const [search, setSearch] = useState('')
-  const debouncedSearch = useDebounce(search, 250)
-
-  const [loading, setLoading] = useState(true)
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
-  const [totals, setTotals] = useState({
-    aktifCount: 0,
-    nonAktifCount: 0,
-    belumRegCount: 0,
-    belumBayarCount: 0,
-    totalCount: 0,
-  })
-  const [upbjjList, setUpbjjList] = useState<UpbjjMapPoint[]>([])
-  const [fakultasList, setFakultasList] = useState<Array<{ code: string; name: string }>>([])
-  const [prodiList, setProdiList] = useState<Array<{ code: string; name: string; fakultasCode: string }>>([])
+  const [cardOpen, setCardOpen] = useState(true)
+  const [selectedRegion, setSelectedRegion] = useState<Exclude<UtRegion, 'Luar Negeri'> | null>(null)
   const [selectedPoint, setSelectedPoint] = useState<UpbjjMapPoint | null>(null)
-  const [prodiSearch, setProdiSearch] = useState('')
-  const [prodiFakultasFilter, setProdiFakultasFilter] = useState('ALL')
-  const [prodiSort, setProdiSort] = useState<'totalCount' | 'aktifCount' | 'nonAktifCount' | 'belumBayarCount'>('totalCount')
 
-  useEffect(() => {
-    setMounted(true)
-    try {
-      const saved = localStorage.getItem('peta-sebaran-theme')
-      if (saved === 'light' || saved === 'dark') setTheme(saved)
-    } catch {}
-  }, [])
-
-  const toggleTheme = () => {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark'
-      try {
-        localStorage.setItem('peta-sebaran-theme', next)
-      } catch {}
-      return next
-    })
-  }
-
-  const isLight = theme === 'light'
-
-  // Kunci scroll halaman belakang saat modal terbuka
-  useEffect(() => {
-    if (!selectedPoint) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedPoint(null)
-    }
-    window.addEventListener('keydown', handleEsc)
-    return () => {
-      document.body.style.overflow = prevOverflow
-      window.removeEventListener('keydown', handleEsc)
-    }
-  }, [selectedPoint])
+  const [upbjjList, setUpbjjList] = useState<UpbjjMapPoint[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let active = true
     const load = async () => {
       try {
         setLoading(true)
-        const params = new URLSearchParams({ masa, fakultas, prodi, search: debouncedSearch })
-        const res = await fetch(`/api/sebaran-daerah?${params.toString()}`, { cache: 'no-store' })
+        const res = await fetch(`/api/sebaran-daerah?masa=${encodeURIComponent(masa)}`, {
+          cache: 'no-store',
+        })
         const json = await res.json()
         if (active && json.success && json.data) {
-          setLastSyncedAt(json.data.lastSyncedAt)
-          setTotals(json.data.totals)
-          setUpbjjList(json.data.upbjjList)
-          setFakultasList(json.data.fakultasList || [])
-          setProdiList(json.data.prodiList || [])
+          setUpbjjList(json.data.upbjjList || [])
         }
       } catch (e) {
-        console.error('Failed to load sebaran:', e)
+        console.error('Gagal memuat data sebaran:', e)
       } finally {
         if (active) setLoading(false)
       }
@@ -115,666 +92,547 @@ export default function StandalonePetaSebaranPage() {
     return () => {
       active = false
     }
-  }, [masa, fakultas, prodi, debouncedSearch])
+  }, [masa])
 
-  const metricTabs: Array<{ key: MapMetricKey; label: string; count: number; accent: string; icon: any }> = useMemo(
-    () => [
-      {
-        key: 'totalCount',
-        label: 'Total Mahasiswa',
-        count: totals.totalCount,
-        accent: isLight
-          ? 'text-sky-700 bg-sky-50 border-sky-200'
-          : 'text-sky-400 bg-sky-500/15 border-sky-400/30',
-        icon: Users,
+  // Data sesuai wilayah terpilih (atau seluruh UT Daerah + layanan luar negeri)
+  const scopedPoints = useMemo(() => {
+    if (!selectedRegion) return upbjjList
+    return upbjjList.filter((u) => u.region === selectedRegion)
+  }, [upbjjList, selectedRegion])
+
+  const summary = useMemo(() => {
+    const agg = scopedPoints.reduce(
+      (acc, u) => {
+        acc.aktifCount += u.aktifCount
+        acc.nonAktifCount += u.nonAktifCount
+        acc.belumRegCount += u.belumRegCount
+        acc.belumBayarCount += u.belumBayarCount
+        acc.totalCount += u.totalCount
+        return acc
       },
-      {
-        key: 'aktifCount',
-        label: 'Aktif',
-        count: totals.aktifCount,
-        accent: isLight
-          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-          : 'text-emerald-400 bg-emerald-500/15 border-emerald-400/30',
-        icon: UserCheck,
-      },
-      {
-        key: 'nonAktifCount',
-        label: 'Non-Aktif',
-        count: totals.nonAktifCount,
-        accent: isLight
-          ? 'text-amber-700 bg-amber-50 border-amber-200'
-          : 'text-amber-400 bg-amber-500/15 border-amber-400/30',
-        icon: Clock,
-      },
-      {
-        key: 'belumBayarCount',
-        label: 'Belum Bayar Registrasi',
-        count: totals.belumBayarCount,
-        accent: isLight
-          ? 'text-rose-700 bg-rose-50 border-rose-200'
-          : 'text-rose-400 bg-rose-500/15 border-rose-400/30',
-        icon: CreditCard,
-      },
-    ],
-    [totals, isLight]
+      { aktifCount: 0, nonAktifCount: 0, belumRegCount: 0, belumBayarCount: 0, totalCount: 0 }
+    )
+    const sumFour = agg.aktifCount + agg.nonAktifCount + agg.belumRegCount + agg.belumBayarCount
+    const otherCount = Math.max(0, agg.totalCount - sumFour)
+    return { ...agg, otherCount }
+  }, [scopedPoints])
+
+  const animTotal = useAnimatedNumber(summary.totalCount)
+  const animAktif = useAnimatedNumber(summary.aktifCount)
+  const animNonAktif = useAnimatedNumber(summary.nonAktifCount)
+  const animBelumReg = useAnimatedNumber(summary.belumRegCount)
+  const animBelumBayar = useAnimatedNumber(summary.belumBayarCount)
+  const animOther = useAnimatedNumber(summary.otherCount)
+
+  // Sorotan utama dihitung langsung dari data
+  const highlights = useMemo(() => {
+    if (upbjjList.length === 0) return []
+    const byRegion = new Map<string, number>()
+    for (const u of upbjjList) {
+      byRegion.set(u.region, (byRegion.get(u.region) || 0) + u.totalCount)
+    }
+    const topRegion = Array.from(byRegion.entries()).sort((a, b) => b[1] - a[1])[0]
+    const allTotal = upbjjList.reduce((s, u) => s + u.totalCount, 0)
+    const topDaerah = [...scopedPoints]
+      .filter((u) => u.kodeUpbjj !== '90')
+      .sort((a, b) => b.totalCount - a.totalCount)[0]
+    const highestActive = [...scopedPoints]
+      .filter((u) => u.totalCount >= 500 && u.kodeUpbjj !== '90')
+      .sort((a, b) => b.aktifCount / b.totalCount - a.aktifCount / a.totalCount)[0]
+
+    const items: string[] = []
+    if (!selectedRegion && topRegion && allTotal > 0) {
+      items.push(
+        `Konsentrasi terbesar berada di wilayah ${topRegion[0]} dengan ${formatIdPct(topRegion[1], allTotal)} dari total mahasiswa.`
+      )
+    }
+    if (topDaerah) {
+      items.push(
+        `${topDaerah.namaUpbjj} menjadi UT Daerah terbesar dengan ${formatIdInt(topDaerah.totalCount)} mahasiswa.`
+      )
+    }
+    if (highestActive) {
+      items.push(
+        `Persentase mahasiswa aktif tertinggi tercatat di ${highestActive.namaUpbjj} sebesar ${formatIdPct(highestActive.aktifCount, highestActive.totalCount)}.`
+      )
+    }
+    return items
+  }, [upbjjList, scopedPoints, selectedRegion])
+
+  // Daftar peringkat UT Daerah atau Wilayah
+  const rankedDaerah = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return [...scopedPoints]
+      .filter((u) => (q ? u.namaUpbjj.toLowerCase().includes(q) || u.region.toLowerCase().includes(q) : true))
+      .sort((a, b) => (b[metric] || 0) - (a[metric] || 0))
+  }, [scopedPoints, search, metric])
+
+  const rankedWilayah = useMemo(() => {
+    const map = new Map<
+      string,
+      { region: string; aktifCount: number; nonAktifCount: number; belumRegCount: number; belumBayarCount: number; totalCount: number }
+    >()
+    for (const u of scopedPoints) {
+      const cur = map.get(u.region) || {
+        region: u.region,
+        aktifCount: 0,
+        nonAktifCount: 0,
+        belumRegCount: 0,
+        belumBayarCount: 0,
+        totalCount: 0,
+      }
+      cur.aktifCount += u.aktifCount
+      cur.nonAktifCount += u.nonAktifCount
+      cur.belumRegCount += u.belumRegCount
+      cur.belumBayarCount += u.belumBayarCount
+      cur.totalCount += u.totalCount
+      map.set(u.region, cur)
+    }
+    const q = search.trim().toLowerCase()
+    return Array.from(map.values())
+      .filter((w) => (q ? w.region.toLowerCase().includes(q) : true))
+      .sort((a, b) => (b[metric] || 0) - (a[metric] || 0))
+  }, [scopedPoints, search, metric])
+
+  const maxListVal = useMemo(() => {
+    if (groupMode === 'daerah') {
+      return Math.max(1, ...rankedDaerah.map((d) => d[metric] || 0))
+    }
+    return Math.max(1, ...rankedWilayah.map((w) => w[metric] || 0))
+  }, [groupMode, rankedDaerah, rankedWilayah, metric])
+
+  const handleSelectPoint = (pt: UpbjjMapPoint) => {
+    setSelectedPoint(pt)
+    if (pt.region !== 'Luar Negeri') {
+      setSelectedRegion(pt.region as Exclude<UtRegion, 'Luar Negeri'>)
+    }
+    setCardOpen(true)
+  }
+
+  const handleSelectRegion = (reg: Exclude<UtRegion, 'Luar Negeri'> | null) => {
+    setSelectedRegion(reg)
+    setSelectedPoint(null)
+  }
+
+  const activeMetricIndex = Math.max(
+    0,
+    METRIC_OPTIONS.findIndex((m) => m.key === metric)
   )
 
   return (
-    <div
-      className={`min-h-screen transition-colors duration-300 ${
-        isLight ? 'bg-slate-50 text-slate-900' : 'bg-[#020b18] text-slate-100'
-      }`}
-    >
-      {/* Standalone Top Navbar */}
-      <header
-        className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors duration-300 ${
-          isLight
-            ? 'border-slate-200/90 bg-white/90'
-            : 'border-white/10 bg-[#04142b]/85'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#02142b] flex items-center justify-center shadow-lg shadow-amber-500/20">
-              <Globe2 className="w-5 h-5" />
-            </div>
-            <div>
-              <h1
-                className={`text-sm sm:text-base font-extrabold tracking-tight ${
-                  isLight ? 'text-[#002B49]' : 'text-white'
-                }`}
-              >
-                Peta Sebaran Mahasiswa UT Daerah
-              </h1>
-              <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                Pemetaan Nasional Status Aktif, Non-Aktif & Tagihan Registrasi
-                {lastSyncedAt && (
-                  <span>
-                    {' '}(Diperbarui{' '}
-                    {new Date(lastSyncedAt).toLocaleDateString('id-ID', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                    )
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={masa}
-              onChange={(e) => setMasa(e.target.value)}
-              className={`px-3 py-2 text-xs font-bold rounded-xl border focus:outline-none transition-colors ${
-                isLight
-                  ? 'text-[#002B49] bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#002B49]/20'
-                  : 'text-white bg-white/10 border-white/15 focus:ring-2 focus:ring-amber-400/40'
-              }`}
-            >
-              {MASA_OPTIONS.map((m) => (
-                <option
-                  key={m.value}
-                  value={m.value}
-                  className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}
-                >
-                  {m.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={fakultas}
-              onChange={(e) => {
-                setFakultas(e.target.value)
-                setProdi('ALL')
-              }}
-              className={`px-3 py-2 text-xs font-semibold rounded-xl border focus:outline-none transition-colors ${
-                isLight
-                  ? 'text-slate-700 bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#002B49]/20'
-                  : 'text-slate-200 bg-white/10 border-white/15 focus:ring-2 focus:ring-amber-400/40'
-              }`}
-            >
-              <option value="ALL" className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}>
-                Semua Fakultas UT
-              </option>
-              {fakultasList.map((f) => (
-                <option
-                  key={f.code}
-                  value={f.code}
-                  className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}
-                >
-                  {f.code} — {f.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={prodi}
-              onChange={(e) => setProdi(e.target.value)}
-              className={`px-3 py-2 text-xs font-semibold rounded-xl border focus:outline-none max-w-[220px] transition-colors ${
-                isLight
-                  ? 'text-slate-700 bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#002B49]/20'
-                  : 'text-slate-200 bg-white/10 border-white/15 focus:ring-2 focus:ring-amber-400/40'
-              }`}
-            >
-              <option value="ALL" className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}>
-                Semua Program Studi
-              </option>
-              {prodiList.map((p) => (
-                <option
-                  key={p.code}
-                  value={p.code}
-                  className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}
-                >
-                  {p.name}
-                </option>
-              ))}
-            </select>
-
-            <a
-              href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&fakultas=${encodeURIComponent(fakultas)}&prodi=${encodeURIComponent(prodi)}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Unduh Excel</span>
-            </a>
-
-            {/* Animated Pill Theme Switch (Sun / Moon) */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={!isLight}
-              aria-label={isLight ? 'Aktifkan mode gelap' : 'Aktifkan mode terang'}
-              onClick={toggleTheme}
-              className={`relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border p-1 transition-colors duration-300 focus:outline-none ${
-                isLight
-                  ? 'bg-amber-100/90 border-amber-300/80'
-                  : 'bg-slate-800 border-white/15'
-              }`}
-            >
-              {/* Background static icons */}
-              <Sun
-                className={`w-3.5 h-3.5 ml-1 transition-opacity duration-300 ${
-                  isLight ? 'opacity-0' : 'opacity-45 text-amber-300'
-                }`}
-              />
-              <Moon
-                className={`w-3.5 h-3.5 ml-auto mr-1 transition-opacity duration-300 ${
-                  isLight ? 'opacity-45 text-slate-500' : 'opacity-0'
-                }`}
-              />
-
-              {/* Sliding Circle Knob */}
-              <span
-                className={`pointer-events-none absolute top-1 left-1 flex h-6 w-6 items-center justify-center rounded-full shadow-md transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                  isLight
-                    ? 'translate-x-0 bg-white text-amber-500 rotate-0'
-                    : 'translate-x-8 bg-[#002B49] text-amber-300 rotate-[360deg]'
-                }`}
-              >
-                {isLight ? (
-                  <Sun className="w-3.5 h-3.5" />
-                ) : (
-                  <Moon className="w-3.5 h-3.5" />
-                )}
-              </span>
-            </button>
-          </div>
-        </div>
+    <div className="relative h-screen w-screen overflow-hidden bg-[#07111e] text-[#f4efe4]">
+      {/* Kepala Halaman Resmi: hanya satu judul persis */}
+      <header className="pointer-events-none absolute top-0 left-0 right-0 z-20 px-5 sm:px-7 pt-5 pb-3">
+        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-[#f7f2e7]">
+          Sebaran Mahasiswa Universitas Terbuka
+        </h1>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* 4 Metric Switcher Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {metricTabs.map((tab) => {
-            const Icon = tab.icon
-            const active = metric === tab.key
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setMetric(tab.key)}
-                className={`p-4 rounded-2xl border text-left transition-all duration-200 ${
-                  isLight
-                    ? active
-                      ? 'bg-white border-[#002B49] ring-2 ring-[#002B49]/15 shadow-sm'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                    : active
-                      ? 'bg-white/12 border-amber-400/60 ring-2 ring-amber-400/20 shadow-lg backdrop-blur-md'
-                      : 'bg-white/5 border-white/10 hover:bg-white/8 backdrop-blur-md'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-[11px] font-bold uppercase tracking-wider ${
-                      isLight ? 'text-slate-500' : 'text-slate-400'
-                    }`}
-                  >
-                    {tab.label}
-                  </span>
-                  <span className={`w-8 h-8 rounded-xl border flex items-center justify-center ${tab.accent}`}>
-                    <Icon className="w-4 h-4" />
-                  </span>
-                </div>
-                <p
-                  className={`text-xl sm:text-2xl font-extrabold mt-1.5 tabular-nums ${
-                    isLight ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
-                  {loading ? '...' : tab.count.toLocaleString('id-ID')}
-                </p>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* 3D Parallax Map */}
+      {/* Peta 3D Seluruh Layar */}
+      <div className="absolute inset-0">
         <Indonesia3DMap
           points={upbjjList}
           metric={metric}
           selectedKode={selectedPoint?.kodeUpbjj || null}
-          onSelectPoint={(pt) => {
-            setProdiFakultasFilter('ALL')
-            setProdiSearch('')
-            setSelectedPoint(pt)
-          }}
+          selectedRegion={selectedRegion}
+          cardOpen={cardOpen}
+          fullViewport
+          onSelectPoint={handleSelectPoint}
+          onSelectRegion={handleSelectRegion}
         />
+      </div>
 
-        {/* Rekapitulasi per UT Daerah */}
-        <div
-          className={`rounded-2xl border overflow-hidden transition-colors duration-300 ${
-            isLight
-              ? 'border-slate-200/90 bg-white shadow-2xs'
-              : 'border-white/10 bg-white/5 backdrop-blur-md'
-          }`}
-        >
-          <div
-            className={`p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-              isLight ? 'border-slate-100' : 'border-white/10'
-            }`}
+      {/* Penanda kecil "Ringkasan" di tepi kanan saat kartu ditutup */}
+      <button
+        type="button"
+        onClick={() => setCardOpen(true)}
+        className={`fixed z-30 right-0 top-1/2 -translate-y-1/2 px-3 py-3 rounded-l-lg bg-[#0d1c2f]/92 border border-r-0 border-[#d8be7d]/35 text-xs font-medium text-[#f4efe4] tracking-wide transition-all duration-300 ease-out active:scale-95 hover:bg-[#142944] ${
+          cardOpen
+            ? 'translate-x-full opacity-0 pointer-events-none'
+            : 'translate-x-0 opacity-100'
+        }`}
+        style={{ writingMode: 'vertical-rl' }}
+      >
+        Ringkasan
+      </button>
+
+      {/* Kartu Ringkasan Melayang (Sisi kanan di komputer, lembar bawah di telepon genggam) */}
+      <aside
+        className={`fixed z-30 bg-[#0b1829]/92 backdrop-blur-md border border-white/12 text-[#f4efe4] flex flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]
+          bottom-0 left-0 right-0 max-h-[68vh] rounded-t-2xl
+          md:top-16 md:bottom-4 md:left-auto md:right-4 md:w-[390px] md:max-h-none md:rounded-xl
+          ${
+            cardOpen
+              ? 'translate-y-0 md:translate-y-0 md:translate-x-0 opacity-100'
+              : 'translate-y-full md:translate-y-0 md:translate-x-[110%] opacity-0 pointer-events-none'
+          }
+        `}
+      >
+        {/* Kepala Kartu dengan tanda silang tetap di pojok kanan atas */}
+        <div className="shrink-0 px-5 pt-4 pb-3 border-b border-white/10 flex items-start justify-between gap-3 bg-[#0b1829]/95">
+          <div>
+            <h2 className="text-base font-semibold text-[#f7f2e7]">
+              {selectedPoint
+                ? `UT Daerah ${selectedPoint.namaUpbjj}`
+                : selectedRegion
+                  ? `Wilayah ${selectedRegion}`
+                  : 'Seluruh UT Daerah'}
+            </h2>
+            <p className="text-xs text-slate-300 mt-0.5">
+              {selectedPoint
+                ? 'Rincian sebaran mahasiswa dan status registrasi'
+                : 'Mencakup seluruh UT Daerah dan layanan luar negeri'}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Tutup ringkasan"
+            onClick={() => setCardOpen(false)}
+            className="shrink-0 p-1.5 rounded-lg border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition"
           >
-            <div>
-              <h2 className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                Rekapitulasi per UT Daerah
-              </h2>
-              <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                Klik baris untuk melihat rincian program studi
-              </p>
-            </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama UT Daerah..."
-                className={`w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none transition-colors ${
-                  isLight
-                    ? 'text-slate-900 placeholder-slate-400 bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#002B49]/20'
-                    : 'text-white placeholder-slate-400 bg-white/10 border-white/15 focus:ring-2 focus:ring-amber-400/30'
-                }`}
-              />
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[740px]">
-              <thead
-                className={`font-bold uppercase tracking-wider border-b ${
-                  isLight
-                    ? 'bg-slate-50 text-slate-600 border-slate-200'
-                    : 'bg-white/5 text-slate-300 border-white/10'
-                }`}
-              >
-                <tr>
-                  <th className="px-4 py-3">UT Daerah</th>
-                  <th className="px-4 py-3">Wilayah</th>
-                  <th className="px-4 py-3 text-right">Aktif</th>
-                  <th className="px-4 py-3 text-right">Non-Aktif</th>
-                  <th className="px-4 py-3 text-right">Belum Reg.</th>
-                  <th className="px-4 py-3 text-right">Belum Bayar</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody className={`divide-y ${isLight ? 'divide-slate-100' : 'divide-white/10'}`}>
-                {upbjjList.map((u) => {
-                  const isSel = selectedPoint?.kodeUpbjj === u.kodeUpbjj
-                  return (
-                    <tr
-                      key={u.kodeUpbjj}
-                      onClick={() => {
-                        setProdiFakultasFilter('ALL')
-                        setProdiSearch('')
-                        setSelectedPoint(u)
-                      }}
-                      className={`cursor-pointer transition ${
-                        isLight
-                          ? isSel
-                            ? 'bg-amber-50/70'
-                            : 'hover:bg-slate-50'
-                          : isSel
-                            ? 'bg-amber-400/15'
-                            : 'hover:bg-white/5'
-                      }`}
-                    >
-                      <td className={`px-4 py-3 font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                        {u.namaUpbjj}
-                      </td>
-                      <td className={`px-4 py-3 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                        {u.region}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-semibold tabular-nums ${
-                          isLight ? 'text-emerald-700' : 'text-emerald-400'
-                        }`}
-                      >
-                        {u.aktifCount.toLocaleString('id-ID')}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-semibold tabular-nums ${
-                          isLight ? 'text-amber-700' : 'text-amber-400'
-                        }`}
-                      >
-                        {u.nonAktifCount.toLocaleString('id-ID')}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right tabular-nums ${
-                          isLight ? 'text-slate-600' : 'text-slate-300'
-                        }`}
-                      >
-                        {u.belumRegCount.toLocaleString('id-ID')}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-bold tabular-nums ${
-                          isLight ? 'text-rose-700' : 'text-rose-400'
-                        }`}
-                      >
-                        {u.belumBayarCount.toLocaleString('id-ID')}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-bold tabular-nums ${
-                          isLight ? 'text-slate-900' : 'text-white'
-                        }`}
-                      >
-                        {u.totalCount.toLocaleString('id-ID')}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      </main>
 
-      {/* Pop-Up Modal Detail UT Daerah */}
-      {mounted && selectedPoint && createPortal(
-        (() => {
-          const availableFaks = Array.from(
-            new Set(selectedPoint.prodiBreakdown.map((pb) => pb.fakultasCode || 'UT'))
-          )
-          const filteredProdi = [...selectedPoint.prodiBreakdown]
-            .filter((pb) => {
-              if (prodiFakultasFilter !== 'ALL' && (pb.fakultasCode || 'UT') !== prodiFakultasFilter) {
-                return false
-              }
-              if (!prodiSearch.trim()) return true
-              const q = prodiSearch.toLowerCase()
-              return (
-                pb.prodiName.toLowerCase().includes(q) ||
-                pb.prodiCode.toLowerCase().includes(q)
-              )
-            })
-            .sort((a, b) => (b[prodiSort] || 0) - (a[prodiSort] || 0))
-
-          const top5Prodi = filteredProdi.slice(0, 5)
-          const restProdi = filteredProdi.slice(5)
-          const maxBarVal = Math.max(
-            1,
-            ...top5Prodi.map((pb) => Math.max(pb.totalCount, pb.aktifCount + pb.nonAktifCount + pb.belumBayarCount))
-          )
-
-          return (
-            <div
-              className="fixed inset-0 z-[115] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-[fadeIn_0.18s_ease-out]"
-              onClick={() => setSelectedPoint(null)}
-            >
-              <style>{`
-                @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-                @keyframes popIn { from { opacity: 0; transform: scale(0.94) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-              `}</style>
-              <div
-                className="bg-white text-slate-900 w-full max-w-4xl max-h-[88vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-[popIn_0.22s_cubic-bezier(0.16,1,0.3,1)]"
-                onClick={(e) => e.stopPropagation()}
+        {/* Isi Kartu dapat digulir */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {selectedPoint ? (
+            /* Rincian UT Daerah terpilih */
+            <div className="space-y-4 animate-[fadeSlide_0.35s_ease-out]">
+              <button
+                type="button"
+                onClick={() => setSelectedPoint(null)}
+                className="text-xs text-[#d8be7d] hover:underline active:scale-95 transition inline-block"
               >
-                {/* Modal Header */}
-                <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#002B49] text-amber-300 flex items-center justify-center shrink-0">
-                      <MapPin className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900">
-                        UT Daerah {selectedPoint.namaUpbjj}
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        Rincian Sebaran Mahasiswa per Program Studi
-                      </p>
-                    </div>
+                Kembali ke ringkasan {selectedRegion ? `wilayah ${selectedRegion}` : 'seluruh UT Daerah'}
+              </button>
+
+              <div className="p-3.5 rounded-lg bg-white/[0.04] border border-white/10">
+                <div className="text-xs text-slate-300">Total Mahasiswa</div>
+                <div className="text-2xl font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
+                  {formatIdInt(selectedPoint.totalCount)}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <div className="text-[11px] text-slate-300">Aktif</div>
+                  <div className="text-sm font-semibold text-[#7db395] mt-0.5 tabular-nums">
+                    {formatIdInt(selectedPoint.aktifCount)}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&fakultas=${encodeURIComponent(prodiFakultasFilter)}&prodi=${encodeURIComponent(prodi)}&upbjj=${encodeURIComponent(selectedPoint.kodeUpbjj)}`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Unduh Excel</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPoint(null)}
-                      className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 transition"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                  <div className="text-[10px] text-slate-400">
+                    {formatIdPct(selectedPoint.aktifCount, selectedPoint.totalCount)}
                   </div>
                 </div>
-
-                {/* Summary Strip */}
-                <div className="px-6 py-3 bg-slate-50/80 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
-                  <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase text-slate-400">Total</span>
-                    <span className="text-sm font-extrabold text-slate-900">{selectedPoint.totalCount.toLocaleString('id-ID')}</span>
+                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <div className="text-[11px] text-slate-300">Non-Aktif</div>
+                  <div className="text-sm font-semibold text-[#d8be7d] mt-0.5 tabular-nums">
+                    {formatIdInt(selectedPoint.nonAktifCount)}
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase text-emerald-600">Aktif</span>
-                    <span className="text-sm font-extrabold text-emerald-700">{selectedPoint.aktifCount.toLocaleString('id-ID')}</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-amber-200/80 flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase text-amber-600">Non-Aktif</span>
-                    <span className="text-sm font-extrabold text-amber-700">{selectedPoint.nonAktifCount.toLocaleString('id-ID')}</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-rose-200/80 flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase text-rose-600">Belum Bayar</span>
-                    <span className="text-sm font-extrabold text-rose-700">{selectedPoint.belumBayarCount.toLocaleString('id-ID')}</span>
+                  <div className="text-[10px] text-slate-400">
+                    {formatIdPct(selectedPoint.nonAktifCount, selectedPoint.totalCount)}
                   </div>
                 </div>
-
-                {/* Controls */}
-                <div className="px-6 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-                  <div className="flex flex-wrap items-center gap-2 flex-1">
-                    <div className="relative min-w-[200px] flex-1 max-w-xs">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={prodiSearch}
-                        onChange={(e) => setProdiSearch(e.target.value)}
-                        placeholder="Cari program studi..."
-                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
-                      />
-                    </div>
-                    <select
-                      value={prodiSort}
-                      onChange={(e) => setProdiSort(e.target.value as any)}
-                      className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none"
-                    >
-                      <option value="totalCount">Urutkan: Terbanyak</option>
-                      <option value="aktifCount">Urutkan: Aktif</option>
-                      <option value="nonAktifCount">Urutkan: Non-Aktif</option>
-                      <option value="belumBayarCount">Urutkan: Belum Bayar</option>
-                    </select>
+                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <div className="text-[11px] text-slate-300">Belum Registrasi</div>
+                  <div className="text-sm font-semibold text-slate-200 mt-0.5 tabular-nums">
+                    {formatIdInt(selectedPoint.belumRegCount)}
                   </div>
+                  <div className="text-[10px] text-slate-400">
+                    {formatIdPct(selectedPoint.belumRegCount, selectedPoint.totalCount)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <div className="text-[11px] text-slate-300">Belum Bayar</div>
+                  <div className="text-sm font-semibold text-[#c97a68] mt-0.5 tabular-nums">
+                    {formatIdInt(selectedPoint.belumBayarCount)}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {formatIdPct(selectedPoint.belumBayarCount, selectedPoint.totalCount)}
+                  </div>
+                </div>
+              </div>
 
-                  {availableFaks.length > 1 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setProdiFakultasFilter('ALL')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                          prodiFakultasFilter === 'ALL'
-                            ? 'bg-[#002B49] text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-[#e7decb]">Rincian Program Studi</div>
+                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                  {[...selectedPoint.prodiBreakdown]
+                    .sort((a, b) => b.totalCount - a.totalCount)
+                    .map((pb) => (
+                      <div
+                        key={`${pb.prodiCode}-${pb.fakultasCode || ''}`}
+                        className="p-2.5 rounded-lg bg-white/[0.03] border border-white/8 text-xs flex items-center justify-between gap-2"
                       >
-                        Semua Fakultas
-                      </button>
-                      {availableFaks.map((fk) => (
-                        <button
-                          key={fk}
-                          type="button"
-                          onClick={() => setProdiFakultasFilter(fk)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                            prodiFakultasFilter === fk
-                              ? 'bg-[#002B49] text-white'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                          }`}
-                        >
-                          {fk}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Scrollable Body: Top 5 Grafik + Sisanya di Tabel */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                  {filteredProdi.length > 0 ? (
-                    <>
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                            Grafik 5 Program Studi Teratas
-                          </h4>
-                          <div className="flex items-center gap-4 text-[11px] text-slate-500 font-medium">
-                            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />Aktif</span>
-                            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-amber-400" />Non-Aktif</span>
-                            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-rose-500" />Belum Bayar</span>
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#f4efe4] truncate">{pb.prodiName}</div>
+                          <div className="text-[10px] text-slate-400">
+                            Aktif {formatIdInt(pb.aktifCount)} · Non-Aktif {formatIdInt(pb.nonAktifCount)}
                           </div>
                         </div>
-
-                        <div className="p-4 rounded-2xl border border-slate-200/90 bg-slate-50/50 space-y-3">
-                          {top5Prodi.map((pb, idx) => {
-                            const wAktif = (pb.aktifCount / maxBarVal) * 100
-                            const wNonAktif = (pb.nonAktifCount / maxBarVal) * 100
-                            const wBelumBayar = (pb.belumBayarCount / maxBarVal) * 100
-                            const totalShown = pb.totalCount || pb.belumBayarCount
-
-                            return (
-                              <div key={`${pb.prodiCode}-${pb.fakultasCode || ''}`} className="space-y-1">
-                                <div className="flex items-center justify-between gap-2 text-xs">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <span className="w-5 h-5 rounded-md bg-[#002B49]/10 text-[#002B49] text-[10px] font-bold flex items-center justify-center shrink-0">
-                                      {idx + 1}
-                                    </span>
-                                    {pb.fakultasCode && (
-                                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-semibold text-[10px] shrink-0">
-                                        {pb.fakultasCode}
-                                      </span>
-                                    )}
-                                    <span className="font-semibold text-slate-800 truncate" title={pb.prodiName}>
-                                      {pb.prodiName}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-3 shrink-0 text-[11px] tabular-nums">
-                                    <span className="text-emerald-700 font-semibold">{pb.aktifCount.toLocaleString('id-ID')}</span>
-                                    <span className="text-amber-700 font-semibold">{pb.nonAktifCount.toLocaleString('id-ID')}</span>
-                                    <span className="text-rose-700 font-semibold">{pb.belumBayarCount.toLocaleString('id-ID')}</span>
-                                    <span className="text-slate-900 font-bold w-14 text-right">{totalShown.toLocaleString('id-ID')}</span>
-                                  </div>
-                                </div>
-                                <div className="h-3 w-full rounded-full bg-white border border-slate-200/70 overflow-hidden flex">
-                                  {wAktif > 0 && (
-                                    <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${Math.max(wAktif, 0.5)}%` }} />
-                                  )}
-                                  {wNonAktif > 0 && (
-                                    <div className="h-full bg-amber-400 transition-all duration-300" style={{ width: `${Math.max(wNonAktif, 0.5)}%` }} />
-                                  )}
-                                  {wBelumBayar > 0 && (
-                                    <div className="h-full bg-rose-500 transition-all duration-300" style={{ width: `${Math.max(wBelumBayar, 0.5)}%` }} />
-                                  )}
-                                </div>
-                              </div>
-                            )
-                          })}
+                        <div className="font-semibold text-[#e7decb] tabular-nums shrink-0">
+                          {formatIdInt(pb.totalCount || pb.belumBayarCount)}
                         </div>
                       </div>
-
-                      {restProdi.length > 0 && (
-                        <div className="space-y-2.5">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                            Program Studi Lainnya
-                          </h4>
-                          <div className="overflow-x-auto border border-slate-200 rounded-2xl">
-                            <table className="w-full text-xs text-left">
-                              <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
-                                <tr>
-                                  <th className="px-3.5 py-2.5 w-10 text-center">No</th>
-                                  <th className="px-3.5 py-2.5">Fakultas</th>
-                                  <th className="px-3.5 py-2.5">Program Studi</th>
-                                  <th className="px-3.5 py-2.5 text-right">Aktif</th>
-                                  <th className="px-3.5 py-2.5 text-right">Non-Aktif</th>
-                                  <th className="px-3.5 py-2.5 text-right">Belum Bayar</th>
-                                  <th className="px-3.5 py-2.5 text-right">Total</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100">
-                                {restProdi.map((pb, idx) => (
-                                  <tr key={`${pb.prodiCode}-${pb.fakultasCode || ''}`} className="hover:bg-slate-50/80">
-                                    <td className="px-3.5 py-2.5 text-center text-slate-400 font-semibold">{idx + 6}</td>
-                                    <td className="px-3.5 py-2.5 font-semibold text-slate-600">{pb.fakultasCode || '-'}</td>
-                                    <td className="px-3.5 py-2.5 font-semibold text-slate-900">{pb.prodiName}</td>
-                                    <td className="px-3.5 py-2.5 text-right font-semibold text-emerald-700 tabular-nums">
-                                      {pb.aktifCount.toLocaleString('id-ID')}
-                                    </td>
-                                    <td className="px-3.5 py-2.5 text-right font-semibold text-amber-700 tabular-nums">
-                                      {pb.nonAktifCount.toLocaleString('id-ID')}
-                                    </td>
-                                    <td className="px-3.5 py-2.5 text-right font-semibold text-rose-700 tabular-nums">
-                                      {pb.belumBayarCount.toLocaleString('id-ID')}
-                                    </td>
-                                    <td className="px-3.5 py-2.5 text-right font-bold text-slate-900 tabular-nums">
-                                      {(pb.totalCount || pb.belumBayarCount).toLocaleString('id-ID')}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-xs text-slate-500 text-center py-8">Tidak ada program studi yang sesuai.</p>
-                  )}
+                    ))}
                 </div>
               </div>
             </div>
-          )
-        })(),
-        document.body
-      )}
+          ) : (
+            /* Ringkasan Keseluruhan / Wilayah */
+            <div className="space-y-4">
+              {/* Total Mahasiswa */}
+              <div
+                className={`p-3.5 rounded-lg bg-white/[0.04] border border-white/10 transition-all duration-500 ${
+                  cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+                }`}
+                style={{ transitionDelay: '60ms' }}
+              >
+                <div className="text-xs text-slate-300">Total Mahasiswa</div>
+                <div className="text-2xl font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
+                  {loading ? '...' : formatIdInt(animTotal)}
+                </div>
+              </div>
+
+              {/* 4 Kartu Status */}
+              <div
+                className={`grid grid-cols-2 gap-2 transition-all duration-500 ${
+                  cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+                }`}
+                style={{ transitionDelay: '120ms' }}
+              >
+                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <div className="text-[11px] text-slate-300">Aktif</div>
+                  <div className="text-sm font-semibold text-[#7db395] mt-0.5 tabular-nums">
+                    {formatIdInt(animAktif)}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {formatIdPct(summary.aktifCount, summary.totalCount)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <div className="text-[11px] text-slate-300">Non-Aktif</div>
+                  <div className="text-sm font-semibold text-[#d8be7d] mt-0.5 tabular-nums">
+                    {formatIdInt(animNonAktif)}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {formatIdPct(summary.nonAktifCount, summary.totalCount)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <div className="text-[11px] text-slate-300">Belum Registrasi</div>
+                  <div className="text-sm font-semibold text-slate-200 mt-0.5 tabular-nums">
+                    {formatIdInt(animBelumReg)}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {formatIdPct(summary.belumRegCount, summary.totalCount)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <div className="text-[11px] text-slate-300">Belum Bayar</div>
+                  <div className="text-sm font-semibold text-[#c97a68] mt-0.5 tabular-nums">
+                    {formatIdInt(animBelumBayar)}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {formatIdPct(summary.belumBayarCount, summary.totalCount)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Batang Proporsi & Status Lainnya */}
+              <div
+                className={`space-y-2 transition-all duration-500 ${
+                  cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+                }`}
+                style={{ transitionDelay: '180ms' }}
+              >
+                <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden flex">
+                  {summary.totalCount > 0 && (
+                    <>
+                      <div
+                        className="h-full bg-[#6ea388] transition-all duration-700"
+                        style={{ width: `${(summary.aktifCount / summary.totalCount) * 100}%` }}
+                      />
+                      <div
+                        className="h-full bg-[#d8be7d] transition-all duration-700"
+                        style={{ width: `${(summary.nonAktifCount / summary.totalCount) * 100}%` }}
+                      />
+                      <div
+                        className="h-full bg-slate-400 transition-all duration-700"
+                        style={{ width: `${(summary.belumRegCount / summary.totalCount) * 100}%` }}
+                      />
+                      <div
+                        className="h-full bg-[#b56553] transition-all duration-700"
+                        style={{ width: `${(summary.belumBayarCount / summary.totalCount) * 100}%` }}
+                      />
+                    </>
+                  )}
+                </div>
+                {summary.otherCount > 0 && (
+                  <div className="p-2.5 rounded-lg bg-white/[0.03] border border-white/8 text-[11px] space-y-1">
+                    <div className="flex items-center justify-between text-slate-200 font-medium">
+                      <span>Status lainnya</span>
+                      <span className="tabular-nums">{formatIdInt(animOther)}</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 leading-relaxed">
+                      Total mencakup seluruh status mahasiswa, termasuk status di luar empat kategori yang ditampilkan.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Sorotan Utama */}
+              {highlights.length > 0 && (
+                <div
+                  className={`p-3 rounded-lg bg-white/[0.03] border border-white/10 space-y-1.5 transition-all duration-500 ${
+                    cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+                  }`}
+                  style={{ transitionDelay: '240ms' }}
+                >
+                  <div className="text-xs font-semibold text-[#e5cfa0]">Sorotan Utama</div>
+                  <ul className="space-y-1 text-[11px] text-slate-300 leading-relaxed">
+                    {highlights.map((h, i) => (
+                      <li key={i}>{h}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Tampilkan Menurut */}
+              <div
+                className={`space-y-1.5 transition-all duration-500 ${
+                  cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+                }`}
+                style={{ transitionDelay: '280ms' }}
+              >
+                <div className="text-xs text-slate-300">Tampilkan menurut</div>
+                <div className="relative grid grid-cols-5 rounded-lg bg-white/[0.05] border border-white/10 p-0.5">
+                  <div
+                    className="absolute top-0.5 bottom-0.5 rounded-md bg-[#1f3754] border border-[#d8be7d]/35 transition-transform duration-300 ease-out"
+                    style={{
+                      width: 'calc(20% - 2px)',
+                      transform: `translateX(${activeMetricIndex * 100}%)`,
+                    }}
+                  />
+                  {METRIC_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setMetric(opt.key)}
+                      className={`relative z-10 py-1.5 text-[10px] font-medium text-center transition-colors active:scale-95 ${
+                        metric === opt.key ? 'text-[#f7f2e7]' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {opt.label === 'Belum Registrasi' ? 'Blm Reg' : opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Pengelompokan Per UT Daerah / Per Wilayah & Pencarian */}
+              <div
+                className={`space-y-2.5 transition-all duration-500 ${
+                  cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+                }`}
+                style={{ transitionDelay: '320ms' }}
+              >
+                <div className="relative grid grid-cols-2 rounded-lg bg-white/[0.05] border border-white/10 p-0.5">
+                  <div
+                    className="absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-md bg-[#1f3754] border border-[#d8be7d]/35 transition-transform duration-300 ease-out"
+                    style={{
+                      transform: groupMode === 'daerah' ? 'translateX(0%)' : 'translateX(100%)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setGroupMode('daerah')}
+                    className={`relative z-10 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
+                      groupMode === 'daerah' ? 'text-[#f7f2e7]' : 'text-slate-400'
+                    }`}
+                  >
+                    Per UT Daerah
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGroupMode('wilayah')}
+                    className={`relative z-10 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
+                      groupMode === 'wilayah' ? 'text-[#f7f2e7]' : 'text-slate-400'
+                    }`}
+                  >
+                    Per Wilayah
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Cari UT Daerah atau wilayah"
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-white/[0.05] border border-white/10 text-[#f4efe4] placeholder-slate-400 focus:outline-none focus:border-[#d8be7d]/50"
+                  />
+                </div>
+
+                {/* Daftar Terbanyak */}
+                <div className="space-y-2 pt-1">
+                  {groupMode === 'daerah'
+                    ? rankedDaerah.slice(0, 15).map((u) => {
+                        const val = u[metric] || 0
+                        const w = Math.max(2, (val / maxListVal) * 100)
+                        return (
+                          <button
+                            key={u.kodeUpbjj}
+                            type="button"
+                            onClick={() => handleSelectPoint(u)}
+                            className="w-full text-left space-y-1 p-2 rounded-lg hover:bg-white/[0.05] active:scale-[0.99] transition"
+                          >
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium text-[#f4efe4]">{u.namaUpbjj}</span>
+                              <span className="text-slate-300 tabular-nums">{formatIdInt(val)}</span>
+                            </div>
+                            <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[#d8be7d] transition-all duration-700"
+                                style={{ width: `${w}%` }}
+                              />
+                            </div>
+                          </button>
+                        )
+                      })
+                    : rankedWilayah.map((wItem) => {
+                        const val = wItem[metric] || 0
+                        const w = Math.max(2, (val / maxListVal) * 100)
+                        return (
+                          <button
+                            key={wItem.region}
+                            type="button"
+                            onClick={() => {
+                              if (wItem.region !== 'Luar Negeri') {
+                                const reg = wItem.region as Exclude<UtRegion, 'Luar Negeri'>
+                                setSelectedRegion(selectedRegion === reg ? null : reg)
+                              }
+                            }}
+                            className="w-full text-left space-y-1 p-2 rounded-lg hover:bg-white/[0.05] active:scale-[0.99] transition"
+                          >
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium text-[#f4efe4]">{wItem.region}</span>
+                              <span className="text-slate-300 tabular-nums">{formatIdInt(val)}</span>
+                            </div>
+                            <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[#6ea388] transition-all duration-700"
+                                style={{ width: `${w}%` }}
+                              />
+                            </div>
+                          </button>
+                        )
+                      })}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
     </div>
   )
 }

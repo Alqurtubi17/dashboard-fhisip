@@ -333,16 +333,19 @@ export default function SebaranDaerahPage() {
         })}
       </div>
 
-      {/* 3D Parallax Geography Map of Indonesia */}
+      {/* 3D Geography Map of Indonesia */}
       <Indonesia3DMap
         points={upbjjList}
         metric={metric}
         selectedKode={selectedPoint?.kodeUpbjj || null}
+        selectedRegion={null}
+        cardOpen={false}
         onSelectPoint={(pt) => {
           setProdiFakultasFilter('ALL')
           setProdiSearch('')
           setSelectedPoint(pt)
         }}
+        onSelectRegion={() => {}}
       />
 
       {/* Table per UT Daerah */}
