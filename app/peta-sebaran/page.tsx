@@ -12,6 +12,8 @@ import {
   Search,
   X,
   Globe2,
+  Sun,
+  Moon,
 } from 'lucide-react'
 import {
   Indonesia3DMap,
@@ -28,6 +30,7 @@ const MASA_OPTIONS = [
 
 export default function StandalonePetaSebaranPage() {
   const [mounted, setMounted] = useState(false)
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
   const [masa, setMasa] = useState('20261')
   const [fakultas, setFakultas] = useState('ALL')
   const [prodi, setProdi] = useState('ALL')
@@ -54,7 +57,23 @@ export default function StandalonePetaSebaranPage() {
 
   useEffect(() => {
     setMounted(true)
+    try {
+      const saved = localStorage.getItem('peta-sebaran-theme')
+      if (saved === 'light' || saved === 'dark') setTheme(saved)
+    } catch {}
   }, [])
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark'
+      try {
+        localStorage.setItem('peta-sebaran-theme', next)
+      } catch {}
+      return next
+    })
+  }
+
+  const isLight = theme === 'light'
 
   // Kunci scroll halaman belakang saat modal terbuka
   useEffect(() => {
@@ -100,28 +119,74 @@ export default function StandalonePetaSebaranPage() {
 
   const metricTabs: Array<{ key: MapMetricKey; label: string; count: number; accent: string; icon: any }> = useMemo(
     () => [
-      { key: 'totalCount', label: 'Total Mahasiswa', count: totals.totalCount, accent: 'text-sky-400 bg-sky-500/15 border-sky-400/30', icon: Users },
-      { key: 'aktifCount', label: 'Aktif', count: totals.aktifCount, accent: 'text-emerald-400 bg-emerald-500/15 border-emerald-400/30', icon: UserCheck },
-      { key: 'nonAktifCount', label: 'Non-Aktif', count: totals.nonAktifCount, accent: 'text-amber-400 bg-amber-500/15 border-amber-400/30', icon: Clock },
-      { key: 'belumBayarCount', label: 'Belum Bayar Registrasi', count: totals.belumBayarCount, accent: 'text-rose-400 bg-rose-500/15 border-rose-400/30', icon: CreditCard },
+      {
+        key: 'totalCount',
+        label: 'Total Mahasiswa',
+        count: totals.totalCount,
+        accent: isLight
+          ? 'text-sky-700 bg-sky-50 border-sky-200'
+          : 'text-sky-400 bg-sky-500/15 border-sky-400/30',
+        icon: Users,
+      },
+      {
+        key: 'aktifCount',
+        label: 'Aktif',
+        count: totals.aktifCount,
+        accent: isLight
+          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+          : 'text-emerald-400 bg-emerald-500/15 border-emerald-400/30',
+        icon: UserCheck,
+      },
+      {
+        key: 'nonAktifCount',
+        label: 'Non-Aktif',
+        count: totals.nonAktifCount,
+        accent: isLight
+          ? 'text-amber-700 bg-amber-50 border-amber-200'
+          : 'text-amber-400 bg-amber-500/15 border-amber-400/30',
+        icon: Clock,
+      },
+      {
+        key: 'belumBayarCount',
+        label: 'Belum Bayar Registrasi',
+        count: totals.belumBayarCount,
+        accent: isLight
+          ? 'text-rose-700 bg-rose-50 border-rose-200'
+          : 'text-rose-400 bg-rose-500/15 border-rose-400/30',
+        icon: CreditCard,
+      },
     ],
-    [totals]
+    [totals, isLight]
   )
 
   return (
-    <div className="min-h-screen bg-[#020b18] text-slate-100">
+    <div
+      className={`min-h-screen transition-colors duration-300 ${
+        isLight ? 'bg-slate-50 text-slate-900' : 'bg-[#020b18] text-slate-100'
+      }`}
+    >
       {/* Standalone Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#04142b]/85 backdrop-blur-md">
+      <header
+        className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors duration-300 ${
+          isLight
+            ? 'border-slate-200/90 bg-white/90'
+            : 'border-white/10 bg-[#04142b]/85'
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#02142b] flex items-center justify-center shadow-lg shadow-amber-500/20">
               <Globe2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
+              <h1
+                className={`text-sm sm:text-base font-extrabold tracking-tight ${
+                  isLight ? 'text-[#002B49]' : 'text-white'
+                }`}
+              >
                 Peta Sebaran Mahasiswa UT Daerah
               </h1>
-              <p className="text-[11px] text-slate-400">
+              <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                 Pemetaan Nasional Status Aktif, Non-Aktif & Tagihan Registrasi
                 {lastSyncedAt && (
                   <span>
@@ -142,10 +207,18 @@ export default function StandalonePetaSebaranPage() {
             <select
               value={masa}
               onChange={(e) => setMasa(e.target.value)}
-              className="px-3 py-2 text-xs font-bold text-white bg-white/10 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+              className={`px-3 py-2 text-xs font-bold rounded-xl border focus:outline-none transition-colors ${
+                isLight
+                  ? 'text-[#002B49] bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#002B49]/20'
+                  : 'text-white bg-white/10 border-white/15 focus:ring-2 focus:ring-amber-400/40'
+              }`}
             >
               {MASA_OPTIONS.map((m) => (
-                <option key={m.value} value={m.value} className="bg-[#04142b] text-white">
+                <option
+                  key={m.value}
+                  value={m.value}
+                  className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}
+                >
                   {m.label}
                 </option>
               ))}
@@ -157,11 +230,21 @@ export default function StandalonePetaSebaranPage() {
                 setFakultas(e.target.value)
                 setProdi('ALL')
               }}
-              className="px-3 py-2 text-xs font-semibold text-slate-200 bg-white/10 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+              className={`px-3 py-2 text-xs font-semibold rounded-xl border focus:outline-none transition-colors ${
+                isLight
+                  ? 'text-slate-700 bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#002B49]/20'
+                  : 'text-slate-200 bg-white/10 border-white/15 focus:ring-2 focus:ring-amber-400/40'
+              }`}
             >
-              <option value="ALL" className="bg-[#04142b] text-white">Semua Fakultas UT</option>
+              <option value="ALL" className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}>
+                Semua Fakultas UT
+              </option>
               {fakultasList.map((f) => (
-                <option key={f.code} value={f.code} className="bg-[#04142b] text-white">
+                <option
+                  key={f.code}
+                  value={f.code}
+                  className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}
+                >
                   {f.code} — {f.name}
                 </option>
               ))}
@@ -170,11 +253,21 @@ export default function StandalonePetaSebaranPage() {
             <select
               value={prodi}
               onChange={(e) => setProdi(e.target.value)}
-              className="px-3 py-2 text-xs font-semibold text-slate-200 bg-white/10 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400/40 max-w-[230px]"
+              className={`px-3 py-2 text-xs font-semibold rounded-xl border focus:outline-none max-w-[220px] transition-colors ${
+                isLight
+                  ? 'text-slate-700 bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#002B49]/20'
+                  : 'text-slate-200 bg-white/10 border-white/15 focus:ring-2 focus:ring-amber-400/40'
+              }`}
             >
-              <option value="ALL" className="bg-[#04142b] text-white">Semua Program Studi</option>
+              <option value="ALL" className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}>
+                Semua Program Studi
+              </option>
               {prodiList.map((p) => (
-                <option key={p.code} value={p.code} className="bg-[#04142b] text-white">
+                <option
+                  key={p.code}
+                  value={p.code}
+                  className={isLight ? 'bg-white text-slate-900' : 'bg-[#04142b] text-white'}
+                >
                   {p.name}
                 </option>
               ))}
@@ -182,11 +275,52 @@ export default function StandalonePetaSebaranPage() {
 
             <a
               href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&fakultas=${encodeURIComponent(fakultas)}&prodi=${encodeURIComponent(prodi)}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Unduh Excel</span>
             </a>
+
+            {/* Animated Pill Theme Switch (Sun / Moon) */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!isLight}
+              aria-label={isLight ? 'Aktifkan mode gelap' : 'Aktifkan mode terang'}
+              onClick={toggleTheme}
+              className={`relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border p-1 transition-colors duration-300 focus:outline-none ${
+                isLight
+                  ? 'bg-amber-100/90 border-amber-300/80'
+                  : 'bg-slate-800 border-white/15'
+              }`}
+            >
+              {/* Background static icons */}
+              <Sun
+                className={`w-3.5 h-3.5 ml-1 transition-opacity duration-300 ${
+                  isLight ? 'opacity-0' : 'opacity-45 text-amber-300'
+                }`}
+              />
+              <Moon
+                className={`w-3.5 h-3.5 ml-auto mr-1 transition-opacity duration-300 ${
+                  isLight ? 'opacity-45 text-slate-500' : 'opacity-0'
+                }`}
+              />
+
+              {/* Sliding Circle Knob */}
+              <span
+                className={`pointer-events-none absolute top-1 left-1 flex h-6 w-6 items-center justify-center rounded-full shadow-md transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  isLight
+                    ? 'translate-x-0 bg-white text-amber-500 rotate-0'
+                    : 'translate-x-8 bg-[#002B49] text-amber-300 rotate-[360deg]'
+                }`}
+              >
+                {isLight ? (
+                  <Sun className="w-3.5 h-3.5" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5" />
+                )}
+              </span>
+            </button>
           </div>
         </div>
       </header>
@@ -202,21 +336,33 @@ export default function StandalonePetaSebaranPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setMetric(tab.key)}
-                className={`p-4 rounded-2xl border text-left transition backdrop-blur-md ${
-                  active
-                    ? 'bg-white/12 border-amber-400/60 ring-2 ring-amber-400/20 shadow-lg'
-                    : 'bg-white/5 border-white/10 hover:bg-white/8'
+                className={`p-4 rounded-2xl border text-left transition-all duration-200 ${
+                  isLight
+                    ? active
+                      ? 'bg-white border-[#002B49] ring-2 ring-[#002B49]/15 shadow-sm'
+                      : 'bg-white border-slate-200 hover:border-slate-300'
+                    : active
+                      ? 'bg-white/12 border-amber-400/60 ring-2 ring-amber-400/20 shadow-lg backdrop-blur-md'
+                      : 'bg-white/5 border-white/10 hover:bg-white/8 backdrop-blur-md'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <span
+                    className={`text-[11px] font-bold uppercase tracking-wider ${
+                      isLight ? 'text-slate-500' : 'text-slate-400'
+                    }`}
+                  >
                     {tab.label}
                   </span>
                   <span className={`w-8 h-8 rounded-xl border flex items-center justify-center ${tab.accent}`}>
                     <Icon className="w-4 h-4" />
                   </span>
                 </div>
-                <p className="text-xl sm:text-2xl font-extrabold text-white mt-1.5 tabular-nums">
+                <p
+                  className={`text-xl sm:text-2xl font-extrabold mt-1.5 tabular-nums ${
+                    isLight ? 'text-slate-900' : 'text-white'
+                  }`}
+                >
                   {loading ? '...' : tab.count.toLocaleString('id-ID')}
                 </p>
               </button>
@@ -237,11 +383,25 @@ export default function StandalonePetaSebaranPage() {
         />
 
         {/* Rekapitulasi per UT Daerah */}
-        <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md overflow-hidden">
-          <div className="p-4 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div
+          className={`rounded-2xl border overflow-hidden transition-colors duration-300 ${
+            isLight
+              ? 'border-slate-200/90 bg-white shadow-2xs'
+              : 'border-white/10 bg-white/5 backdrop-blur-md'
+          }`}
+        >
+          <div
+            className={`p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              isLight ? 'border-slate-100' : 'border-white/10'
+            }`}
+          >
             <div>
-              <h2 className="text-sm font-bold text-white">Rekapitulasi per UT Daerah</h2>
-              <p className="text-xs text-slate-400">Klik baris untuk melihat rincian program studi</p>
+              <h2 className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                Rekapitulasi per UT Daerah
+              </h2>
+              <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                Klik baris untuk melihat rincian program studi
+              </p>
             </div>
             <div className="relative w-full sm:w-64">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -250,14 +410,24 @@ export default function StandalonePetaSebaranPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nama UT Daerah..."
-                className="w-full pl-9 pr-3 py-2 text-xs text-white placeholder-slate-400 bg-white/10 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+                className={`w-full pl-9 pr-3 py-2 text-xs rounded-xl border focus:outline-none transition-colors ${
+                  isLight
+                    ? 'text-slate-900 placeholder-slate-400 bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#002B49]/20'
+                    : 'text-white placeholder-slate-400 bg-white/10 border-white/15 focus:ring-2 focus:ring-amber-400/30'
+                }`}
               />
             </div>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left min-w-[740px]">
-              <thead className="bg-white/5 text-slate-300 font-bold uppercase tracking-wider border-b border-white/10">
+              <thead
+                className={`font-bold uppercase tracking-wider border-b ${
+                  isLight
+                    ? 'bg-slate-50 text-slate-600 border-slate-200'
+                    : 'bg-white/5 text-slate-300 border-white/10'
+                }`}
+              >
                 <tr>
                   <th className="px-4 py-3">UT Daerah</th>
                   <th className="px-4 py-3">Wilayah</th>
@@ -268,7 +438,7 @@ export default function StandalonePetaSebaranPage() {
                   <th className="px-4 py-3 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/10">
+              <tbody className={`divide-y ${isLight ? 'divide-slate-100' : 'divide-white/10'}`}>
                 {upbjjList.map((u) => {
                   const isSel = selectedPoint?.kodeUpbjj === u.kodeUpbjj
                   return (
@@ -280,24 +450,54 @@ export default function StandalonePetaSebaranPage() {
                         setSelectedPoint(u)
                       }}
                       className={`cursor-pointer transition ${
-                        isSel ? 'bg-amber-400/15' : 'hover:bg-white/5'
+                        isLight
+                          ? isSel
+                            ? 'bg-amber-50/70'
+                            : 'hover:bg-slate-50'
+                          : isSel
+                            ? 'bg-amber-400/15'
+                            : 'hover:bg-white/5'
                       }`}
                     >
-                      <td className="px-4 py-3 font-semibold text-white">{u.namaUpbjj}</td>
-                      <td className="px-4 py-3 text-slate-400">{u.region}</td>
-                      <td className="px-4 py-3 text-right font-semibold text-emerald-400 tabular-nums">
+                      <td className={`px-4 py-3 font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                        {u.namaUpbjj}
+                      </td>
+                      <td className={`px-4 py-3 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                        {u.region}
+                      </td>
+                      <td
+                        className={`px-4 py-3 text-right font-semibold tabular-nums ${
+                          isLight ? 'text-emerald-700' : 'text-emerald-400'
+                        }`}
+                      >
                         {u.aktifCount.toLocaleString('id-ID')}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-amber-400 tabular-nums">
+                      <td
+                        className={`px-4 py-3 text-right font-semibold tabular-nums ${
+                          isLight ? 'text-amber-700' : 'text-amber-400'
+                        }`}
+                      >
                         {u.nonAktifCount.toLocaleString('id-ID')}
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-300 tabular-nums">
+                      <td
+                        className={`px-4 py-3 text-right tabular-nums ${
+                          isLight ? 'text-slate-600' : 'text-slate-300'
+                        }`}
+                      >
                         {u.belumRegCount.toLocaleString('id-ID')}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-rose-400 tabular-nums">
+                      <td
+                        className={`px-4 py-3 text-right font-bold tabular-nums ${
+                          isLight ? 'text-rose-700' : 'text-rose-400'
+                        }`}
+                      >
                         {u.belumBayarCount.toLocaleString('id-ID')}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-white tabular-nums">
+                      <td
+                        className={`px-4 py-3 text-right font-bold tabular-nums ${
+                          isLight ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
                         {u.totalCount.toLocaleString('id-ID')}
                       </td>
                     </tr>
