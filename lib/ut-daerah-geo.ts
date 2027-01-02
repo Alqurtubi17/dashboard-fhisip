@@ -30,19 +30,19 @@ export const UT_DAERAH_GEO: UtDaerahGeo[] = [
   { kodeUpbjj: '19', namaUpbjj: 'Bengkulu', lat: -3.80, lng: 102.27, region: 'Sumatera' },
   { kodeUpbjj: '20', namaUpbjj: 'Bandar Lampung', lat: -5.43, lng: 105.27, region: 'Sumatera' },
 
-  // Jawa (gugus rapat diberi displayLat/displayLng dengan garis penunjuk ke titik asli)
-  { kodeUpbjj: '22', namaUpbjj: 'Serang', lat: -6.12, lng: 106.15, displayLat: -6.09, displayLng: 105.47, region: 'Jawa' },
-  { kodeUpbjj: '21', namaUpbjj: 'Jakarta', lat: -6.21, lng: 106.85, displayLat: -5.94, displayLng: 106.69, region: 'Jawa' },
-  { kodeUpbjj: '25', namaUpbjj: 'Jakarta 2', lat: -6.30, lng: 106.95, displayLat: -6.35, displayLng: 106.45, region: 'Jawa' },
-  { kodeUpbjj: '23', namaUpbjj: 'Bogor', lat: -6.60, lng: 106.80, displayLat: -7.07, displayLng: 106.30, region: 'Jawa' },
-  { kodeUpbjj: '24', namaUpbjj: 'Bandung', lat: -6.91, lng: 107.61, displayLat: -7.25, displayLng: 108.18, region: 'Jawa' },
-  { kodeUpbjj: '41', namaUpbjj: 'Purwokerto', lat: -7.42, lng: 109.24, displayLat: -7.75, displayLng: 108.90, region: 'Jawa' },
-  { kodeUpbjj: '42', namaUpbjj: 'Semarang', lat: -6.97, lng: 110.42, displayLat: -6.61, displayLng: 110.54, region: 'Jawa' },
-  { kodeUpbjj: '44', namaUpbjj: 'Surakarta', lat: -7.57, lng: 110.82, displayLat: -7.77, displayLng: 111.18, region: 'Jawa' },
-  { kodeUpbjj: '45', namaUpbjj: 'Yogyakarta', lat: -7.80, lng: 110.37, displayLat: -8.18, displayLng: 110.08, region: 'Jawa' },
-  { kodeUpbjj: '71', namaUpbjj: 'Surabaya', lat: -7.25, lng: 112.75, displayLat: -6.96, displayLng: 113.02, region: 'Jawa' },
-  { kodeUpbjj: '74', namaUpbjj: 'Malang', lat: -7.98, lng: 112.63, displayLat: -8.38, displayLng: 112.81, region: 'Jawa' },
-  { kodeUpbjj: '76', namaUpbjj: 'Jember', lat: -8.17, lng: 113.70, displayLat: -8.44, displayLng: 114.10, region: 'Jawa' },
+  // Jawa (gugus rapat diberi displayLat/displayLng dengan garis penunjuk ke titik asli agar tidak tumpang tindih)
+  { kodeUpbjj: '22', namaUpbjj: 'Serang', lat: -6.12, lng: 106.15, displayLat: -6.45, displayLng: 105.05, region: 'Jawa' },
+  { kodeUpbjj: '21', namaUpbjj: 'Jakarta', lat: -6.21, lng: 106.85, displayLat: -5.20, displayLng: 106.95, region: 'Jawa' },
+  { kodeUpbjj: '25', namaUpbjj: 'Jakarta 2', lat: -6.30, lng: 106.95, displayLat: -5.55, displayLng: 108.05, region: 'Jawa' },
+  { kodeUpbjj: '23', namaUpbjj: 'Bogor', lat: -6.60, lng: 106.80, displayLat: -7.35, displayLng: 106.15, region: 'Jawa' },
+  { kodeUpbjj: '24', namaUpbjj: 'Bandung', lat: -6.91, lng: 107.61, displayLat: -7.65, displayLng: 107.75, region: 'Jawa' },
+  { kodeUpbjj: '41', namaUpbjj: 'Purwokerto', lat: -7.42, lng: 109.24, displayLat: -8.05, displayLng: 109.10, region: 'Jawa' },
+  { kodeUpbjj: '42', namaUpbjj: 'Semarang', lat: -6.97, lng: 110.42, displayLat: -6.30, displayLng: 110.45, region: 'Jawa' },
+  { kodeUpbjj: '44', namaUpbjj: 'Surakarta', lat: -7.57, lng: 110.82, displayLat: -7.60, displayLng: 111.55, region: 'Jawa' },
+  { kodeUpbjj: '45', namaUpbjj: 'Yogyakarta', lat: -7.80, lng: 110.37, displayLat: -8.45, displayLng: 110.30, region: 'Jawa' },
+  { kodeUpbjj: '71', namaUpbjj: 'Surabaya', lat: -7.25, lng: 112.75, displayLat: -6.55, displayLng: 112.85, region: 'Jawa' },
+  { kodeUpbjj: '74', namaUpbjj: 'Malang', lat: -7.98, lng: 112.63, displayLat: -8.65, displayLng: 112.60, region: 'Jawa' },
+  { kodeUpbjj: '76', namaUpbjj: 'Jember', lat: -8.17, lng: 113.70, displayLat: -8.70, displayLng: 113.95, region: 'Jawa' },
 
   // Bali & Nusa Tenggara
   { kodeUpbjj: '77', namaUpbjj: 'Denpasar', lat: -8.65, lng: 115.22, displayLat: -8.42, displayLng: 114.99, region: 'Bali & Nusa Tenggara' },

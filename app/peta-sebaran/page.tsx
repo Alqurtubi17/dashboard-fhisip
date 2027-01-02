@@ -18,6 +18,14 @@ function formatIdPct(part: number, total: number): string {
   return `${((part / total) * 100).toFixed(1).replace('.', ',')}%`
 }
 
+function formatUtUnitName(nama: string): string {
+  const clean = String(nama || '').trim()
+  if (!clean) return 'UT'
+  if (clean.toLowerCase().includes('luar negeri')) return clean
+  if (clean.toLowerCase().startsWith('ut ')) return clean
+  return `UT ${clean}`
+}
+
 /** Menghitung angka berjalan halus selama ~1,5 detik */
 function useAnimatedNumber(target: number, duration = 1450): number {
   const [display, setDisplay] = useState(0)
@@ -153,7 +161,7 @@ export default function StandalonePetaSebaranPage() {
     }
     if (highestActive) {
       items.push(
-        `Persentase mahasiswa aktif tertinggi tercatat di ${highestActive.namaUpbjj} sebesar ${formatIdPct(highestActive.aktifCount, highestActive.totalCount)}.`
+        `Persentase mahasiswa aktif tertinggi tercatat di ${formatUtUnitName(highestActive.namaUpbjj)} sebesar ${formatIdPct(highestActive.aktifCount, highestActive.totalCount)}.`
       )
     }
     return items
@@ -246,21 +254,22 @@ export default function StandalonePetaSebaranPage() {
       <button
         type="button"
         onClick={() => setCardOpen(true)}
-        className={`fixed z-30 right-0 top-1/2 -translate-y-1/2 px-3 py-3 rounded-l-lg bg-[#0d1c2f]/92 border border-r-0 border-[#d8be7d]/35 text-xs font-medium text-[#f4efe4] tracking-wide transition-all duration-300 ease-out active:scale-95 hover:bg-[#142944] ${
+        style={{ backgroundColor: 'rgba(11, 25, 44, 0.96)', writingMode: 'vertical-rl' }}
+        className={`fixed z-30 right-0 top-1/2 -translate-y-1/2 px-3 py-3.5 rounded-l-xl border border-r-0 border-[#d8be7d]/40 text-xs font-medium text-[#f4efe4] tracking-wide shadow-[0_8px_24px_rgba(0,0,0,0.6)] transition-all duration-300 ease-out active:scale-95 hover:border-[#d8be7d]/70 ${
           cardOpen
             ? 'translate-x-full opacity-0 pointer-events-none'
             : 'translate-x-0 opacity-100'
         }`}
-        style={{ writingMode: 'vertical-rl' }}
       >
         Ringkasan
       </button>
 
       {/* Kartu Ringkasan Melayang (Sisi kanan di komputer, lembar bawah di telepon genggam) */}
       <aside
-        className={`fixed z-30 bg-[#0b1829]/92 backdrop-blur-md border border-white/12 text-[#f4efe4] flex flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]
-          bottom-0 left-0 right-0 max-h-[68vh] rounded-t-2xl
-          md:top-16 md:bottom-4 md:left-auto md:right-4 md:w-[390px] md:max-h-none md:rounded-xl
+        style={{ backgroundColor: 'rgba(8, 19, 34, 0.95)' }}
+        className={`fixed z-30 backdrop-blur-xl border border-[#d8be7d]/20 shadow-[0_24px_60px_rgba(2,6,14,0.8)] text-[#f4efe4] flex flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]
+          bottom-0 left-0 right-0 max-h-[70vh] rounded-t-2xl
+          md:top-16 md:bottom-4 md:left-auto md:right-4 md:w-[395px] md:max-h-none md:rounded-2xl
           ${
             cardOpen
               ? 'translate-y-0 md:translate-y-0 md:translate-x-0 opacity-100'
@@ -268,122 +277,175 @@ export default function StandalonePetaSebaranPage() {
           }
         `}
       >
+        {/* Garis aksen emas tipis di bagian atas kartu */}
+        <div
+          className="h-[2px] w-full shrink-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(216,190,125,0.08) 0%, rgba(216,190,125,0.65) 50%, rgba(216,190,125,0.08) 100%)',
+          }}
+        />
+
         {/* Kepala Kartu dengan tanda silang tetap di pojok kanan atas */}
-        <div className="shrink-0 px-5 pt-4 pb-3 border-b border-white/10 flex items-start justify-between gap-3 bg-[#0b1829]/95">
+        <div
+          className="shrink-0 px-5 pt-4 pb-3.5 border-b border-white/10 flex items-start justify-between gap-3"
+          style={{ backgroundColor: 'rgba(9, 22, 39, 0.98)' }}
+        >
           <div>
-            <h2 className="text-base font-semibold text-[#f7f2e7]">
+            <h2 className="text-[17px] font-semibold tracking-tight text-[#faf5ea]">
               {selectedPoint
-                ? `UT Daerah ${selectedPoint.namaUpbjj}`
+                ? formatUtUnitName(selectedPoint.namaUpbjj)
                 : selectedRegion
                   ? `Wilayah ${selectedRegion}`
                   : 'Seluruh UT Daerah'}
             </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-slate-300/90 mt-0.5">
               {selectedPoint
                 ? 'Rincian sebaran mahasiswa dan status registrasi'
-                : 'Mencakup seluruh UT Daerah dan layanan luar negeri'}
+                : selectedRegion
+                  ? 'Cakupan seluruh unit pada wilayah terpilih'
+                  : 'Mencakup seluruh UT Daerah dan layanan luar negeri'}
             </p>
           </div>
           <button
             type="button"
             aria-label="Tutup ringkasan"
             onClick={() => setCardOpen(false)}
-            className="shrink-0 p-1.5 rounded-lg border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition"
+            className="shrink-0 p-1.5 rounded-lg border border-white/15 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 hover:border-[#d8be7d]/40 active:scale-95 transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Isi Kartu dapat digulir */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        {/* Isi Kartu dapat digulir dengan scrollbar gelap yang rapi */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/15 hover:[&::-webkit-scrollbar-thumb]:bg-[#d8be7d]/40">
           {selectedPoint ? (
-            /* Rincian UT Daerah terpilih */
+            /* Rincian UT terpilih */
             <div className="space-y-4 animate-[fadeSlide_0.35s_ease-out]">
               <button
                 type="button"
                 onClick={() => setSelectedPoint(null)}
-                className="text-xs text-[#d8be7d] hover:underline active:scale-95 transition inline-block"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#e5cfa0] hover:text-[#f5e6c4] active:scale-95 transition"
               >
-                Kembali ke ringkasan {selectedRegion ? `wilayah ${selectedRegion}` : 'seluruh UT Daerah'}
+                <span>←</span>
+                <span>
+                  Kembali ke ringkasan {selectedRegion ? `wilayah ${selectedRegion}` : 'seluruh UT Daerah'}
+                </span>
               </button>
 
-              <div className="p-3.5 rounded-lg bg-white/[0.04] border border-white/10">
-                <div className="text-xs text-slate-300">Total Mahasiswa</div>
-                <div className="text-2xl font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
+              <div
+                className="p-4 rounded-xl border border-[#d8be7d]/25 shadow-inner"
+                style={{
+                  background:
+                    'linear-gradient(135deg, rgba(24,49,80,0.75) 0%, rgba(12,26,45,0.92) 100%)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-300">Total Mahasiswa</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#6ea388]/20 text-[#9ad0b3] border border-[#6ea388]/35 tabular-nums">
+                    Aktif {formatIdPct(selectedPoint.aktifCount, selectedPoint.totalCount)}
+                  </span>
+                </div>
+                <div className="text-3xl font-bold tracking-tight text-[#faf5ea] mt-1 tabular-nums">
                   {formatIdInt(selectedPoint.totalCount)}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="text-[11px] text-slate-300">Aktif</div>
-                  <div className="text-sm font-semibold text-[#7db395] mt-0.5 tabular-nums">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#6ea388]">
+                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                    <span>Aktif</span>
+                    <span className="text-[10px] text-[#89bfa1] font-medium tabular-nums">
+                      {formatIdPct(selectedPoint.aktifCount, selectedPoint.totalCount)}
+                    </span>
+                  </div>
+                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
                     {formatIdInt(selectedPoint.aktifCount)}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {formatIdPct(selectedPoint.aktifCount, selectedPoint.totalCount)}
-                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="text-[11px] text-slate-300">Non-Aktif</div>
-                  <div className="text-sm font-semibold text-[#d8be7d] mt-0.5 tabular-nums">
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#d8be7d]">
+                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                    <span>Non-Aktif</span>
+                    <span className="text-[10px] text-[#e2c987] font-medium tabular-nums">
+                      {formatIdPct(selectedPoint.nonAktifCount, selectedPoint.totalCount)}
+                    </span>
+                  </div>
+                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
                     {formatIdInt(selectedPoint.nonAktifCount)}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {formatIdPct(selectedPoint.nonAktifCount, selectedPoint.totalCount)}
-                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="text-[11px] text-slate-300">Belum Registrasi</div>
-                  <div className="text-sm font-semibold text-slate-200 mt-0.5 tabular-nums">
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-slate-400">
+                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                    <span>Belum Registrasi</span>
+                    <span className="text-[10px] text-slate-300 font-medium tabular-nums">
+                      {formatIdPct(selectedPoint.belumRegCount, selectedPoint.totalCount)}
+                    </span>
+                  </div>
+                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
                     {formatIdInt(selectedPoint.belumRegCount)}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {formatIdPct(selectedPoint.belumRegCount, selectedPoint.totalCount)}
-                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="text-[11px] text-slate-300">Belum Bayar</div>
-                  <div className="text-sm font-semibold text-[#c97a68] mt-0.5 tabular-nums">
-                    {formatIdInt(selectedPoint.belumBayarCount)}
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#c97a68]">
+                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                    <span>Belum Bayar</span>
+                    <span className="text-[10px] text-[#df9686] font-medium tabular-nums">
+                      {formatIdPct(selectedPoint.belumBayarCount, selectedPoint.totalCount)}
+                    </span>
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {formatIdPct(selectedPoint.belumBayarCount, selectedPoint.totalCount)}
+                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                    {formatIdInt(selectedPoint.belumBayarCount)}
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#e7decb]">Rincian Program Studi</div>
-                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#e7decb]">Rincian Program Studi</span>
+                  <span className="text-[10px] text-slate-400 tabular-nums">
+                    {selectedPoint.prodiBreakdown.length} program studi
+                  </span>
+                </div>
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/15">
                   {[...selectedPoint.prodiBreakdown]
                     .sort((a, b) => b.totalCount - a.totalCount)
-                    .map((pb) => (
-                      <div
-                        key={`${pb.prodiCode}-${pb.fakultasCode || ''}`}
-                        className="p-2.5 rounded-lg bg-white/[0.03] border border-white/8 text-xs flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-medium text-[#f4efe4] truncate">{pb.prodiName}</div>
-                          <div className="text-[10px] text-slate-400">
-                            Aktif {formatIdInt(pb.aktifCount)} · Non-Aktif {formatIdInt(pb.nonAktifCount)}
+                    .map((pb) => {
+                      const pbTotal = pb.totalCount || pb.belumBayarCount
+                      const pct = selectedPoint.totalCount > 0 ? Math.max(2, (pbTotal / selectedPoint.totalCount) * 100) : 0
+                      return (
+                        <div
+                          key={`${pb.prodiCode}-${pb.fakultasCode || ''}`}
+                          className="p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 text-xs space-y-1.5 transition"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-[#f4efe4] truncate">{pb.prodiName}</span>
+                            <span className="font-semibold text-[#f5e6c4] tabular-nums shrink-0">
+                              {formatIdInt(pbTotal)}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 flex items-center gap-2">
+                            <span>Aktif {formatIdInt(pb.aktifCount)}</span>
+                            <span>·</span>
+                            <span>Non-Aktif {formatIdInt(pb.nonAktifCount)}</span>
+                          </div>
+                          <div className="h-1 w-full rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#d8be7d]/80"
+                              style={{ width: `${Math.min(100, pct * 2.2)}%` }}
+                            />
                           </div>
                         </div>
-                        <div className="font-semibold text-[#e7decb] tabular-nums shrink-0">
-                          {formatIdInt(pb.totalCount || pb.belumBayarCount)}
-                        </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                 </div>
               </div>
 
               <div className="pt-2 border-t border-white/10">
                 <a
                   href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&upbjj=${encodeURIComponent(selectedPoint.kodeUpbjj)}`}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/12 text-xs font-medium text-[#e7decb] active:scale-[0.99] transition"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#152b47] hover:bg-[#1c385c] border border-[#d8be7d]/35 text-xs font-medium text-[#f5e6c4] active:scale-[0.99] transition shadow-sm"
                 >
                   <Download className="w-3.5 h-3.5 text-[#d8be7d]" />
-                  <span>Unduh Rincian UT Daerah (Excel)</span>
+                  <span>Unduh Rincian {formatUtUnitName(selectedPoint.namaUpbjj)} (Excel)</span>
                 </a>
               </div>
             </div>
@@ -392,70 +454,89 @@ export default function StandalonePetaSebaranPage() {
             <div className="space-y-4">
               {/* Total Mahasiswa */}
               <div
-                className={`p-3.5 rounded-lg bg-white/[0.04] border border-white/10 transition-all duration-500 ${
+                className={`p-4 rounded-xl border border-[#d8be7d]/25 shadow-inner transition-all duration-500 ${
                   cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
                 }`}
-                style={{ transitionDelay: '60ms' }}
+                style={{
+                  transitionDelay: '60ms',
+                  background:
+                    'linear-gradient(135deg, rgba(24,49,80,0.75) 0%, rgba(12,26,45,0.92) 100%)',
+                }}
               >
-                <div className="text-xs text-slate-300">Total Mahasiswa</div>
-                <div className="text-2xl font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-300">Total Mahasiswa</span>
+                  {!loading && summary.totalCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#6ea388]/20 text-[#9ad0b3] border border-[#6ea388]/35 tabular-nums">
+                      Aktif {formatIdPct(summary.aktifCount, summary.totalCount)}
+                    </span>
+                  )}
+                </div>
+                <div className="text-3xl font-bold tracking-tight text-[#faf5ea] mt-1 tabular-nums">
                   {loading ? '...' : formatIdInt(animTotal)}
                 </div>
               </div>
 
               {/* 4 Kartu Status */}
               <div
-                className={`grid grid-cols-2 gap-2 transition-all duration-500 ${
+                className={`grid grid-cols-2 gap-2.5 transition-all duration-500 ${
                   cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
                 }`}
                 style={{ transitionDelay: '120ms' }}
               >
-                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-[#6ea388]" />
-                    <span>Aktif</span>
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#6ea388]">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-300">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#6ea388]" />
+                      <span>Aktif</span>
+                    </span>
+                    <span className="text-[10px] text-[#89bfa1] font-medium tabular-nums">
+                      {formatIdPct(summary.aktifCount, summary.totalCount)}
+                    </span>
                   </div>
-                  <div className="text-sm font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
+                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
                     {formatIdInt(animAktif)}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {formatIdPct(summary.aktifCount, summary.totalCount)} dari total
-                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-[#b56553]" />
-                    <span>Non-Aktif</span>
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#d8be7d]">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-300">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#d8be7d]" />
+                      <span>Non-Aktif</span>
+                    </span>
+                    <span className="text-[10px] text-[#e2c987] font-medium tabular-nums">
+                      {formatIdPct(summary.nonAktifCount, summary.totalCount)}
+                    </span>
                   </div>
-                  <div className="text-sm font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
+                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
                     {formatIdInt(animNonAktif)}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {formatIdPct(summary.nonAktifCount, summary.totalCount)} dari total
-                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-[#d8be7d]" />
-                    <span>Belum Registrasi</span>
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-slate-400">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-300">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-slate-400" />
+                      <span>Belum Registrasi</span>
+                    </span>
+                    <span className="text-[10px] text-slate-300 font-medium tabular-nums">
+                      {formatIdPct(summary.belumRegCount, summary.totalCount)}
+                    </span>
                   </div>
-                  <div className="text-sm font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
+                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
                     {formatIdInt(animBelumReg)}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {formatIdPct(summary.belumRegCount, summary.totalCount)} dari total
-                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10">
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-[#9288b8]" />
-                    <span>Belum Bayar</span>
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#c97a68]">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-300">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#c97a68]" />
+                      <span>Belum Bayar</span>
+                    </span>
+                    <span className="text-[10px] text-[#df9686] font-medium tabular-nums">
+                      {formatIdPct(summary.belumBayarCount, summary.totalCount)}
+                    </span>
                   </div>
-                  <div className="text-sm font-semibold text-[#f7f2e7] mt-0.5 tabular-nums">
+                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
                     {formatIdInt(animBelumBayar)}
-                  </div>
-                  <div className="text-[10px] text-slate-400">
-                    {formatIdPct(summary.belumBayarCount, summary.totalCount)} dari total
                   </div>
                 </div>
               </div>
@@ -505,15 +586,18 @@ export default function StandalonePetaSebaranPage() {
               {/* Sorotan Utama */}
               {highlights.length > 0 && (
                 <div
-                  className={`p-3 rounded-lg bg-white/[0.03] border border-white/10 space-y-1.5 transition-all duration-500 ${
+                  className={`p-3.5 rounded-xl bg-[#d8be7d]/[0.06] border border-[#d8be7d]/20 space-y-2 transition-all duration-500 ${
                     cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
                   }`}
                   style={{ transitionDelay: '240ms' }}
                 >
-                  <div className="text-xs font-semibold text-[#e5cfa0]">Sorotan Utama</div>
-                  <ul className="space-y-1 text-[11px] text-slate-300 leading-relaxed">
+                  <div className="text-xs font-semibold text-[#ebd6a6]">Sorotan Utama</div>
+                  <ul className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
                     {highlights.map((h, i) => (
-                      <li key={i}>{h}</li>
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="mt-1.5 w-1 h-1 rounded-full bg-[#d8be7d] shrink-0" />
+                        <span>{h}</span>
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -609,7 +693,7 @@ export default function StandalonePetaSebaranPage() {
                             className="w-full text-left space-y-1 p-2 rounded-lg hover:bg-white/[0.05] active:scale-[0.99] transition"
                           >
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-[#f4efe4]">{u.namaUpbjj}</span>
+                              <span className="font-medium text-[#f4efe4]">{formatUtUnitName(u.namaUpbjj)}</span>
                               <span className="text-slate-300 tabular-nums">{formatIdInt(val)}</span>
                             </div>
                             <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
@@ -656,7 +740,7 @@ export default function StandalonePetaSebaranPage() {
               <div className="pt-2 border-t border-white/10">
                 <a
                   href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}`}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/12 text-xs font-medium text-[#e7decb] active:scale-[0.99] transition"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#152b47] hover:bg-[#1c385c] border border-[#d8be7d]/35 text-xs font-medium text-[#f5e6c4] active:scale-[0.99] transition shadow-sm"
                 >
                   <Download className="w-3.5 h-3.5 text-[#d8be7d]" />
                   <span>Unduh Data Lengkap (Excel)</span>

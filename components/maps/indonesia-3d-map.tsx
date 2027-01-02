@@ -758,7 +758,7 @@ export function Indonesia3DMap({
             continue
           }
 
-          const overlaps = placed.some((p) => Math.abs(p.x - sx) < 95 && Math.abs(p.y - sy) < 34)
+          const overlaps = placed.some((p) => Math.abs(p.x - sx) < 110 && Math.abs(p.y - sy) < 42)
           if (overlaps) {
             el.style.opacity = '0'
             continue
@@ -1034,21 +1034,26 @@ export function Indonesia3DMap({
         ))}
       </div>
 
-      {/* Hover Quick Info */}
+      {/* Hover Quick Info — latar gelap solid agar teks di belakang tidak tembus */}
       {hoveredInfo && (
         <div
-          className="pointer-events-none absolute z-20 px-3 py-2.5 rounded-lg bg-[#0b1727]/92 border border-[#d8be7d]/30 text-[#f3efe4] shadow-xl text-xs min-w-[190px]"
+          className="pointer-events-none absolute z-30 px-3.5 py-3 rounded-xl border border-[#d8be7d]/45 text-[#f3efe4] shadow-[0_16px_40px_rgba(2,6,14,0.88)] text-xs min-w-[205px] backdrop-blur-md"
           style={{
-            left: Math.min(hoveredInfo.x + 16, (containerRef.current?.clientWidth || 800) - 220),
+            backgroundColor: 'rgba(8, 19, 34, 0.97)',
+            left: Math.min(hoveredInfo.x + 16, (containerRef.current?.clientWidth || 800) - 230),
             top: Math.max(20, hoveredInfo.y - 36),
           }}
         >
-          <div className="font-semibold text-[#ecd59f] border-b border-white/10 pb-1 mb-1.5">
-            UT Daerah {hoveredInfo.point.namaUpbjj}
+          <div className="font-semibold text-[#ecd59f] border-b border-white/10 pb-1.5 mb-2 flex items-center justify-between gap-3">
+            <span>
+              {hoveredInfo.point.namaUpbjj.toLowerCase().startsWith('ut ')
+                ? hoveredInfo.point.namaUpbjj
+                : `UT ${hoveredInfo.point.namaUpbjj}`}
+            </span>
           </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px]">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
             <span className="text-slate-300">Total</span>
-            <span className="text-right font-semibold tabular-nums">
+            <span className="text-right font-semibold text-white tabular-nums">
               {hoveredInfo.point.totalCount.toLocaleString('id-ID')}
             </span>
             <span className="text-slate-300">Aktif</span>
@@ -1068,7 +1073,10 @@ export function Indonesia3DMap({
       )}
 
       {/* Calm Official Legend (Bottom-Left) */}
-      <div className="pointer-events-none absolute bottom-4 left-4 z-10 max-w-[270px] rounded-lg bg-[#091525]/82 border border-white/10 px-3.5 py-2.5 text-[11px] text-[#e7e2d5] space-y-1.5 backdrop-blur-xs">
+      <div
+        className="pointer-events-none absolute bottom-4 left-4 z-10 max-w-[270px] rounded-xl border border-white/15 px-3.5 py-2.5 text-[11px] text-[#e7e2d5] space-y-1.5 backdrop-blur-md shadow-lg"
+        style={{ backgroundColor: 'rgba(8, 19, 34, 0.88)' }}
+      >
         <div className="font-medium text-[#f5efe2]">
           Warna menunjukkan persentase mahasiswa yang aktif
         </div>
@@ -1091,7 +1099,10 @@ export function Indonesia3DMap({
       </div>
 
       {/* Interaction Hint (Bottom-Center) */}
-      <div className="pointer-events-none hidden sm:block absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-lg bg-[#091525]/78 border border-white/10 text-[11px] text-[#ded8ca] whitespace-nowrap backdrop-blur-xs">
+      <div
+        className="pointer-events-none hidden sm:block absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-xl border border-white/15 text-[11px] text-[#ded8ca] whitespace-nowrap backdrop-blur-md shadow-lg"
+        style={{ backgroundColor: 'rgba(8, 19, 34, 0.85)' }}
+      >
         Ketuk pulau untuk memperbesar · Ketuk pulau yang sama untuk kembali · Ketuk bola untuk melihat rincian
       </div>
     </div>
