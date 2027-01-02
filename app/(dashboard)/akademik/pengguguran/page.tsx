@@ -1306,7 +1306,7 @@ export default function PengguguranMataKuliahPage() {
                 </span>
               </div>
               <p className="mt-1.5 text-[11px] text-slate-500">
-                {formatWIBDateShort(activePeriode.pengajuanStart)} &ndash; {formatWIBDateShort(activePeriode.keputusanAkademikEnd)}
+                {formatWIBDateShort(activePeriode.pengajuanStart)} &ndash; {formatWIBDateShort(activePeriode.pengumumanDate)}
               </p>
             </div>
           </div>
@@ -2405,7 +2405,8 @@ export default function PengguguranMataKuliahPage() {
                       verifikasiProdiEnd: '2026-12-18T23:59',
                       keputusanAkademikStart: '2026-12-19T08:00',
                       keputusanAkademikEnd: '2026-12-25T23:59',
-                      pengumumanDate: '2026-12-28T08:00',
+                      pengumumanStart: '2026-12-01T08:00',
+                      pengumumanDate: '2026-12-25T23:59',
                       keterangan: 'Jadwal resmi pengguguran mata kuliah semester genap.',
                       isActive: false,
                     })
@@ -2477,7 +2478,8 @@ export default function PengguguranMataKuliahPage() {
                                   verifikasiProdiEnd: toLocalInput(p.verifikasiProdiEnd),
                                   keputusanAkademikStart: toLocalInput(p.keputusanAkademikStart),
                                   keputusanAkademikEnd: toLocalInput(p.keputusanAkademikEnd),
-                                  pengumumanDate: toLocalInput(p.pengumumanDate),
+                                  pengumumanStart: toLocalInput(p.pengajuanStart),
+                                  pengumumanDate: toLocalInput(p.pengumumanDate || p.keputusanAkademikEnd),
                                   keterangan: p.keterangan || '',
                                   isActive: p.isActive,
                                 })
@@ -3478,7 +3480,7 @@ export default function PengguguranMataKuliahPage() {
                   const method = editingPeriodeId ? 'PATCH' : 'POST'
                   const payload = {
                     ...periodeForm,
-                    pengumumanDate: periodeForm.keputusanAkademikEnd || periodeForm.pengumumanDate,
+                    pengumumanDate: periodeForm.pengumumanDate || periodeForm.keputusanAkademikEnd,
                   }
                   const res = await fetch(url, {
                     method,
@@ -3546,7 +3548,13 @@ export default function PengguguranMataKuliahPage() {
                     type="datetime-local"
                     required
                     value={periodeForm.pengajuanStart}
-                    onChange={(e) => setPeriodeForm({ ...periodeForm, pengajuanStart: e.target.value })}
+                    onChange={(e) =>
+                      setPeriodeForm({
+                        ...periodeForm,
+                        pengajuanStart: e.target.value,
+                        pengumumanStart: e.target.value,
+                      })
+                    }
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
                   />
                 </div>
@@ -3616,20 +3624,20 @@ export default function PengguguranMataKuliahPage() {
                   <label className="block font-semibold text-slate-700 mb-1">
                     Tanggal Pengumuman Hasil
                   </label>
-                  <div className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 flex items-center justify-between gap-2">
-                    <span className="font-medium tabular-nums">
-                      {(() => {
-                        const fmt = (v?: string) => {
-                          if (!v) return '-'
-                          const [dp, tp] = v.split('T')
-                          if (!dp) return v
-                          const [y, m, d] = dp.split('-')
-                          return `${d}/${m}/${y}${tp ? ` ${tp.slice(0, 5)}` : ''}`
-                        }
-                        return `${fmt(periodeForm.pengajuanStart)} s/d ${fmt(periodeForm.keputusanAkademikEnd)}`
-                      })()}
-                    </span>
-                    <span className="text-[11px] text-slate-500 shrink-0">Otomatis</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2">
+                    <input
+                      type="datetime-local"
+                      value={periodeForm.pengumumanStart ?? periodeForm.pengajuanStart}
+                      onChange={(e) => setPeriodeForm({ ...periodeForm, pengumumanStart: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+                    />
+                    <span className="text-slate-400 font-medium text-center">s/d</span>
+                    <input
+                      type="datetime-local"
+                      value={periodeForm.pengumumanDate ?? periodeForm.keputusanAkademikEnd}
+                      onChange={(e) => setPeriodeForm({ ...periodeForm, pengumumanDate: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+                    />
                   </div>
                 </div>
               </div>
