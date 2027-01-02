@@ -19,6 +19,7 @@ export interface UpbjjMapPoint {
   belumBayarCount: number
   totalCount: number
   prodiBreakdown: Array<{
+    fakultasCode?: string
     prodiCode: string
     prodiName: string
     aktifCount: number
