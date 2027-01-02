@@ -356,7 +356,7 @@ export default function SebaranDaerahPage() {
                     UT Daerah {selectedPoint.namaUpbjj} (Kode {selectedPoint.kodeUpbjj})
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Wilayah {selectedPoint.region} • {selectedPoint.prodiBreakdown.length} Program Studi
+                    Wilayah {selectedPoint.region} ({selectedPoint.prodiBreakdown.length} Program Studi)
                   </p>
                 </div>
               </div>
