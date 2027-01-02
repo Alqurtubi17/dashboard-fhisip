@@ -75,6 +75,16 @@ export default function SebaranDaerahPage() {
       .catch(() => {})
   }, [])
 
+  // Kunci scroll halaman belakang saat modal detail atau modal pembaruan terbuka
+  useEffect(() => {
+    if (!selectedPoint && !syncModalOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [selectedPoint, syncModalOpen])
+
   // Tutup modal detail dengan tombol Escape
   useEffect(() => {
     if (!selectedPoint) return
