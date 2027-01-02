@@ -5,14 +5,45 @@ import { UT_DAERAH_BY_CODE } from '@/lib/ut-daerah-geo'
 
 export const dynamic = 'force-dynamic'
 
+const DEGREE_TOKENS = new Set(['S1', 'S2', 'S3', 'D3', 'D4'])
+
+function formatProdiTitleCase(raw: string): string {
+  return raw
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      if (!word) return ''
+      const upper = word.toUpperCase()
+      if (DEGREE_TOKENS.has(upper)) return upper
+      if (/^\([A-Z0-9-]+\)$/.test(word)) return word
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    })
+    .join(' ')
+}
+
+function normalizeSebaranProdi(rawCode: string, rawName: string): { code: string; name: string } {
+  const code = rawCode.trim().toUpperCase()
+  const nameUpper = rawName.trim().toUpperCase()
+  if (
+    code === '320' ||
+    code === 'FSIP' ||
+    nameUpper.includes('PERPUSTAKAAN DAN SAINS INFORMASI') ||
+    nameUpper.includes('ILMU PERPUSTAKAAN')
+  ) {
+    return { code: 'FSIP', name: 'S1 Ilmu Perpustakaan' }
+  }
+  return { code, name: formatProdiTitleCase(rawName) }
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const masa = searchParams.get('masa')?.trim() || '20261'
     const fakultas = searchParams.get('fakultas')?.trim().toUpperCase() || 'ALL'
     const prodi = searchParams.get('prodi')?.trim().toUpperCase() || 'ALL'
+    const upbjj = searchParams.get('upbjj')?.trim().padStart(2, '0') || ''
 
-    const rows = await prisma.$queryRawUnsafe<
+    const rawRows = await prisma.$queryRawUnsafe<
       Array<{
         masa: string
         fakultasCode: string
@@ -32,24 +63,48 @@ export async function GET(req: NextRequest) {
        FROM "sebaran_ut_daerah"
        WHERE "masa" = $1
          AND ($2 = 'ALL' OR UPPER("fakultasCode") = $2)
-         AND ($3 = 'ALL' OR UPPER("prodiCode") = $3)
-       ORDER BY "namaUpbjj" ASC, "fakultasCode" ASC, "prodiName" ASC`,
+         AND ($3 = '' OR "kodeUpbjj" = $3)
+       ORDER BY "namaUpbjj" ASC, "totalCount" DESC`,
       masa,
       fakultas,
-      prodi
+      upbjj
     )
 
-    const sheetRows = rows.map((r, idx) => {
+    // Gabungkan prodi yang dinormalisasi (mis. 320 + FSIP -> S1 Ilmu Perpustakaan)
+    const mergedMap = new Map<string, (typeof rawRows)[number]>()
+    for (const r of rawRows) {
+      const norm = normalizeSebaranProdi(r.prodiCode, r.prodiName)
+      if (prodi !== 'ALL' && norm.code !== prodi) continue
+      const key = `${r.kodeUpbjj}|${r.fakultasCode}|${norm.code}`
+      const existing = mergedMap.get(key)
+      if (existing) {
+        existing.aktifCount += r.aktifCount
+        existing.nonAktifCount += r.nonAktifCount
+        existing.belumRegCount += r.belumRegCount
+        existing.belumBayarCount += r.belumBayarCount
+        existing.totalCount += r.totalCount
+      } else {
+        mergedMap.set(key, {
+          ...r,
+          prodiCode: norm.code,
+          prodiName: norm.name,
+        })
+      }
+    }
+
+    const mergedRows = Array.from(mergedMap.values()).sort(
+      (a, b) => a.namaUpbjj.localeCompare(b.namaUpbjj) || b.totalCount - a.totalCount
+    )
+
+    const sheetRows = mergedRows.map((r, idx) => {
       const geo = UT_DAERAH_BY_CODE.get(r.kodeUpbjj)
       return {
         No: idx + 1,
         Masa: r.masa,
         Fakultas: r.fakultasCode,
         'Nama Fakultas': r.fakultasName,
-        'Kode UT Daerah': r.kodeUpbjj,
-        'Nama UT Daerah': geo?.namaUpbjj || r.namaUpbjj,
+        'UT Daerah': geo?.namaUpbjj || r.namaUpbjj,
         Wilayah: geo?.region || '-',
-        'Kode Prodi': r.prodiCode,
         'Program Studi': r.prodiName,
         'Mahasiswa Aktif': r.aktifCount,
         'Non-Aktif': r.nonAktifCount,
@@ -65,11 +120,9 @@ export async function GET(req: NextRequest) {
       { wch: 10 },
       { wch: 10 },
       { wch: 32 },
-      { wch: 16 },
       { wch: 24 },
       { wch: 20 },
-      { wch: 12 },
-      { wch: 28 },
+      { wch: 34 },
       { wch: 16 },
       { wch: 14 },
       { wch: 18 },
@@ -80,11 +133,15 @@ export async function GET(req: NextRequest) {
     XLSX.utils.book_append_sheet(wb, ws, `Sebaran ${masa}`)
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
 
+    const upbjjLabel = upbjj
+      ? (UT_DAERAH_BY_CODE.get(upbjj)?.namaUpbjj || upbjj).replace(/[^a-zA-Z0-9_-]+/g, '-')
+      : 'Semua-Daerah'
+
     return new NextResponse(buffer, {
       status: 200,
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="Sebaran-UT-Daerah-${masa}-${fakultas}-${prodi}.xlsx"`,
+        'Content-Disposition': `attachment; filename="Sebaran-UT-${upbjjLabel}-${masa}.xlsx"`,
       },
     })
   } catch (error) {

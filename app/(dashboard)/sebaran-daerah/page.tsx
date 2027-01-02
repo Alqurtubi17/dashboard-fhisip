@@ -75,7 +75,17 @@ export default function SebaranDaerahPage() {
       .catch(() => {})
   }, [])
 
-  // Cegah penutupan modal (Escape / reload tab) saat pembaruan data berlangsung
+  // Tutup modal detail dengan tombol Escape
+  useEffect(() => {
+    if (!selectedPoint) return
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedPoint(null)
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [selectedPoint])
+
+  // Cegah penutupan modal sinkronisasi saat pembaruan data berlangsung
   useEffect(() => {
     if (!syncModalOpen || !syncing) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -399,7 +409,7 @@ export default function SebaranDaerahPage() {
         </div>
       </div>
 
-      {/* UT Daerah Detail Slide-Over Drawer (opens directly in view from anywhere on the page) */}
+      {/* UT Daerah Detail Centered Pop-Up Modal (Top 5 Grafik + Sisanya di Tabel + Export Excel) */}
       {mounted && selectedPoint && createPortal(
         (() => {
           const availableFaks = Array.from(
@@ -419,22 +429,28 @@ export default function SebaranDaerahPage() {
             })
             .sort((a, b) => (b[prodiSort] || 0) - (a[prodiSort] || 0))
 
+          const top5Prodi = filteredProdi.slice(0, 5)
+          const restProdi = filteredProdi.slice(5)
           const maxBarVal = Math.max(
             1,
-            ...filteredProdi.map((pb) => Math.max(pb.totalCount, pb.aktifCount + pb.nonAktifCount + pb.belumBayarCount))
+            ...top5Prodi.map((pb) => Math.max(pb.totalCount, pb.aktifCount + pb.nonAktifCount + pb.belumBayarCount))
           )
 
           return (
             <div
-              className="fixed inset-0 z-[115] bg-slate-900/50 backdrop-blur-xs flex justify-end"
+              className="fixed inset-0 z-[115] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-[fadeIn_0.18s_ease-out]"
               onClick={() => setSelectedPoint(null)}
             >
+              <style>{`
+                @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+                @keyframes popIn { from { opacity: 0; transform: scale(0.94) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+              `}</style>
               <div
-                className="bg-white w-full max-w-2xl h-full shadow-2xl border-l border-slate-200 flex flex-col"
+                className="bg-white w-full max-w-4xl max-h-[88vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-[popIn_0.22s_cubic-bezier(0.16,1,0.3,1)]"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Drawer Header */}
-                <div className="p-5 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+                {/* Modal Header */}
+                <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-[#002B49] text-amber-300 flex items-center justify-center shrink-0">
                       <MapPin className="w-5 h-5" />
@@ -448,39 +464,48 @@ export default function SebaranDaerahPage() {
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPoint(null)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&fakultas=${encodeURIComponent(prodiFakultasFilter)}&prodi=${encodeURIComponent(prodi)}&upbjj=${encodeURIComponent(selectedPoint.kodeUpbjj)}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Unduh Excel</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPoint(null)}
+                      className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 transition"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Summary Strip */}
-                <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-200 grid grid-cols-4 gap-2 shrink-0 text-center">
-                  <div className="p-2 rounded-xl bg-white border border-slate-200/80">
-                    <div className="text-[10px] font-bold uppercase text-slate-400">Total</div>
-                    <div className="text-sm font-extrabold text-slate-900">{selectedPoint.totalCount.toLocaleString('id-ID')}</div>
+                <div className="px-6 py-3 bg-slate-50/80 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+                  <div className="p-2.5 rounded-xl bg-white border border-slate-200/80 flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase text-slate-400">Total</span>
+                    <span className="text-sm font-extrabold text-slate-900">{selectedPoint.totalCount.toLocaleString('id-ID')}</span>
                   </div>
-                  <div className="p-2 rounded-xl bg-white border border-emerald-200/80">
-                    <div className="text-[10px] font-bold uppercase text-emerald-600">Aktif</div>
-                    <div className="text-sm font-extrabold text-emerald-700">{selectedPoint.aktifCount.toLocaleString('id-ID')}</div>
+                  <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase text-emerald-600">Aktif</span>
+                    <span className="text-sm font-extrabold text-emerald-700">{selectedPoint.aktifCount.toLocaleString('id-ID')}</span>
                   </div>
-                  <div className="p-2 rounded-xl bg-white border border-amber-200/80">
-                    <div className="text-[10px] font-bold uppercase text-amber-600">Non-Aktif</div>
-                    <div className="text-sm font-extrabold text-amber-700">{selectedPoint.nonAktifCount.toLocaleString('id-ID')}</div>
+                  <div className="p-2.5 rounded-xl bg-white border border-amber-200/80 flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase text-amber-600">Non-Aktif</span>
+                    <span className="text-sm font-extrabold text-amber-700">{selectedPoint.nonAktifCount.toLocaleString('id-ID')}</span>
                   </div>
-                  <div className="p-2 rounded-xl bg-white border border-rose-200/80">
-                    <div className="text-[10px] font-bold uppercase text-rose-600">Belum Bayar</div>
-                    <div className="text-sm font-extrabold text-rose-700">{selectedPoint.belumBayarCount.toLocaleString('id-ID')}</div>
+                  <div className="p-2.5 rounded-xl bg-white border border-rose-200/80 flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase text-rose-600">Belum Bayar</span>
+                    <span className="text-sm font-extrabold text-rose-700">{selectedPoint.belumBayarCount.toLocaleString('id-ID')}</span>
                   </div>
                 </div>
 
                 {/* Controls */}
-                <div className="px-5 py-3 border-b border-slate-100 space-y-2.5 shrink-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="relative flex-1 min-w-[180px]">
+                <div className="px-6 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 flex-1">
+                    <div className="relative min-w-[200px] flex-1 max-w-xs">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
@@ -531,57 +556,117 @@ export default function SebaranDaerahPage() {
                       ))}
                     </div>
                   )}
-
-                  <div className="flex items-center gap-4 text-[11px] text-slate-500">
-                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />Aktif</span>
-                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-amber-400" />Non-Aktif</span>
-                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-rose-500" />Belum Bayar</span>
-                  </div>
                 </div>
 
-                {/* Scrollable Compact Prodi Distribution */}
-                <div className="flex-1 overflow-y-auto p-5 space-y-3">
+                {/* Scrollable Body: Top 5 Grafik + Sisanya di Tabel */}
+                <div className="flex-1 overflow-y-auto p-6 space-y-6">
                   {filteredProdi.length > 0 ? (
-                    filteredProdi.map((pb) => {
-                      const wAktif = (pb.aktifCount / maxBarVal) * 100
-                      const wNonAktif = (pb.nonAktifCount / maxBarVal) * 100
-                      const wBelumBayar = (pb.belumBayarCount / maxBarVal) * 100
-                      const totalShown = pb.totalCount || pb.belumBayarCount
-
-                      return (
-                        <div key={`${pb.prodiCode}-${pb.fakultasCode || ''}`} className="space-y-1">
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              {pb.fakultasCode && (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[10px] shrink-0">
-                                  {pb.fakultasCode}
-                                </span>
-                              )}
-                              <span className="font-semibold text-slate-800 truncate" title={pb.prodiName}>
-                                {pb.prodiName}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2.5 shrink-0 text-[11px] tabular-nums">
-                              <span className="text-emerald-700 font-semibold">{pb.aktifCount.toLocaleString('id-ID')}</span>
-                              <span className="text-amber-700 font-semibold">{pb.nonAktifCount.toLocaleString('id-ID')}</span>
-                              <span className="text-rose-700 font-semibold">{pb.belumBayarCount.toLocaleString('id-ID')}</span>
-                              <span className="text-slate-900 font-bold w-14 text-right">{totalShown.toLocaleString('id-ID')}</span>
-                            </div>
-                          </div>
-                          <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
-                            {wAktif > 0 && (
-                              <div className="h-full bg-emerald-500" style={{ width: `${Math.max(wAktif, 0.5)}%` }} />
-                            )}
-                            {wNonAktif > 0 && (
-                              <div className="h-full bg-amber-400" style={{ width: `${Math.max(wNonAktif, 0.5)}%` }} />
-                            )}
-                            {wBelumBayar > 0 && (
-                              <div className="h-full bg-rose-500" style={{ width: `${Math.max(wBelumBayar, 0.5)}%` }} />
-                            )}
+                    <>
+                      {/* Grafik Top 5 */}
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                            Grafik 5 Program Studi Teratas
+                          </h4>
+                          <div className="flex items-center gap-4 text-[11px] text-slate-500 font-medium">
+                            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />Aktif</span>
+                            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-amber-400" />Non-Aktif</span>
+                            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-rose-500" />Belum Bayar</span>
                           </div>
                         </div>
-                      )
-                    })
+
+                        <div className="p-4 rounded-2xl border border-slate-200/90 bg-slate-50/50 space-y-3">
+                          {top5Prodi.map((pb, idx) => {
+                            const wAktif = (pb.aktifCount / maxBarVal) * 100
+                            const wNonAktif = (pb.nonAktifCount / maxBarVal) * 100
+                            const wBelumBayar = (pb.belumBayarCount / maxBarVal) * 100
+                            const totalShown = pb.totalCount || pb.belumBayarCount
+
+                            return (
+                              <div key={`${pb.prodiCode}-${pb.fakultasCode || ''}`} className="space-y-1">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="w-5 h-5 rounded-md bg-[#002B49]/10 text-[#002B49] text-[10px] font-bold flex items-center justify-center shrink-0">
+                                      {idx + 1}
+                                    </span>
+                                    {pb.fakultasCode && (
+                                      <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-semibold text-[10px] shrink-0">
+                                        {pb.fakultasCode}
+                                      </span>
+                                    )}
+                                    <span className="font-semibold text-slate-800 truncate" title={pb.prodiName}>
+                                      {pb.prodiName}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-3 shrink-0 text-[11px] tabular-nums">
+                                    <span className="text-emerald-700 font-semibold">{pb.aktifCount.toLocaleString('id-ID')}</span>
+                                    <span className="text-amber-700 font-semibold">{pb.nonAktifCount.toLocaleString('id-ID')}</span>
+                                    <span className="text-rose-700 font-semibold">{pb.belumBayarCount.toLocaleString('id-ID')}</span>
+                                    <span className="text-slate-900 font-bold w-14 text-right">{totalShown.toLocaleString('id-ID')}</span>
+                                  </div>
+                                </div>
+                                <div className="h-3 w-full rounded-full bg-white border border-slate-200/70 overflow-hidden flex">
+                                  {wAktif > 0 && (
+                                    <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${Math.max(wAktif, 0.5)}%` }} />
+                                  )}
+                                  {wNonAktif > 0 && (
+                                    <div className="h-full bg-amber-400 transition-all duration-300" style={{ width: `${Math.max(wNonAktif, 0.5)}%` }} />
+                                  )}
+                                  {wBelumBayar > 0 && (
+                                    <div className="h-full bg-rose-500 transition-all duration-300" style={{ width: `${Math.max(wBelumBayar, 0.5)}%` }} />
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Tabel Program Studi Lainnya */}
+                      {restProdi.length > 0 && (
+                        <div className="space-y-2.5">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                            Program Studi Lainnya
+                          </h4>
+                          <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+                            <table className="w-full text-xs text-left">
+                              <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
+                                <tr>
+                                  <th className="px-3.5 py-2.5 w-10 text-center">No</th>
+                                  <th className="px-3.5 py-2.5">Fakultas</th>
+                                  <th className="px-3.5 py-2.5">Program Studi</th>
+                                  <th className="px-3.5 py-2.5 text-right">Aktif</th>
+                                  <th className="px-3.5 py-2.5 text-right">Non-Aktif</th>
+                                  <th className="px-3.5 py-2.5 text-right">Belum Bayar</th>
+                                  <th className="px-3.5 py-2.5 text-right">Total</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {restProdi.map((pb, idx) => (
+                                  <tr key={`${pb.prodiCode}-${pb.fakultasCode || ''}`} className="hover:bg-slate-50/80">
+                                    <td className="px-3.5 py-2.5 text-center text-slate-400 font-semibold">{idx + 6}</td>
+                                    <td className="px-3.5 py-2.5 font-semibold text-slate-600">{pb.fakultasCode || '-'}</td>
+                                    <td className="px-3.5 py-2.5 font-semibold text-slate-900">{pb.prodiName}</td>
+                                    <td className="px-3.5 py-2.5 text-right font-semibold text-emerald-700 tabular-nums">
+                                      {pb.aktifCount.toLocaleString('id-ID')}
+                                    </td>
+                                    <td className="px-3.5 py-2.5 text-right font-semibold text-amber-700 tabular-nums">
+                                      {pb.nonAktifCount.toLocaleString('id-ID')}
+                                    </td>
+                                    <td className="px-3.5 py-2.5 text-right font-semibold text-rose-700 tabular-nums">
+                                      {pb.belumBayarCount.toLocaleString('id-ID')}
+                                    </td>
+                                    <td className="px-3.5 py-2.5 text-right font-bold text-slate-900 tabular-nums">
+                                      {(pb.totalCount || pb.belumBayarCount).toLocaleString('id-ID')}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <p className="text-xs text-slate-500 text-center py-8">Tidak ada program studi yang sesuai.</p>
                   )}
