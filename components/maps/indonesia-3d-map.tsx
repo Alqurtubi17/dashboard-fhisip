@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
   INDONESIA_ISLANDS_POLYGONS,
@@ -106,9 +106,14 @@ export function Indonesia3DMap({
     x: number
     y: number
   } | null>(null)
-  const [labels, setLabels] = useState<
-    Array<{ kode: string; nama: string; totalCount: number; x: number; y: number; active: boolean }>
-  >([])
+  const labelElsRef = useRef<Map<string, HTMLDivElement>>(new Map())
+  const labelCandidates = useMemo(() => {
+    return points
+      .filter((pt) => pt.kodeUpbjj !== '90' && pt.region !== 'Luar Negeri')
+      .filter((pt) => (selectedRegion ? pt.region === selectedRegion : true))
+      .sort((a, b) => (b.totalCount || 0) - (a.totalCount || 0))
+      .slice(0, selectedRegion ? 12 : 7)
+  }, [points, selectedRegion])
 
   const onSelectPointRef = useRef(onSelectPoint)
   onSelectPointRef.current = onSelectPoint
@@ -621,7 +626,7 @@ export function Indonesia3DMap({
 
     let rafId = 0
     const startTime = performance.now()
-    let lastLabelFrame = 0
+    const labelWorldPos = new THREE.Vector3()
 
     const animate = () => {
       rafId = requestAnimationFrame(animate)
@@ -717,9 +722,8 @@ export function Indonesia3DMap({
 
       renderer.render(scene, camera)
 
-      // 6. Project top UT Daerah labels every ~4 frames without overlapping
-      lastLabelFrame++
-      if (lastLabelFrame % 4 === 0 && container) {
+      // 6. Project top UT Daerah labels every frame via direct DOM transform (60fps smooth, zero React re-render)
+      if (container) {
         const w = container.clientWidth
         const h = container.clientHeight
         const activeReg = selectedRegionRef.current
@@ -728,36 +732,42 @@ export function Indonesia3DMap({
           .sort((a, b) => b.point.totalCount - a.point.totalCount)
           .slice(0, activeReg ? 12 : 7)
 
-        const placed: Array<{
-          kode: string
-          nama: string
-          totalCount: number
-          x: number
-          y: number
-          active: boolean
-        }> = []
-        const worldPos = new THREE.Vector3()
+        const placed: Array<{ x: number; y: number }> = []
         for (const c of candidates) {
-          c.wrapper.getWorldPosition(worldPos)
-          worldPos.y += 0.58
-          worldPos.project(camera)
-          if (worldPos.z > 1) continue
-          const sx = (worldPos.x * 0.5 + 0.5) * w
-          const sy = (-worldPos.y * 0.5 + 0.5) * h
-          if (sx < 40 || sx > w - 40 || sy < 40 || sy > h - 50) continue
-          const overlaps = placed.some((p) => Math.abs(p.x - sx) < 95 && Math.abs(p.y - sy) < 34)
-          if (!overlaps) {
-            placed.push({
-              kode: c.kodeUpbjj,
-              nama: c.point.namaUpbjj,
-              totalCount: c.point.totalCount,
-              x: sx,
-              y: sy,
-              active: selectedKodeRef.current === c.kodeUpbjj,
-            })
+          const el = labelElsRef.current.get(c.kodeUpbjj)
+          if (!el) continue
+
+          const regLift =
+            islandGroupsRef.current.get(
+              (c.point.region as Exclude<UtRegion, 'Luar Negeri'>) || 'Jawa'
+            )?.group.position.y || 0
+
+          labelWorldPos.set(c.basePos.x, c.basePos.y + regLift + 0.58, c.basePos.z)
+          labelWorldPos.project(camera)
+
+          if (labelWorldPos.z > 1) {
+            el.style.opacity = '0'
+            continue
           }
+
+          const sx = (labelWorldPos.x * 0.5 + 0.5) * w
+          const sy = (-labelWorldPos.y * 0.5 + 0.5) * h
+
+          if (sx < 40 || sx > w - 40 || sy < 40 || sy > h - 50) {
+            el.style.opacity = '0'
+            continue
+          }
+
+          const overlaps = placed.some((p) => Math.abs(p.x - sx) < 95 && Math.abs(p.y - sy) < 34)
+          if (overlaps) {
+            el.style.opacity = '0'
+            continue
+          }
+
+          placed.push({ x: sx, y: sy })
+          el.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) translate(-50%, -100%)`
+          el.style.opacity = '1'
         }
-        setLabels(placed)
       }
     }
     animate()
@@ -998,19 +1008,25 @@ export function Indonesia3DMap({
 
       {/* Non-overlapping UT Daerah Floating Labels (Nama + Jumlah) */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        {labels.map((lbl) => (
+        {labelCandidates.map((lbl) => (
           <div
-            key={lbl.kode}
+            key={lbl.kodeUpbjj}
+            ref={(el) => {
+              if (el) labelElsRef.current.set(lbl.kodeUpbjj, el)
+              else labelElsRef.current.delete(lbl.kodeUpbjj)
+            }}
             style={{
-              left: lbl.x,
-              top: lbl.y,
+              left: 0,
+              top: 0,
+              opacity: 0,
+              willChange: 'transform, opacity',
               textShadow: '0 1px 6px rgba(4, 10, 20, 0.95)',
             }}
-            className={`absolute -translate-x-1/2 -translate-y-full text-center whitespace-nowrap transition-opacity duration-200 ${
-              lbl.active ? 'text-[#f5e6c4]' : 'text-[#f1ece1]'
+            className={`absolute text-center whitespace-nowrap transition-opacity duration-150 ${
+              selectedKode === lbl.kodeUpbjj ? 'text-[#f5e6c4]' : 'text-[#f1ece1]'
             }`}
           >
-            <div className="text-[11px] font-semibold leading-tight">{lbl.nama}</div>
+            <div className="text-[11px] font-semibold leading-tight">{lbl.namaUpbjj}</div>
             <div className="text-[10px] text-slate-300 tabular-nums leading-tight">
               {lbl.totalCount.toLocaleString('id-ID')}
             </div>
