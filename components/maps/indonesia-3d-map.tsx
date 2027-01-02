@@ -511,9 +511,6 @@ export function Indonesia3DMap({
               <MapPin className="w-3.5 h-3.5 shrink-0" />
               <span>UT {hoveredPoint.point.namaUpbjj}</span>
             </div>
-            <span className="text-[10px] font-mono text-slate-400">
-              Kode {hoveredPoint.point.kodeUpbjj}
-            </span>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-[11px]">
             <div className="text-slate-300">Aktif:</div>

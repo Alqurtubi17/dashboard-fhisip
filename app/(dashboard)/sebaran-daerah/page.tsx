@@ -15,8 +15,6 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  BarChart3,
-  Table2,
 } from 'lucide-react'
 import { PageBanner } from '@/components/ui/page-banner'
 import {
@@ -55,10 +53,9 @@ export default function SebaranDaerahPage() {
   const [fakultasList, setFakultasList] = useState<Array<{ code: string; name: string }>>([])
   const [prodiList, setProdiList] = useState<Array<{ code: string; name: string; fakultasCode: string }>>([])
   const [selectedPoint, setSelectedPoint] = useState<UpbjjMapPoint | null>(null)
-  const [prodiViewMode, setProdiViewMode] = useState<'chart' | 'table'>('chart')
   const [prodiSearch, setProdiSearch] = useState('')
+  const [prodiFakultasFilter, setProdiFakultasFilter] = useState('ALL')
   const [prodiSort, setProdiSort] = useState<'totalCount' | 'aktifCount' | 'nonAktifCount' | 'belumBayarCount'>('totalCount')
-  const [showAllProdi, setShowAllProdi] = useState(false)
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
 
   // Sync Modal
@@ -321,238 +318,19 @@ export default function SebaranDaerahPage() {
         points={upbjjList}
         metric={metric}
         selectedKode={selectedPoint?.kodeUpbjj || null}
-        onSelectPoint={(pt) => setSelectedPoint(pt)}
+        onSelectPoint={(pt) => {
+          setProdiFakultasFilter('ALL')
+          setProdiSearch('')
+          setSelectedPoint(pt)
+        }}
       />
-
-      {/* Selected UT Daerah Detail Drawer Card */}
-      {selectedPoint && (() => {
-        const filteredProdi = [...selectedPoint.prodiBreakdown]
-          .filter((pb) => {
-            if (!prodiSearch.trim()) return true
-            const q = prodiSearch.toLowerCase()
-            return (
-              pb.prodiName.toLowerCase().includes(q) ||
-              pb.prodiCode.toLowerCase().includes(q) ||
-              (pb.fakultasCode || '').toLowerCase().includes(q)
-            )
-          })
-          .sort((a, b) => (b[prodiSort] || 0) - (a[prodiSort] || 0))
-
-        const maxChartVal = Math.max(
-          1,
-          ...filteredProdi.map((pb) => Math.max(pb.totalCount, pb.aktifCount + pb.nonAktifCount + pb.belumBayarCount))
-        )
-        const visibleProdi = showAllProdi ? filteredProdi : filteredProdi.slice(0, 10)
-
-        return (
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#002B49] text-amber-300 flex items-center justify-center shrink-0">
-                  <MapPin className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    UT Daerah {selectedPoint.namaUpbjj} (Kode {selectedPoint.kodeUpbjj})
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Wilayah {selectedPoint.region} ({selectedPoint.prodiBreakdown.length} Program Studi)
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold">
-                  Aktif: {selectedPoint.aktifCount.toLocaleString('id-ID')}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-bold">
-                  Non-Aktif: {selectedPoint.nonAktifCount.toLocaleString('id-ID')}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">
-                  Belum Bayar: {selectedPoint.belumBayarCount.toLocaleString('id-ID')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPoint(null)}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {selectedPoint.prodiBreakdown.length > 0 ? (
-              <div className="space-y-4">
-                {/* Filter & View Switcher */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={prodiSearch}
-                        onChange={(e) => setProdiSearch(e.target.value)}
-                        placeholder="Cari program studi..."
-                        className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 w-48"
-                      />
-                    </div>
-                    <select
-                      value={prodiSort}
-                      onChange={(e) => setProdiSort(e.target.value as any)}
-                      className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none"
-                    >
-                      <option value="totalCount">Urutkan: Terbanyak</option>
-                      <option value="aktifCount">Urutkan: Aktif</option>
-                      <option value="nonAktifCount">Urutkan: Non-Aktif</option>
-                      <option value="belumBayarCount">Urutkan: Belum Bayar</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    {prodiViewMode === 'chart' && (
-                      <div className="hidden md:flex items-center gap-3 text-[11px] text-slate-600 font-medium">
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />Aktif</span>
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-400" />Non-Aktif</span>
-                        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-rose-500" />Belum Bayar</span>
-                      </div>
-                    )}
-                    <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
-                      <button
-                        type="button"
-                        onClick={() => setProdiViewMode('chart')}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                          prodiViewMode === 'chart' ? 'bg-white text-[#002B49] shadow-xs' : 'text-slate-500'
-                        }`}
-                      >
-                        <BarChart3 className="w-3.5 h-3.5" />
-                        <span>Grafik</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setProdiViewMode('table')}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                          prodiViewMode === 'table' ? 'bg-white text-[#002B49] shadow-xs' : 'text-slate-500'
-                        }`}
-                      >
-                        <Table2 className="w-3.5 h-3.5" />
-                        <span>Tabel</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {prodiViewMode === 'chart' ? (
-                  <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
-                    {visibleProdi.map((pb) => {
-                      const denom = maxChartVal
-                      const wAktif = (pb.aktifCount / denom) * 100
-                      const wNonAktif = (pb.nonAktifCount / denom) * 100
-                      const wBelumBayar = (pb.belumBayarCount / denom) * 100
-                      const totalShown = pb.totalCount || pb.belumBayarCount
-
-                      return (
-                        <div key={`${pb.prodiCode}-${pb.fakultasCode || ''}`} className="group space-y-1">
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              {pb.fakultasCode && (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold shrink-0">
-                                  {pb.fakultasCode}
-                                </span>
-                              )}
-                              <span className="font-semibold text-slate-800 truncate" title={pb.prodiName}>
-                                {pb.prodiName}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2.5 shrink-0 text-[11px] tabular-nums">
-                              <span className="text-emerald-700 font-semibold">{pb.aktifCount.toLocaleString('id-ID')}</span>
-                              <span className="text-amber-700 font-semibold">{pb.nonAktifCount.toLocaleString('id-ID')}</span>
-                              <span className="text-rose-700 font-semibold">{pb.belumBayarCount.toLocaleString('id-ID')}</span>
-                              <span className="text-slate-900 font-bold w-14 text-right">{totalShown.toLocaleString('id-ID')}</span>
-                            </div>
-                          </div>
-                          <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
-                            {wAktif > 0 && (
-                              <div
-                                className="h-full bg-emerald-500 transition-all duration-300"
-                                style={{ width: `${Math.max(wAktif, 0.6)}%` }}
-                                title={`Aktif: ${pb.aktifCount.toLocaleString('id-ID')}`}
-                              />
-                            )}
-                            {wNonAktif > 0 && (
-                              <div
-                                className="h-full bg-amber-400 transition-all duration-300"
-                                style={{ width: `${Math.max(wNonAktif, 0.6)}%` }}
-                                title={`Non-Aktif: ${pb.nonAktifCount.toLocaleString('id-ID')}`}
-                              />
-                            )}
-                            {wBelumBayar > 0 && (
-                              <div
-                                className="h-full bg-rose-500 transition-all duration-300"
-                                style={{ width: `${Math.max(wBelumBayar, 0.6)}%` }}
-                                title={`Belum Bayar: ${pb.belumBayarCount.toLocaleString('id-ID')}`}
-                              />
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto max-h-[380px] border border-slate-200 rounded-xl">
-                    <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-50 text-slate-600 font-bold sticky top-0 border-b border-slate-200">
-                        <tr>
-                          <th className="px-3 py-2">Fakultas</th>
-                          <th className="px-3 py-2">Program Studi</th>
-                          <th className="px-3 py-2 text-right">Aktif</th>
-                          <th className="px-3 py-2 text-right">Non-Aktif</th>
-                          <th className="px-3 py-2 text-right">Belum Bayar</th>
-                          <th className="px-3 py-2 text-right">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {visibleProdi.map((pb) => (
-                          <tr key={`${pb.prodiCode}-${pb.fakultasCode || ''}`} className="hover:bg-slate-50">
-                            <td className="px-3 py-2 font-mono text-[11px] text-slate-600">{pb.fakultasCode || '-'}</td>
-                            <td className="px-3 py-2 font-semibold text-slate-900">{pb.prodiName}</td>
-                            <td className="px-3 py-2 text-right text-emerald-700 font-semibold">{pb.aktifCount.toLocaleString('id-ID')}</td>
-                            <td className="px-3 py-2 text-right text-amber-700 font-semibold">{pb.nonAktifCount.toLocaleString('id-ID')}</td>
-                            <td className="px-3 py-2 text-right text-rose-700 font-semibold">{pb.belumBayarCount.toLocaleString('id-ID')}</td>
-                            <td className="px-3 py-2 text-right font-bold text-slate-900">{pb.totalCount.toLocaleString('id-ID')}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {filteredProdi.length > 10 && (
-                  <div className="flex justify-center pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowAllProdi((v) => !v)}
-                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#002B49] bg-slate-100 hover:bg-slate-200 transition"
-                    >
-                      {showAllProdi
-                        ? 'Tampilkan 10 Teratas'
-                        : `Tampilkan Semua (${filteredProdi.length} Program Studi)`}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">Belum ada rincian per program studi untuk UT Daerah ini.</p>
-            )}
-          </div>
-        )
-      })()}
 
       {/* Table per UT Daerah */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">Rekapitulasi per UT Daerah</h2>
-            <p className="text-xs text-slate-500">Klik baris untuk menyorot lokasi di peta 3D</p>
+            <p className="text-xs text-slate-500">Klik baris untuk melihat rincian program studi</p>
           </div>
           <div className="relative w-full sm:w-64">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -560,7 +338,7 @@ export default function SebaranDaerahPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama atau kode UT Daerah..."
+              placeholder="Cari nama UT Daerah..."
               className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
             />
           </div>
@@ -585,13 +363,16 @@ export default function SebaranDaerahPage() {
                 return (
                   <tr
                     key={u.kodeUpbjj}
-                    onClick={() => setSelectedPoint(u)}
+                    onClick={() => {
+                      setProdiFakultasFilter('ALL')
+                      setProdiSearch('')
+                      setSelectedPoint(u)
+                    }}
                     className={`cursor-pointer transition ${
                       isSel ? 'bg-amber-50/70' : 'hover:bg-slate-50'
                     }`}
                   >
                     <td className="px-4 py-3 font-semibold text-slate-900">
-                      <span className="font-mono text-[11px] text-slate-400 mr-2">{u.kodeUpbjj}</span>
                       {u.namaUpbjj}
                     </td>
                     <td className="px-4 py-3 text-slate-600">{u.region}</td>
@@ -617,6 +398,200 @@ export default function SebaranDaerahPage() {
           </table>
         </div>
       </div>
+
+      {/* UT Daerah Detail Slide-Over Drawer (opens directly in view from anywhere on the page) */}
+      {mounted && selectedPoint && createPortal(
+        (() => {
+          const availableFaks = Array.from(
+            new Set(selectedPoint.prodiBreakdown.map((pb) => pb.fakultasCode || 'UT'))
+          )
+          const filteredProdi = [...selectedPoint.prodiBreakdown]
+            .filter((pb) => {
+              if (prodiFakultasFilter !== 'ALL' && (pb.fakultasCode || 'UT') !== prodiFakultasFilter) {
+                return false
+              }
+              if (!prodiSearch.trim()) return true
+              const q = prodiSearch.toLowerCase()
+              return (
+                pb.prodiName.toLowerCase().includes(q) ||
+                pb.prodiCode.toLowerCase().includes(q)
+              )
+            })
+            .sort((a, b) => (b[prodiSort] || 0) - (a[prodiSort] || 0))
+
+          const maxBarVal = Math.max(
+            1,
+            ...filteredProdi.map((pb) => Math.max(pb.totalCount, pb.aktifCount + pb.nonAktifCount + pb.belumBayarCount))
+          )
+
+          return (
+            <div
+              className="fixed inset-0 z-[115] bg-slate-900/50 backdrop-blur-xs flex justify-end"
+              onClick={() => setSelectedPoint(null)}
+            >
+              <div
+                className="bg-white w-full max-w-2xl h-full shadow-2xl border-l border-slate-200 flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Drawer Header */}
+                <div className="p-5 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#002B49] text-amber-300 flex items-center justify-center shrink-0">
+                      <MapPin className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        UT Daerah {selectedPoint.namaUpbjj}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Rincian Sebaran Mahasiswa per Program Studi
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPoint(null)}
+                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Summary Strip */}
+                <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-200 grid grid-cols-4 gap-2 shrink-0 text-center">
+                  <div className="p-2 rounded-xl bg-white border border-slate-200/80">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Total</div>
+                    <div className="text-sm font-extrabold text-slate-900">{selectedPoint.totalCount.toLocaleString('id-ID')}</div>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white border border-emerald-200/80">
+                    <div className="text-[10px] font-bold uppercase text-emerald-600">Aktif</div>
+                    <div className="text-sm font-extrabold text-emerald-700">{selectedPoint.aktifCount.toLocaleString('id-ID')}</div>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white border border-amber-200/80">
+                    <div className="text-[10px] font-bold uppercase text-amber-600">Non-Aktif</div>
+                    <div className="text-sm font-extrabold text-amber-700">{selectedPoint.nonAktifCount.toLocaleString('id-ID')}</div>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white border border-rose-200/80">
+                    <div className="text-[10px] font-bold uppercase text-rose-600">Belum Bayar</div>
+                    <div className="text-sm font-extrabold text-rose-700">{selectedPoint.belumBayarCount.toLocaleString('id-ID')}</div>
+                  </div>
+                </div>
+
+                {/* Controls */}
+                <div className="px-5 py-3 border-b border-slate-100 space-y-2.5 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="relative flex-1 min-w-[180px]">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={prodiSearch}
+                        onChange={(e) => setProdiSearch(e.target.value)}
+                        placeholder="Cari program studi..."
+                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
+                      />
+                    </div>
+                    <select
+                      value={prodiSort}
+                      onChange={(e) => setProdiSort(e.target.value as any)}
+                      className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none"
+                    >
+                      <option value="totalCount">Urutkan: Terbanyak</option>
+                      <option value="aktifCount">Urutkan: Aktif</option>
+                      <option value="nonAktifCount">Urutkan: Non-Aktif</option>
+                      <option value="belumBayarCount">Urutkan: Belum Bayar</option>
+                    </select>
+                  </div>
+
+                  {availableFaks.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setProdiFakultasFilter('ALL')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                          prodiFakultasFilter === 'ALL'
+                            ? 'bg-[#002B49] text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        Semua Fakultas
+                      </button>
+                      {availableFaks.map((fk) => (
+                        <button
+                          key={fk}
+                          type="button"
+                          onClick={() => setProdiFakultasFilter(fk)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                            prodiFakultasFilter === fk
+                              ? 'bg-[#002B49] text-white'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          {fk}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-4 text-[11px] text-slate-500">
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />Aktif</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-amber-400" />Non-Aktif</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-rose-500" />Belum Bayar</span>
+                  </div>
+                </div>
+
+                {/* Scrollable Compact Prodi Distribution */}
+                <div className="flex-1 overflow-y-auto p-5 space-y-3">
+                  {filteredProdi.length > 0 ? (
+                    filteredProdi.map((pb) => {
+                      const wAktif = (pb.aktifCount / maxBarVal) * 100
+                      const wNonAktif = (pb.nonAktifCount / maxBarVal) * 100
+                      const wBelumBayar = (pb.belumBayarCount / maxBarVal) * 100
+                      const totalShown = pb.totalCount || pb.belumBayarCount
+
+                      return (
+                        <div key={`${pb.prodiCode}-${pb.fakultasCode || ''}`} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {pb.fakultasCode && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[10px] shrink-0">
+                                  {pb.fakultasCode}
+                                </span>
+                              )}
+                              <span className="font-semibold text-slate-800 truncate" title={pb.prodiName}>
+                                {pb.prodiName}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2.5 shrink-0 text-[11px] tabular-nums">
+                              <span className="text-emerald-700 font-semibold">{pb.aktifCount.toLocaleString('id-ID')}</span>
+                              <span className="text-amber-700 font-semibold">{pb.nonAktifCount.toLocaleString('id-ID')}</span>
+                              <span className="text-rose-700 font-semibold">{pb.belumBayarCount.toLocaleString('id-ID')}</span>
+                              <span className="text-slate-900 font-bold w-14 text-right">{totalShown.toLocaleString('id-ID')}</span>
+                            </div>
+                          </div>
+                          <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                            {wAktif > 0 && (
+                              <div className="h-full bg-emerald-500" style={{ width: `${Math.max(wAktif, 0.5)}%` }} />
+                            )}
+                            {wNonAktif > 0 && (
+                              <div className="h-full bg-amber-400" style={{ width: `${Math.max(wNonAktif, 0.5)}%` }} />
+                            )}
+                            {wBelumBayar > 0 && (
+                              <div className="h-full bg-rose-500" style={{ width: `${Math.max(wBelumBayar, 0.5)}%` }} />
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })
+                  ) : (
+                    <p className="text-xs text-slate-500 text-center py-8">Tidak ada program studi yang sesuai.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )
+        })(),
+        document.body
+      )}
 
       {/* Sync Modal */}
       {mounted && syncModalOpen && createPortal(

@@ -4,6 +4,46 @@ import { UT_DAERAH_BY_CODE, UT_DAERAH_GEO } from '@/lib/ut-daerah-geo'
 
 export const dynamic = 'force-dynamic'
 
+const DEGREE_TOKENS = new Set(['S1', 'S2', 'S3', 'D3', 'D4'])
+
+function formatProdiTitleCase(raw: string): string {
+  return raw
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      if (!word) return ''
+      const upper = word.toUpperCase()
+      if (DEGREE_TOKENS.has(upper)) return upper
+      // Pertahankan singkatan dalam tanda kurung seperti (LAPPIN)
+      if (/^\([A-Z0-9-]+\)$/.test(word)) return word
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    })
+    .join(' ')
+}
+
+function normalizeSebaranProdi(rawCode: string, rawName: string): { code: string; name: string } {
+  const code = rawCode.trim().toUpperCase()
+  const nameUpper = rawName.trim().toUpperCase()
+
+  // Gabungkan PERPUSTAKAAN DAN SAINS INFORMASI (320) dan S1 Ilmu Perpustakaan (FSIP) menjadi satu
+  if (
+    code === '320' ||
+    code === 'FSIP' ||
+    nameUpper.includes('PERPUSTAKAAN DAN SAINS INFORMASI') ||
+    nameUpper.includes('ILMU PERPUSTAKAAN')
+  ) {
+    return {
+      code: 'FSIP',
+      name: 'S1 Ilmu Perpustakaan',
+    }
+  }
+
+  return {
+    code,
+    name: formatProdiTitleCase(rawName),
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
@@ -47,6 +87,7 @@ export async function GET(req: NextRequest) {
     for (const r of allMasaRows) {
       const fCode = r.fakultasCode || 'UT'
       const fName = r.fakultasName || 'Universitas Terbuka'
+      const normProdi = normalizeSebaranProdi(r.prodiCode, r.prodiName)
       const fEntry = fakultasMap.get(fCode) || {
         code: fCode,
         name: fName,
@@ -56,21 +97,22 @@ export async function GET(req: NextRequest) {
       fakultasMap.set(fCode, fEntry)
 
       if (fakultas === 'ALL' || fCode.toUpperCase() === fakultas) {
-        const pEntry = prodiOptionMap.get(r.prodiCode) || {
-          code: r.prodiCode,
-          name: r.prodiName,
+        const pEntry = prodiOptionMap.get(normProdi.code) || {
+          code: normProdi.code,
+          name: normProdi.name,
           fakultasCode: fCode,
           totalCount: 0,
         }
         pEntry.totalCount += r.totalCount
-        prodiOptionMap.set(r.prodiCode, pEntry)
+        prodiOptionMap.set(normProdi.code, pEntry)
       }
     }
 
     const rows = allMasaRows.filter((r) => {
       const fCode = (r.fakultasCode || 'UT').toUpperCase()
+      const normProdi = normalizeSebaranProdi(r.prodiCode, r.prodiName)
       if (fakultas !== 'ALL' && fCode !== fakultas) return false
-      if (prodi !== 'ALL' && r.prodiCode.toUpperCase() !== prodi) return false
+      if (prodi !== 'ALL' && normProdi.code.toUpperCase() !== prodi) return false
       return true
     })
 
@@ -142,21 +184,34 @@ export async function GET(req: NextRequest) {
         upbjjMap.set(r.kodeUpbjj, upbjjEntry)
       }
 
+      const normProdi = normalizeSebaranProdi(r.prodiCode, r.prodiName)
       upbjjEntry.aktifCount += r.aktifCount
       upbjjEntry.nonAktifCount += r.nonAktifCount
       upbjjEntry.belumRegCount += r.belumRegCount
       upbjjEntry.belumBayarCount += r.belumBayarCount
       upbjjEntry.totalCount += r.totalCount
-      upbjjEntry.prodiBreakdown.push({
-        fakultasCode: r.fakultasCode,
-        prodiCode: r.prodiCode,
-        prodiName: r.prodiName,
-        aktifCount: r.aktifCount,
-        nonAktifCount: r.nonAktifCount,
-        belumRegCount: r.belumRegCount,
-        belumBayarCount: r.belumBayarCount,
-        totalCount: r.totalCount,
-      })
+
+      const existingPb = upbjjEntry.prodiBreakdown.find(
+        (pb) => pb.prodiCode === normProdi.code && pb.fakultasCode === (r.fakultasCode || 'UT')
+      )
+      if (existingPb) {
+        existingPb.aktifCount += r.aktifCount
+        existingPb.nonAktifCount += r.nonAktifCount
+        existingPb.belumRegCount += r.belumRegCount
+        existingPb.belumBayarCount += r.belumBayarCount
+        existingPb.totalCount += r.totalCount
+      } else {
+        upbjjEntry.prodiBreakdown.push({
+          fakultasCode: r.fakultasCode || 'UT',
+          prodiCode: normProdi.code,
+          prodiName: normProdi.name,
+          aktifCount: r.aktifCount,
+          nonAktifCount: r.nonAktifCount,
+          belumRegCount: r.belumRegCount,
+          belumBayarCount: r.belumBayarCount,
+          totalCount: r.totalCount,
+        })
+      }
     }
 
     let upbjjList = Array.from(upbjjMap.values())
