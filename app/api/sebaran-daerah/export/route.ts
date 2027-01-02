@@ -12,14 +12,32 @@ export async function GET(req: NextRequest) {
     const fakultas = searchParams.get('fakultas')?.trim().toUpperCase() || 'ALL'
     const prodi = searchParams.get('prodi')?.trim().toUpperCase() || 'ALL'
 
-    const rows = await prisma.sebaranUtDaerah.findMany({
-      where: {
-        masa,
-        ...(fakultas !== 'ALL' ? { fakultasCode: fakultas } : {}),
-        ...(prodi !== 'ALL' ? { prodiCode: prodi } : {}),
-      },
-      orderBy: [{ namaUpbjj: 'asc' }, { fakultasCode: 'asc' }, { prodiName: 'asc' }],
-    })
+    const rows = await prisma.$queryRawUnsafe<
+      Array<{
+        masa: string
+        fakultasCode: string
+        fakultasName: string
+        kodeUpbjj: string
+        namaUpbjj: string
+        prodiCode: string
+        prodiName: string
+        aktifCount: number
+        nonAktifCount: number
+        belumRegCount: number
+        belumBayarCount: number
+        totalCount: number
+      }>
+    >(
+      `SELECT "masa", "fakultasCode", "fakultasName", "kodeUpbjj", "namaUpbjj", "prodiCode", "prodiName", "aktifCount", "nonAktifCount", "belumRegCount", "belumBayarCount", "totalCount"
+       FROM "sebaran_ut_daerah"
+       WHERE "masa" = $1
+         AND ($2 = 'ALL' OR UPPER("fakultasCode") = $2)
+         AND ($3 = 'ALL' OR UPPER("prodiCode") = $3)
+       ORDER BY "namaUpbjj" ASC, "fakultasCode" ASC, "prodiName" ASC`,
+      masa,
+      fakultas,
+      prodi
+    )
 
     const sheetRows = rows.map((r, idx) => {
       const geo = UT_DAERAH_BY_CODE.get(r.kodeUpbjj)

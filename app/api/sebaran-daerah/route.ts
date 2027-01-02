@@ -12,11 +12,31 @@ export async function GET(req: NextRequest) {
     const prodi = searchParams.get('prodi')?.trim().toUpperCase() || 'ALL'
     const search = searchParams.get('search')?.trim().toLowerCase() || ''
 
-    // Ambil seluruh baris pada masa terpilih agar daftar Fakultas & Prodi selalu lengkap
-    const allMasaRows = await prisma.sebaranUtDaerah.findMany({
-      where: { masa },
-      orderBy: [{ totalCount: 'desc' }, { namaUpbjj: 'asc' }],
-    })
+    // Ambil seluruh baris pada masa terpilih via queryRaw agar kolom fakultas selalu terbaca meski Prisma Client belum restart
+    const allMasaRows = await prisma.$queryRawUnsafe<
+      Array<{
+        id: string
+        masa: string
+        fakultasCode: string
+        fakultasName: string
+        kodeUpbjj: string
+        namaUpbjj: string
+        prodiCode: string
+        prodiName: string
+        aktifCount: number
+        nonAktifCount: number
+        belumRegCount: number
+        belumBayarCount: number
+        totalCount: number
+        syncedAt: Date
+      }>
+    >(
+      `SELECT "id", "masa", "fakultasCode", "fakultasName", "kodeUpbjj", "namaUpbjj", "prodiCode", "prodiName", "aktifCount", "nonAktifCount", "belumRegCount", "belumBayarCount", "totalCount", "syncedAt"
+       FROM "sebaran_ut_daerah"
+       WHERE "masa" = $1
+       ORDER BY "totalCount" DESC, "namaUpbjj" ASC`,
+      masa
+    )
 
     const fakultasMap = new Map<string, { code: string; name: string; totalCount: number }>()
     const prodiOptionMap = new Map<

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { cookies } from 'next/headers'
+import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { verifyAccessToken, ACCESS_COOKIE } from '@/lib/auth'
 import { getExternalToken } from '@/lib/external-auth'
@@ -65,6 +66,61 @@ function resolveFakultas(fakultasObj: any, prodiInfo: ReturnType<typeof resolveP
   }
 }
 
+async function flushBucketsToDb(masa: string, buckets: Map<string, AggBucket>, now: Date) {
+  const rows = Array.from(buckets.values())
+  if (rows.length === 0) return
+
+  // Batch upsert ringkas langsung ke tabel sebaran_ut_daerah (data terkompresi per UPBJJ & Prodi)
+  const chunkSize = 150
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const chunk = rows.slice(i, i + chunkSize)
+    const values: any[] = []
+    const placeholders = chunk.map((r, idx) => {
+      const base = idx * 14
+      values.push(
+        crypto.randomUUID(),
+        masa,
+        r.fakultasCode,
+        r.fakultasName,
+        r.kodeUpbjj,
+        r.namaUpbjj,
+        r.prodiCode,
+        r.prodiName,
+        r.aktifCount,
+        r.nonAktifCount,
+        r.belumRegCount,
+        r.belumBayarCount,
+        r.totalCount,
+        now
+      )
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}::int, $${base + 10}::int, $${base + 11}::int, $${base + 12}::int, $${base + 13}::int, $${base + 14}::timestamp, $${base + 14}::timestamp)`
+    })
+
+    const sql = `
+      INSERT INTO "sebaran_ut_daerah" (
+        "id", "masa", "fakultasCode", "fakultasName", "kodeUpbjj", "namaUpbjj",
+        "prodiCode", "prodiName", "aktifCount", "nonAktifCount", "belumRegCount",
+        "belumBayarCount", "totalCount", "syncedAt", "updatedAt"
+      )
+      VALUES ${placeholders.join(', ')}
+      ON CONFLICT ("masa", "kodeUpbjj", "prodiCode")
+      DO UPDATE SET
+        "fakultasCode" = CASE WHEN EXCLUDED."fakultasCode" <> 'UT' THEN EXCLUDED."fakultasCode" ELSE "sebaran_ut_daerah"."fakultasCode" END,
+        "fakultasName" = CASE WHEN EXCLUDED."fakultasName" <> 'Universitas Terbuka' THEN EXCLUDED."fakultasName" ELSE "sebaran_ut_daerah"."fakultasName" END,
+        "namaUpbjj" = EXCLUDED."namaUpbjj",
+        "prodiName" = EXCLUDED."prodiName",
+        "aktifCount" = "sebaran_ut_daerah"."aktifCount" + EXCLUDED."aktifCount",
+        "nonAktifCount" = "sebaran_ut_daerah"."nonAktifCount" + EXCLUDED."nonAktifCount",
+        "belumRegCount" = "sebaran_ut_daerah"."belumRegCount" + EXCLUDED."belumRegCount",
+        "belumBayarCount" = "sebaran_ut_daerah"."belumBayarCount" + EXCLUDED."belumBayarCount",
+        "totalCount" = "sebaran_ut_daerah"."totalCount" + EXCLUDED."totalCount",
+        "syncedAt" = EXCLUDED."syncedAt",
+        "updatedAt" = EXCLUDED."updatedAt"
+    `
+    await prisma.$executeRawUnsafe(sql, ...values)
+  }
+}
+
 export async function POST(req: NextRequest) {
   const token = cookies().get(ACCESS_COOKIE)?.value
   let isSuperAdmin = false
@@ -82,7 +138,6 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
   const masa = String(body.masa || '20261').trim()
   const requestedPages = Number(body.pages)
-  // pages === 0 berarti penarikan penuh seluruh halaman mahasiswa UT hingga habis
   const isFullSync = !requestedPages || requestedPages <= 0
   const maxPages = isFullSync ? 1000 : Math.min(Math.max(1, requestedPages), 1000)
   const limitPerPage = 5000
@@ -125,20 +180,11 @@ export async function POST(req: NextRequest) {
           [tokenRes.headerName]: `${tokenRes.headerPrefix}${tokenRes.token}`,
         }
 
-        const buckets = new Map<string, AggBucket>()
-        const nimLookup = new Map<
-          string,
-          {
-            fakultasCode: string
-            fakultasName: string
-            kodeUpbjj: string
-            namaUpbjj: string
-            prodiCode: string
-            prodiName: string
-          }
-        >()
+        // Bersihkan rekap masa lama sebelum menyimpan hasil kompresi baru secara langsung per batch
+        await prisma.$executeRawUnsafe(`DELETE FROM "sebaran_ut_daerah" WHERE "masa" = $1`, masa)
 
         const getOrCreateBucket = (
+          map: Map<string, AggBucket>,
           fakultasCode: string,
           fakultasName: string,
           kodeUpbjj: string,
@@ -147,7 +193,7 @@ export async function POST(req: NextRequest) {
           prodiName: string
         ): AggBucket => {
           const key = `${kodeUpbjj}|${prodiCode}`
-          let b = buckets.get(key)
+          let b = map.get(key)
           if (!b) {
             const geo = UT_DAERAH_BY_CODE.get(kodeUpbjj)
             b = {
@@ -163,20 +209,23 @@ export async function POST(req: NextRequest) {
               belumBayarCount: 0,
               totalCount: 0,
             }
-            buckets.set(key, b)
+            map.set(key, b)
           }
           return b
         }
 
-        // Phase 1: Tarik Data Pribadi Seluruh Fakultas UT (Aktif, Non-Aktif, Belum Reg, Prodi, UT Daerah)
         type PageFetchResult = { items: any[]; totalPages: number | null }
         const concurrency = 5
         const dpBaseUrl =
           dpConfig?.targetUrl || 'https://api-srs.ut.ac.id/api-srs-mahasiswa/v1/data-pribadi'
         let detectedTotalPages: number | null = null
+        let totalProcessed = 0
 
+        // Phase 1: Tarik Data Pribadi, langsung kompres per UT Daerah & Prodi, lalu simpan langsung per batch ke DB
         for (let start = 1; start <= maxPages; start += concurrency) {
-          const effectiveMax: number = detectedTotalPages ? Math.min(maxPages, detectedTotalPages) : maxPages
+          const effectiveMax: number = detectedTotalPages
+            ? Math.min(maxPages, detectedTotalPages)
+            : maxPages
           if (start > effectiveMax) break
 
           const pages: number[] = Array.from(
@@ -190,8 +239,8 @@ export async function POST(req: NextRequest) {
             type: 'progress',
             percentage: pct,
             statusText: detectedTotalPages
-              ? `Mengambil data mahasiswa seluruh fakultas (hal. ${pages[0]}–${pages[pages.length - 1]} dari ${detectedTotalPages})...`
-              : `Mengambil data mahasiswa seluruh fakultas (hal. ${pages[0]}–${pages[pages.length - 1]})...`,
+              ? `Mengompresi & menyimpan data mahasiswa (hal. ${pages[0]}–${pages[pages.length - 1]} dari ${detectedTotalPages})...`
+              : `Mengompresi & menyimpan data mahasiswa (hal. ${pages[0]}–${pages[pages.length - 1]})...`,
           })
 
           const results: PageFetchResult[] = await Promise.all(
@@ -230,6 +279,7 @@ export async function POST(req: NextRequest) {
           const flat: any[] = results.flatMap((r: PageFetchResult) => r.items)
           if (flat.length === 0) break
 
+          const batchBuckets = new Map<string, AggBucket>()
           for (const item of flat) {
             const rawProdiCode = String(
               item.info_ut?.program_studi?.kode_program_studi || ''
@@ -257,22 +307,12 @@ export async function POST(req: NextRequest) {
               .trim()
               .padStart(2, '0')
             const namaUpbjj = String(item.info_ut?.upbjj?.nama_upbjj || 'Lain lain').trim()
-            const nim = String(item.nim || '').trim()
-            if (nim) {
-              nimLookup.set(nim, {
-                fakultasCode,
-                fakultasName,
-                kodeUpbjj,
-                namaUpbjj,
-                prodiCode,
-                prodiName,
-              })
-            }
 
             const statusStr = String(item.status_data_pribadi?.keterangan || '')
               .trim()
               .toLowerCase()
             const b = getOrCreateBucket(
+              batchBuckets,
               fakultasCode,
               fakultasName,
               kodeUpbjj,
@@ -290,13 +330,16 @@ export async function POST(req: NextRequest) {
             }
           }
 
-          // Jika jumlah item yang kembali lebih sedikit dari kapasitas batch penuh, berarti sudah mencapai halaman terakhir
+          totalProcessed += flat.length
+          await flushBucketsToDb(masa, batchBuckets, new Date())
+          batchBuckets.clear()
+
           if (flat.length < pages.length * limitPerPage) {
             break
           }
         }
 
-        // Phase 2: Tarik Data Billing Masa (Status Belum Bayar Registrasi Seluruh Fakultas)
+        // Phase 2: Tarik Data Billing Masa & langsung simpan agregasi Belum Bayar Registrasi per batch
         const billBaseUrl =
           billConfig?.targetUrl || 'https://api-srs.ut.ac.id/api-srs-mahasiswa/v1/data-billing'
         const maxBillPages = isFullSync ? 500 : Math.min(maxPages, 200)
@@ -314,12 +357,12 @@ export async function POST(req: NextRequest) {
             (_, i) => start + i
           )
           const denom: number = detectedBillPages || 60
-          const pct = 58 + Math.min(34, Math.round((start / denom) * 34))
+          const pct = 58 + Math.min(38, Math.round((start / denom) * 38))
 
           send({
             type: 'progress',
             percentage: pct,
-            statusText: `Memeriksa tagihan registrasi belum terbayar masa ${masa} (hal. ${pages[0]}–${pages[pages.length - 1]})...`,
+            statusText: `Mengompresi tagihan registrasi masa ${masa} (hal. ${pages[0]}–${pages[pages.length - 1]})...`,
           })
 
           const results: PageFetchResult[] = await Promise.all(
@@ -359,6 +402,7 @@ export async function POST(req: NextRequest) {
           const flat: any[] = results.flatMap((r: PageFetchResult) => r.items)
           if (flat.length === 0) break
 
+          const batchBuckets = new Map<string, AggBucket>()
           for (const bill of flat) {
             const kodeStatusBayar = String(bill.status_pembayaran?.kode_status_terbayar ?? '')
             const kodeStatusBilling = String(
@@ -368,40 +412,29 @@ export async function POST(req: NextRequest) {
 
             const nim = String(bill.nim || '').trim()
             if (!nim || seenUnpaidNims.has(nim)) continue
+            seenUnpaidNims.add(nim)
 
-            const studentMeta = nimLookup.get(nim)
             const rawBillUpbjj = bill.billing_info?.[0]?.wilayah_ujian?.upbjj
             const rawBillProdi = bill.billing_info?.[0]?.program_studi || bill.program_studi
 
-            const kodeUpbjj = String(
-              studentMeta?.kodeUpbjj || rawBillUpbjj?.kode_upbjj || '00'
-            )
+            const kodeUpbjj = String(rawBillUpbjj?.kode_upbjj || '00')
               .trim()
               .padStart(2, '0')
-            const namaUpbjj = String(
-              studentMeta?.namaUpbjj || rawBillUpbjj?.nama_upbjj || 'Lain lain'
-            ).trim()
+            const namaUpbjj = String(rawBillUpbjj?.nama_upbjj || 'Lain lain').trim()
 
-            let fakultasCode = studentMeta?.fakultasCode || 'UT'
-            let fakultasName = studentMeta?.fakultasName || 'Universitas Terbuka'
-            let prodiCode = studentMeta?.prodiCode || ''
-            let prodiName = studentMeta?.prodiName || ''
+            const rawCode = String(rawBillProdi?.kode_program_studi || '').trim()
+            const rawName = String(rawBillProdi?.nama_program_studi || '').trim()
+            const pInfo = resolveProdiInfo(rawCode || rawName)
+            const fk = resolveFakultas(rawBillProdi?.fakultas, pInfo)
+            const prodiCode = (pInfo?.officialCode || rawCode || 'LAINNYA')
+              .slice(0, 20)
+              .toUpperCase()
+            const prodiName = pInfo?.name || rawName || 'Program Studi Lainnya'
 
-            if (!studentMeta) {
-              const rawCode = String(rawBillProdi?.kode_program_studi || '').trim()
-              const rawName = String(rawBillProdi?.nama_program_studi || '').trim()
-              const pInfo = resolveProdiInfo(rawCode || rawName)
-              const fk = resolveFakultas(rawBillProdi?.fakultas, pInfo)
-              fakultasCode = fk.fakultasCode
-              fakultasName = fk.fakultasName
-              prodiCode = (pInfo?.officialCode || rawCode || 'LAINNYA').slice(0, 20).toUpperCase()
-              prodiName = pInfo?.name || rawName || 'Program Studi Lainnya'
-            }
-
-            seenUnpaidNims.add(nim)
             const b = getOrCreateBucket(
-              fakultasCode,
-              fakultasName,
+              batchBuckets,
+              fk.fakultasCode,
+              fk.fakultasName,
               kodeUpbjj,
               namaUpbjj,
               prodiCode,
@@ -410,49 +443,18 @@ export async function POST(req: NextRequest) {
             b.belumBayarCount += 1
           }
 
+          await flushBucketsToDb(masa, batchBuckets, new Date())
+          batchBuckets.clear()
+
           if (flat.length < pages.length * limitPerPage) {
             break
           }
         }
 
         send({
-          type: 'progress',
-          percentage: 95,
-          statusText: 'Menyimpan rekap sebaran seluruh fakultas per UT Daerah...',
-        })
-
-        const now = new Date()
-        const finalRows = Array.from(buckets.values())
-
-        await prisma.$transaction([
-          prisma.sebaranUtDaerah.deleteMany({ where: { masa } }),
-          ...(finalRows.length > 0
-            ? [
-                prisma.sebaranUtDaerah.createMany({
-                  data: finalRows.map((r) => ({
-                    masa,
-                    fakultasCode: r.fakultasCode,
-                    fakultasName: r.fakultasName,
-                    kodeUpbjj: r.kodeUpbjj,
-                    namaUpbjj: r.namaUpbjj,
-                    prodiCode: r.prodiCode,
-                    prodiName: r.prodiName,
-                    aktifCount: r.aktifCount,
-                    nonAktifCount: r.nonAktifCount,
-                    belumRegCount: r.belumRegCount,
-                    belumBayarCount: r.belumBayarCount,
-                    totalCount: r.totalCount,
-                    syncedAt: now,
-                  })),
-                }),
-              ]
-            : []),
-        ])
-
-        send({
           type: 'complete',
           percentage: 100,
-          message: `Pembaruan peta sebaran seluruh fakultas masa ${masa} selesai (${finalRows.length} kelompok UT Daerah & Prodi).`,
+          message: `Pembaruan peta sebaran masa ${masa} selesai (${totalProcessed.toLocaleString('id-ID')} data mahasiswa dikompresi & disimpan langsung ke database).`,
         })
       } catch (err: any) {
         send({

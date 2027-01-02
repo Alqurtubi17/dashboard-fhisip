@@ -72,6 +72,27 @@ export default function SebaranDaerahPage() {
       .catch(() => {})
   }, [])
 
+  // Cegah penutupan modal (Escape / reload tab) saat pembaruan data berlangsung
+  useEffect(() => {
+    if (!syncModalOpen || !syncing) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true)
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [syncModalOpen, syncing])
+
   const fetchSebaran = async () => {
     try {
       setLoading(true)
@@ -413,18 +434,29 @@ export default function SebaranDaerahPage() {
 
       {/* Sync Modal */}
       {mounted && syncModalOpen && createPortal(
-        <div className="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-slate-900">Perbarui Data Sebaran UT Daerah</h3>
-              <button
-                type="button"
-                onClick={() => !syncing && setSyncModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              {!syncing && (
+                <button
+                  type="button"
+                  onClick={() => setSyncModalOpen(false)}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
+
+            {syncing && (
+              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium">
+                Proses kompresi dan penyimpanan sedang berjalan. Jendela ini dikunci sementara agar pembaruan tidak terputus.
+              </div>
+            )}
 
             <div className="space-y-2 text-xs">
               <label className="font-semibold text-slate-700 block">Cakupan Pengambilan Data:</label>
