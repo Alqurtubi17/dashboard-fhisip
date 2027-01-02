@@ -537,3 +537,4 @@ export function Indonesia3DMap({
     </div>
   )
 }
+

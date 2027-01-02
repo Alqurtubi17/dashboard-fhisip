@@ -229,6 +229,8 @@ model PortalMahasiswa {
 model SebaranUtDaerah {
   id              String   @id @default(cuid())
   masa            String   @default("20261")
+  fakultasCode    String   @default("UT")
+  fakultasName    String   @default("Universitas Terbuka")
   kodeUpbjj       String
   namaUpbjj       String
   prodiCode       String
@@ -242,6 +244,7 @@ model SebaranUtDaerah {
   updatedAt       DateTime @updatedAt
 
   @@unique([masa, kodeUpbjj, prodiCode])
+  @@index([masa, fakultasCode])
   @@index([masa, kodeUpbjj])
   @@index([masa, prodiCode])
   @@map("sebaran_ut_daerah")

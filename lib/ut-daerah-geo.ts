@@ -108,3 +108,4 @@ export const INDONESIA_ISLANDS_POLYGONS: Array<{ name: string; coords: Array<[nu
     ],
   },
 ]
+

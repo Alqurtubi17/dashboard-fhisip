@@ -8,18 +8,49 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const masa = searchParams.get('masa')?.trim() || '20261'
+    const fakultas = searchParams.get('fakultas')?.trim().toUpperCase() || 'ALL'
     const prodi = searchParams.get('prodi')?.trim().toUpperCase() || 'ALL'
     const search = searchParams.get('search')?.trim().toLowerCase() || ''
 
-    const rows = await prisma.sebaranUtDaerah.findMany({
-      where: {
-        masa,
-        ...(prodi !== 'ALL' ? { prodiCode: prodi } : {}),
-      },
+    // Ambil seluruh baris pada masa terpilih agar daftar Fakultas & Prodi selalu lengkap
+    const allMasaRows = await prisma.sebaranUtDaerah.findMany({
+      where: { masa },
       orderBy: [{ totalCount: 'desc' }, { namaUpbjj: 'asc' }],
     })
 
-    // Aggregate per UT Daerah (UPBJJ)
+    const fakultasMap = new Map<string, { code: string; name: string; totalCount: number }>()
+    const prodiOptionMap = new Map<
+      string,
+      { code: string; name: string; fakultasCode: string; totalCount: number }
+    >()
+
+    for (const r of allMasaRows) {
+      const fEntry = fakultasMap.get(r.fakultasCode) || {
+        code: r.fakultasCode,
+        name: r.fakultasName,
+        totalCount: 0,
+      }
+      fEntry.totalCount += r.totalCount
+      fakultasMap.set(r.fakultasCode, fEntry)
+
+      if (fakultas === 'ALL' || r.fakultasCode.toUpperCase() === fakultas) {
+        const pEntry = prodiOptionMap.get(r.prodiCode) || {
+          code: r.prodiCode,
+          name: r.prodiName,
+          fakultasCode: r.fakultasCode,
+          totalCount: 0,
+        }
+        pEntry.totalCount += r.totalCount
+        prodiOptionMap.set(r.prodiCode, pEntry)
+      }
+    }
+
+    const rows = allMasaRows.filter((r) => {
+      if (fakultas !== 'ALL' && r.fakultasCode.toUpperCase() !== fakultas) return false
+      if (prodi !== 'ALL' && r.prodiCode.toUpperCase() !== prodi) return false
+      return true
+    })
+
     const upbjjMap = new Map<
       string,
       {
@@ -34,6 +65,7 @@ export async function GET(req: NextRequest) {
         belumBayarCount: number
         totalCount: number
         prodiBreakdown: Array<{
+          fakultasCode: string
           prodiCode: string
           prodiName: string
           aktifCount: number
@@ -45,7 +77,6 @@ export async function GET(req: NextRequest) {
       }
     >()
 
-    // Seed all known geo UPBJJ entries so the 3D map always shows the Indonesian network
     for (const geo of UT_DAERAH_GEO) {
       upbjjMap.set(geo.kodeUpbjj, {
         kodeUpbjj: geo.kodeUpbjj,
@@ -61,19 +92,6 @@ export async function GET(req: NextRequest) {
         prodiBreakdown: [],
       })
     }
-
-    const prodiMap = new Map<
-      string,
-      {
-        prodiCode: string
-        prodiName: string
-        aktifCount: number
-        nonAktifCount: number
-        belumRegCount: number
-        belumBayarCount: number
-        totalCount: number
-      }
-    >()
 
     let lastSyncedAt: Date | null = null
 
@@ -107,6 +125,7 @@ export async function GET(req: NextRequest) {
       upbjjEntry.belumBayarCount += r.belumBayarCount
       upbjjEntry.totalCount += r.totalCount
       upbjjEntry.prodiBreakdown.push({
+        fakultasCode: r.fakultasCode,
         prodiCode: r.prodiCode,
         prodiName: r.prodiName,
         aktifCount: r.aktifCount,
@@ -115,22 +134,6 @@ export async function GET(req: NextRequest) {
         belumBayarCount: r.belumBayarCount,
         totalCount: r.totalCount,
       })
-
-      const pEntry = prodiMap.get(r.prodiCode) || {
-        prodiCode: r.prodiCode,
-        prodiName: r.prodiName,
-        aktifCount: 0,
-        nonAktifCount: 0,
-        belumRegCount: 0,
-        belumBayarCount: 0,
-        totalCount: 0,
-      }
-      pEntry.aktifCount += r.aktifCount
-      pEntry.nonAktifCount += r.nonAktifCount
-      pEntry.belumRegCount += r.belumRegCount
-      pEntry.belumBayarCount += r.belumBayarCount
-      pEntry.totalCount += r.totalCount
-      prodiMap.set(r.prodiCode, pEntry)
     }
 
     let upbjjList = Array.from(upbjjMap.values())
@@ -157,18 +160,18 @@ export async function GET(req: NextRequest) {
       { aktifCount: 0, nonAktifCount: 0, belumRegCount: 0, belumBayarCount: 0, totalCount: 0 }
     )
 
-    const prodiSummary = Array.from(prodiMap.values()).sort((a, b) => b.totalCount - a.totalCount)
-
     return NextResponse.json({
       success: true,
       data: {
         masa,
+        fakultas,
         prodi,
-        hasData: rows.length > 0,
+        hasData: allMasaRows.length > 0,
         lastSyncedAt,
         totals,
         upbjjList,
-        prodiSummary,
+        fakultasList: Array.from(fakultasMap.values()).sort((a, b) => b.totalCount - a.totalCount),
+        prodiList: Array.from(prodiOptionMap.values()).sort((a, b) => b.totalCount - a.totalCount),
       },
     })
   } catch (error: any) {

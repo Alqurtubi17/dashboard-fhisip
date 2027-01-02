@@ -9,14 +9,16 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const masa = searchParams.get('masa')?.trim() || '20261'
+    const fakultas = searchParams.get('fakultas')?.trim().toUpperCase() || 'ALL'
     const prodi = searchParams.get('prodi')?.trim().toUpperCase() || 'ALL'
 
     const rows = await prisma.sebaranUtDaerah.findMany({
       where: {
         masa,
+        ...(fakultas !== 'ALL' ? { fakultasCode: fakultas } : {}),
         ...(prodi !== 'ALL' ? { prodiCode: prodi } : {}),
       },
-      orderBy: [{ namaUpbjj: 'asc' }, { prodiName: 'asc' }],
+      orderBy: [{ namaUpbjj: 'asc' }, { fakultasCode: 'asc' }, { prodiName: 'asc' }],
     })
 
     const sheetRows = rows.map((r, idx) => {
@@ -24,6 +26,8 @@ export async function GET(req: NextRequest) {
       return {
         No: idx + 1,
         Masa: r.masa,
+        Fakultas: r.fakultasCode,
+        'Nama Fakultas': r.fakultasName,
         'Kode UT Daerah': r.kodeUpbjj,
         'Nama UT Daerah': geo?.namaUpbjj || r.namaUpbjj,
         Wilayah: geo?.region || '-',
@@ -41,6 +45,8 @@ export async function GET(req: NextRequest) {
     ws['!cols'] = [
       { wch: 6 },
       { wch: 10 },
+      { wch: 10 },
+      { wch: 32 },
       { wch: 16 },
       { wch: 24 },
       { wch: 20 },
@@ -60,7 +66,7 @@ export async function GET(req: NextRequest) {
       status: 200,
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="Sebaran-UT-Daerah-${masa}-${prodi}.xlsx"`,
+        'Content-Disposition': `attachment; filename="Sebaran-UT-Daerah-${masa}-${fakultas}-${prodi}.xlsx"`,
       },
     })
   } catch (error) {

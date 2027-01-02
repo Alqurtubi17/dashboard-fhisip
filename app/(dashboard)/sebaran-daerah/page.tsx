@@ -24,19 +24,6 @@ import {
 } from '@/components/maps/indonesia-3d-map'
 import { useDebounce } from '@/hooks/useDebounce'
 
-const PRODI_OPTIONS = [
-  { code: 'ALL', name: 'Semua Program Studi (9 Prodi)' },
-  { code: 'FSIH', name: 'S1 Ilmu Hukum' },
-  { code: 'FSAP', name: 'S1 Administrasi Publik' },
-  { code: 'FSAB', name: 'S1 Administrasi Bisnis' },
-  { code: 'FSIK', name: 'S1 Ilmu Komunikasi' },
-  { code: 'FSPE', name: 'S1 Ilmu Pemerintahan' },
-  { code: 'FSSO', name: 'S1 Sosiologi' },
-  { code: 'FSIP', name: 'S1 Ilmu Perpustakaan' },
-  { code: 'FSSP', name: 'S1 Perpajakan' },
-  { code: 'FSSI', name: 'S1 Sastra Inggris' },
-]
-
 const MASA_OPTIONS = [
   { value: '20261', label: '2026 Ganjil (20261)' },
   { value: '20252', label: '2025 Genap (20252)' },
@@ -46,6 +33,7 @@ const MASA_OPTIONS = [
 export default function SebaranDaerahPage() {
   const [mounted, setMounted] = useState(false)
   const [masa, setMasa] = useState('20261')
+  const [fakultas, setFakultas] = useState('ALL')
   const [prodi, setProdi] = useState('ALL')
   const [metric, setMetric] = useState<MapMetricKey>('totalCount')
   const [search, setSearch] = useState('')
@@ -62,12 +50,14 @@ export default function SebaranDaerahPage() {
     totalCount: 0,
   })
   const [upbjjList, setUpbjjList] = useState<UpbjjMapPoint[]>([])
+  const [fakultasList, setFakultasList] = useState<Array<{ code: string; name: string }>>([])
+  const [prodiList, setProdiList] = useState<Array<{ code: string; name: string; fakultasCode: string }>>([])
   const [selectedPoint, setSelectedPoint] = useState<UpbjjMapPoint | null>(null)
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
 
   // Sync Modal
   const [syncModalOpen, setSyncModalOpen] = useState(false)
-  const [syncPages, setSyncPages] = useState<number>(15)
+  const [syncPages, setSyncPages] = useState<number>(0)
   const [syncing, setSyncing] = useState(false)
   const [syncProgress, setSyncProgress] = useState<{ percentage: number; statusText: string } | null>(null)
   const [syncResult, setSyncResult] = useState<{ success: boolean; message: string } | null>(null)
@@ -85,7 +75,7 @@ export default function SebaranDaerahPage() {
   const fetchSebaran = async () => {
     try {
       setLoading(true)
-      const params = new URLSearchParams({ masa, prodi, search: debouncedSearch })
+      const params = new URLSearchParams({ masa, fakultas, prodi, search: debouncedSearch })
       const res = await fetch(`/api/sebaran-daerah?${params.toString()}`, { cache: 'no-store' })
       const json = await res.json()
       if (json.success && json.data) {
@@ -93,6 +83,8 @@ export default function SebaranDaerahPage() {
         setLastSyncedAt(json.data.lastSyncedAt)
         setTotals(json.data.totals)
         setUpbjjList(json.data.upbjjList)
+        setFakultasList(json.data.fakultasList || [])
+        setProdiList(json.data.prodiList || [])
       }
     } catch (e) {
       console.error('Failed to load sebaran:', e)
@@ -103,7 +95,7 @@ export default function SebaranDaerahPage() {
 
   useEffect(() => {
     void fetchSebaran()
-  }, [masa, prodi, debouncedSearch])
+  }, [masa, fakultas, prodi, debouncedSearch])
 
   const handleSync = async () => {
     setSyncing(true)
@@ -163,7 +155,7 @@ export default function SebaranDaerahPage() {
     <div className="space-y-6">
       <PageBanner
         title="Sebaran Mahasiswa & Tagihan UT Daerah"
-        description="Pemetaan 3D status aktif, non-aktif, dan tagihan registrasi belum terbayar per Program Studi dan UT Daerah di seluruh Indonesia."
+        description="Pemetaan 3D status aktif, non-aktif, dan tagihan registrasi belum terbayar seluruh fakultas per UT Daerah di Indonesia."
       />
 
       {/* Toolbar */}
@@ -180,11 +172,26 @@ export default function SebaranDaerahPage() {
           </select>
 
           <select
-            value={prodi}
-            onChange={(e) => setProdi(e.target.value)}
+            value={fakultas}
+            onChange={(e) => {
+              setFakultas(e.target.value)
+              setProdi('ALL')
+            }}
             className="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20"
           >
-            {PRODI_OPTIONS.map((p) => (
+            <option value="ALL">Semua Fakultas UT</option>
+            {fakultasList.map((f) => (
+              <option key={f.code} value={f.code}>{f.code} — {f.name}</option>
+            ))}
+          </select>
+
+          <select
+            value={prodi}
+            onChange={(e) => setProdi(e.target.value)}
+            className="px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ut-navy/20 max-w-[260px]"
+          >
+            <option value="ALL">Semua Program Studi</option>
+            {prodiList.map((p) => (
               <option key={p.code} value={p.code}>{p.name}</option>
             ))}
           </select>
@@ -221,7 +228,7 @@ export default function SebaranDaerahPage() {
             </button>
           )}
           <a
-            href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&prodi=${encodeURIComponent(prodi)}`}
+            href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&fakultas=${encodeURIComponent(fakultas)}&prodi=${encodeURIComponent(prodi)}`}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition"
           >
             <Download className="w-3.5 h-3.5" />
@@ -423,9 +430,9 @@ export default function SebaranDaerahPage() {
               <label className="font-semibold text-slate-700 block">Cakupan Pengambilan Data:</label>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { label: 'Cepat (50 rb)', pages: 10 },
-                  { label: 'Sedang (150 rb)', pages: 30 },
-                  { label: 'Lengkap (500 rb+)', pages: 100 },
+                  { label: 'Semua Data UT', pages: 0 },
+                  { label: 'Sampel 50 rb', pages: 10 },
+                  { label: 'Parsial 500 rb', pages: 100 },
                 ].map((opt) => (
                   <button
                     key={opt.pages}
@@ -502,3 +509,4 @@ export default function SebaranDaerahPage() {
     </div>
   )
 }
+
