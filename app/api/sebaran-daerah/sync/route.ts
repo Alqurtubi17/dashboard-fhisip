@@ -158,10 +158,17 @@ export async function POST(req: NextRequest) {
           statusText: 'Menghubungkan ke layanan data akademik UT...',
         })
 
-        const [dpConfig, billConfig] = await Promise.all([
+        const [vaConfig, hsConfig, billConfig] = await Promise.all([
+          prisma.apiConfig.findUnique({ where: { code: 'VA_BVU_DHIM_Y' } }),
           prisma.apiConfig.findUnique({ where: { code: 'H_HSRE6NTWU' } }),
           prisma.apiConfig.findUnique({ where: { code: 'F_TG_FH3J_R6E' } }),
         ])
+
+        const dpConfig =
+          (vaConfig && vaConfig.status !== 'INACTIVE' ? vaConfig : null) ||
+          (hsConfig && hsConfig.status !== 'INACTIVE' ? hsConfig : null) ||
+          vaConfig ||
+          hsConfig
 
         const providerId = dpConfig?.providerId || 'cms2xftc200005b3u3qzeqr8l'
         const tokenRes = await getExternalToken(providerId)
@@ -248,6 +255,46 @@ export async function POST(req: NextRequest) {
           const results: PageFetchResult[] = await Promise.all(
             pages.map(async (pIdx: number): Promise<PageFetchResult> => {
               try {
+                if (dpConfig?.graphqlQuery) {
+                  const queryStr = dpConfig.graphqlQuery.split(/variables\s*:\s*(?:\|-)?/)[0].trim()
+                  const vars: Record<string, any> = {}
+                  if (queryStr.includes('$skip')) vars.skip = (pIdx - 1) * limitPerPage
+                  if (queryStr.includes('$limit')) vars.limit = limitPerPage
+                  if (queryStr.includes('$take')) vars.take = limitPerPage
+                  if (queryStr.includes('$page')) vars.page = pIdx
+                  if (queryStr.includes('$sort')) vars.sort = 'ASC'
+                  if (queryStr.includes('$search')) vars.search = ''
+
+                  const res = await fetch(dpBaseUrl, {
+                    method: 'POST',
+                    headers: authHeaders,
+                    body: JSON.stringify({ query: queryStr, variables: vars }),
+                  })
+                  if (!res.ok) return { items: [], totalPages: null }
+                  const json = await res.json()
+                  const dataObj = json?.data || {}
+                  let items: any[] = []
+                  let totalPagesVal: number | null = null
+                  for (const val of Object.values(dataObj) as any[]) {
+                    if (Array.isArray(val)) {
+                      items = val
+                      break
+                    }
+                    if (val && typeof val === 'object') {
+                      const arr = val.items || val.data || val.rows || val.dataPribadi
+                      if (Array.isArray(arr)) {
+                        items = arr
+                        const totalItems = Number(val.total || val.totalCount || val.meta?.total || 0)
+                        const tp = Number(val.totalPages || val.meta?.totalPages || 0)
+                        if (tp > 0) totalPagesVal = tp
+                        else if (totalItems > 0) totalPagesVal = Math.ceil(totalItems / limitPerPage)
+                        break
+                      }
+                    }
+                  }
+                  return { items, totalPages: totalPagesVal }
+                }
+
                 const u = new URL(dpBaseUrl)
                 u.searchParams.set('limit', String(limitPerPage))
                 u.searchParams.set('page', String(pIdx))
@@ -282,15 +329,21 @@ export async function POST(req: NextRequest) {
           if (flat.length === 0) break
 
           for (const item of flat) {
+            const prodiObj = item.info_ut?.program_studi || item.programStudi || item.program_studi
             const rawProdiCode = String(
-              item.info_ut?.program_studi?.kode_program_studi || ''
+              prodiObj?.kode_program_studi || prodiObj?.kodeProgramStudi || ''
             ).trim()
             const rawProdiName = String(
-              item.info_ut?.program_studi?.nama_program_studi || ''
+              prodiObj?.nama_program_studi || prodiObj?.namaProgramStudi || ''
             ).trim()
+            const rawFakultasInput =
+              prodiObj?.fakultas ||
+              prodiObj?.fakultasData?.namaFakultas ||
+              prodiObj?.fakultasData?.kodeFakultas ||
+              prodiObj?.fakultasData
             const prodiInfo = resolveProdiInfo(rawProdiCode || rawProdiName)
             const { fakultasCode, fakultasName } = resolveFakultas(
-              item.info_ut?.program_studi?.fakultas,
+              rawFakultasInput,
               prodiInfo
             )
 
@@ -304,14 +357,21 @@ export async function POST(req: NextRequest) {
               .toUpperCase()
             const prodiName = prodiInfo?.name || rawProdiName || `Program Studi ${prodiCode}`
 
+            const upbjjObj = item.info_ut?.upbjj || item.upbjj || item.upbjjData
             const normGeo = normalizeUtDaerah(
-              String(item.info_ut?.upbjj?.kode_upbjj || '90'),
-              String(item.info_ut?.upbjj?.nama_upbjj || 'Layanan Luar Negeri')
+              String(upbjjObj?.kode_upbjj || upbjjObj?.kodeUpbjj || item.kodeUpbjj || '90'),
+              String(upbjjObj?.nama_upbjj || upbjjObj?.namaUpbjj || item.namaUpbjj || 'Layanan Luar Negeri')
             )
             const kodeUpbjj = normGeo.kodeUpbjj
             const namaUpbjj = normGeo.namaUpbjj
 
-            const statusStr = String(item.status_data_pribadi?.keterangan || '')
+            const statusStr = String(
+              item.status_data_pribadi?.keterangan ||
+                item.statusDataPribadi?.keterangan ||
+                item.statusMahasiswa?.keterangan ||
+                item.status?.keterangan ||
+                ''
+            )
               .trim()
               .toLowerCase()
             const b = getOrCreateBucket(
