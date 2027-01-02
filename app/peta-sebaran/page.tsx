@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Search, X } from 'lucide-react'
+import { Download, Moon, Search, Sun, X } from 'lucide-react'
 import {
   Indonesia3DMap,
   type MapMetricKey,
@@ -68,6 +68,8 @@ const METRIC_OPTIONS: Array<{ key: MapMetricKey; label: string }> = [
 
 export default function StandalonePetaSebaranPage() {
   const [masa] = useState('20261')
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  const isLight = theme === 'light'
   const [metric, setMetric] = useState<MapMetricKey>('totalCount')
   const [groupMode, setGroupMode] = useState<'daerah' | 'wilayah'>('daerah')
   const [search, setSearch] = useState('')
@@ -228,13 +230,48 @@ export default function StandalonePetaSebaranPage() {
   )
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#07111e] text-[#f4efe4]">
+    <div
+      className={`relative h-screen w-screen overflow-hidden transition-colors duration-500 ${
+        isLight ? 'bg-[#dde8f4] text-[#0f2137]' : 'bg-[#07111e] text-[#f4efe4]'
+      }`}
+    >
       {/* Kepala Halaman Resmi: hanya satu judul persis */}
       <header className="pointer-events-none absolute top-0 left-0 right-0 z-20 px-5 sm:px-7 pt-5 pb-3">
-        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-[#f7f2e7]">
+        <h1
+          className={`text-lg sm:text-2xl font-semibold tracking-tight transition-colors duration-300 ${
+            isLight ? 'text-[#0f2137]' : 'text-[#f7f2e7]'
+          }`}
+        >
           Sebaran Mahasiswa Universitas Terbuka
         </h1>
       </header>
+
+      {/* Tombol Geser Mode Gelap / Mode Terang */}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isLight}
+        aria-label={isLight ? 'Ubah ke mode gelap' : 'Ubah ke mode terang'}
+        onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        style={{
+          backgroundColor: isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(11, 25, 44, 0.92)',
+        }}
+        className={`fixed top-4 right-4 sm:top-5 sm:right-5 z-40 w-16 h-8 rounded-full p-1 border flex items-center justify-between shadow-lg backdrop-blur-md transition-colors duration-300 active:scale-95 ${
+          isLight ? 'border-slate-300/90' : 'border-[#d8be7d]/35'
+        }`}
+      >
+        <span
+          className={`absolute top-1 left-1 w-6 h-6 rounded-full shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isLight ? 'translate-x-8 bg-[#1e3a5f]' : 'translate-x-0 bg-[#d8be7d]'
+          }`}
+        />
+        <span className="relative z-10 w-6 h-6 flex items-center justify-center">
+          <Moon className={`w-3.5 h-3.5 transition-colors ${isLight ? 'text-slate-500' : 'text-[#0b1829]'}`} />
+        </span>
+        <span className="relative z-10 w-6 h-6 flex items-center justify-center">
+          <Sun className={`w-3.5 h-3.5 transition-colors ${isLight ? 'text-[#f8fafc]' : 'text-slate-300'}`} />
+        </span>
+      </button>
 
       {/* Peta 3D Seluruh Layar */}
       <div className="absolute inset-0">
@@ -245,6 +282,7 @@ export default function StandalonePetaSebaranPage() {
           selectedRegion={selectedRegion}
           cardOpen={cardOpen}
           fullViewport
+          theme={theme}
           onSelectPoint={handleSelectPoint}
           onSelectRegion={handleSelectRegion}
         />
@@ -254,8 +292,15 @@ export default function StandalonePetaSebaranPage() {
       <button
         type="button"
         onClick={() => setCardOpen(true)}
-        style={{ backgroundColor: 'rgba(11, 25, 44, 0.96)', writingMode: 'vertical-rl' }}
-        className={`fixed z-30 right-0 top-1/2 -translate-y-1/2 px-3 py-3.5 rounded-l-xl border border-r-0 border-[#d8be7d]/40 text-xs font-medium text-[#f4efe4] tracking-wide shadow-[0_8px_24px_rgba(0,0,0,0.6)] transition-all duration-300 ease-out active:scale-95 hover:border-[#d8be7d]/70 ${
+        style={{
+          backgroundColor: isLight ? 'rgba(255, 255, 255, 0.96)' : 'rgba(11, 25, 44, 0.96)',
+          writingMode: 'vertical-rl',
+        }}
+        className={`fixed z-30 right-0 top-1/2 -translate-y-1/2 px-3 py-3.5 rounded-l-xl border border-r-0 text-xs font-medium tracking-wide shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-all duration-300 ease-out active:scale-95 ${
+          isLight
+            ? 'border-slate-300 text-[#0f2137] hover:border-[#1e3a5f]/50'
+            : 'border-[#d8be7d]/40 text-[#f4efe4] hover:border-[#d8be7d]/70'
+        } ${
           cardOpen
             ? 'translate-x-full opacity-0 pointer-events-none'
             : 'translate-x-0 opacity-100'
@@ -266,10 +311,17 @@ export default function StandalonePetaSebaranPage() {
 
       {/* Kartu Ringkasan Melayang (Sisi kanan di komputer, lembar bawah di telepon genggam) */}
       <aside
-        style={{ backgroundColor: 'rgba(8, 19, 34, 0.95)' }}
-        className={`fixed z-30 backdrop-blur-xl border border-[#d8be7d]/20 shadow-[0_24px_60px_rgba(2,6,14,0.8)] text-[#f4efe4] flex flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]
+        style={{
+          backgroundColor: isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(8, 19, 34, 0.95)',
+        }}
+        className={`fixed z-30 backdrop-blur-xl border flex flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]
           bottom-0 left-0 right-0 max-h-[70vh] rounded-t-2xl
           md:top-16 md:bottom-4 md:left-auto md:right-4 md:w-[395px] md:max-h-none md:rounded-2xl
+          ${
+            isLight
+              ? 'border-slate-300/90 shadow-[0_24px_60px_rgba(15,33,55,0.16)] text-[#0f2137]'
+              : 'border-[#d8be7d]/20 shadow-[0_24px_60px_rgba(2,6,14,0.8)] text-[#f4efe4]'
+          }
           ${
             cardOpen
               ? 'translate-y-0 md:translate-y-0 md:translate-x-0 opacity-100'
@@ -281,25 +333,30 @@ export default function StandalonePetaSebaranPage() {
         <div
           className="h-[2px] w-full shrink-0"
           style={{
-            background:
-              'linear-gradient(90deg, rgba(216,190,125,0.08) 0%, rgba(216,190,125,0.65) 50%, rgba(216,190,125,0.08) 100%)',
+            background: isLight
+              ? 'linear-gradient(90deg, rgba(30,58,95,0.08) 0%, rgba(180,139,62,0.7) 50%, rgba(30,58,95,0.08) 100%)'
+              : 'linear-gradient(90deg, rgba(216,190,125,0.08) 0%, rgba(216,190,125,0.65) 50%, rgba(216,190,125,0.08) 100%)',
           }}
         />
 
         {/* Kepala Kartu dengan tanda silang tetap di pojok kanan atas */}
         <div
-          className="shrink-0 px-5 pt-4 pb-3.5 border-b border-white/10 flex items-start justify-between gap-3"
-          style={{ backgroundColor: 'rgba(9, 22, 39, 0.98)' }}
+          className={`shrink-0 px-5 pt-4 pb-3.5 border-b flex items-start justify-between gap-3 ${
+            isLight ? 'border-slate-200' : 'border-white/10'
+          }`}
+          style={{
+            backgroundColor: isLight ? 'rgba(248, 250, 252, 0.98)' : 'rgba(9, 22, 39, 0.98)',
+          }}
         >
           <div>
-            <h2 className="text-[17px] font-semibold tracking-tight text-[#faf5ea]">
+            <h2 className={`text-[17px] font-semibold tracking-tight ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
               {selectedPoint
                 ? formatUtUnitName(selectedPoint.namaUpbjj)
                 : selectedRegion
                   ? `Wilayah ${selectedRegion}`
                   : 'Seluruh UT Daerah'}
             </h2>
-            <p className="text-xs text-slate-300/90 mt-0.5">
+            <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-300/90'}`}>
               {selectedPoint
                 ? 'Rincian sebaran mahasiswa dan status registrasi'
                 : selectedRegion
@@ -311,21 +368,33 @@ export default function StandalonePetaSebaranPage() {
             type="button"
             aria-label="Tutup ringkasan"
             onClick={() => setCardOpen(false)}
-            className="shrink-0 p-1.5 rounded-lg border border-white/15 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 hover:border-[#d8be7d]/40 active:scale-95 transition"
+            className={`shrink-0 p-1.5 rounded-lg border active:scale-95 transition ${
+              isLight
+                ? 'border-slate-300 bg-white text-slate-600 hover:text-[#0f2137] hover:bg-slate-100'
+                : 'border-white/15 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 hover:border-[#d8be7d]/40'
+            }`}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Isi Kartu dapat digulir dengan scrollbar gelap yang rapi */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/15 hover:[&::-webkit-scrollbar-thumb]:bg-[#d8be7d]/40">
+        {/* Isi Kartu dapat digulir dengan scrollbar yang rapi */}
+        <div
+          className={`flex-1 overflow-y-auto px-5 py-4 space-y-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full ${
+            isLight
+              ? '[&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400'
+              : '[&::-webkit-scrollbar-thumb]:bg-white/15 hover:[&::-webkit-scrollbar-thumb]:bg-[#d8be7d]/40'
+          }`}
+        >
           {selectedPoint ? (
             /* Rincian UT terpilih */
             <div className="space-y-4 animate-[fadeSlide_0.35s_ease-out]">
               <button
                 type="button"
                 onClick={() => setSelectedPoint(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#e5cfa0] hover:text-[#f5e6c4] active:scale-95 transition"
+                className={`inline-flex items-center gap-1.5 text-xs font-medium active:scale-95 transition ${
+                  isLight ? 'text-[#1e40af] hover:text-[#1d4ed8]' : 'text-[#e5cfa0] hover:text-[#f5e6c4]'
+                }`}
               >
                 <span>←</span>
                 <span>
@@ -334,65 +403,76 @@ export default function StandalonePetaSebaranPage() {
               </button>
 
               <div
-                className="p-4 rounded-xl border border-[#d8be7d]/25 shadow-inner"
+                className={`p-4 rounded-xl border shadow-inner ${
+                  isLight ? 'border-slate-200/90' : 'border-[#d8be7d]/25'
+                }`}
                 style={{
-                  background:
-                    'linear-gradient(135deg, rgba(24,49,80,0.75) 0%, rgba(12,26,45,0.92) 100%)',
+                  background: isLight
+                    ? 'linear-gradient(135deg, #eef4fb 0%, #e1ecf8 100%)'
+                    : 'linear-gradient(135deg, rgba(24,49,80,0.75) 0%, rgba(12,26,45,0.92) 100%)',
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-300">Total Mahasiswa</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#6ea388]/20 text-[#9ad0b3] border border-[#6ea388]/35 tabular-nums">
+                  <span className={`text-xs font-medium ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                    Total Mahasiswa
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-medium border tabular-nums ${
+                      isLight
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-[#6ea388]/20 text-[#9ad0b3] border-[#6ea388]/35'
+                    }`}
+                  >
                     Aktif {formatIdPct(selectedPoint.aktifCount, selectedPoint.totalCount)}
                   </span>
                 </div>
-                <div className="text-3xl font-bold tracking-tight text-[#faf5ea] mt-1 tabular-nums">
+                <div className={`text-3xl font-bold tracking-tight mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                   {formatIdInt(selectedPoint.totalCount)}
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#6ea388]">
-                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                <div className={`p-3 rounded-xl border border-t-2 border-t-[#6ea388] ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'}`}>
+                  <div className={`flex items-center justify-between text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     <span>Aktif</span>
-                    <span className="text-[10px] text-[#89bfa1] font-medium tabular-nums">
+                    <span className={`text-[10px] font-medium tabular-nums ${isLight ? 'text-emerald-700' : 'text-[#89bfa1]'}`}>
                       {formatIdPct(selectedPoint.aktifCount, selectedPoint.totalCount)}
                     </span>
                   </div>
-                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                  <div className={`text-base font-semibold mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                     {formatIdInt(selectedPoint.aktifCount)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#d8be7d]">
-                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                <div className={`p-3 rounded-xl border border-t-2 border-t-[#d8be7d] ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'}`}>
+                  <div className={`flex items-center justify-between text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     <span>Non-Aktif</span>
-                    <span className="text-[10px] text-[#e2c987] font-medium tabular-nums">
+                    <span className={`text-[10px] font-medium tabular-nums ${isLight ? 'text-amber-700' : 'text-[#e2c987]'}`}>
                       {formatIdPct(selectedPoint.nonAktifCount, selectedPoint.totalCount)}
                     </span>
                   </div>
-                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                  <div className={`text-base font-semibold mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                     {formatIdInt(selectedPoint.nonAktifCount)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-slate-400">
-                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                <div className={`p-3 rounded-xl border border-t-2 border-t-slate-400 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'}`}>
+                  <div className={`flex items-center justify-between text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     <span>Belum Registrasi</span>
-                    <span className="text-[10px] text-slate-300 font-medium tabular-nums">
+                    <span className={`text-[10px] font-medium tabular-nums ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                       {formatIdPct(selectedPoint.belumRegCount, selectedPoint.totalCount)}
                     </span>
                   </div>
-                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                  <div className={`text-base font-semibold mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                     {formatIdInt(selectedPoint.belumRegCount)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#c97a68]">
-                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                <div className={`p-3 rounded-xl border border-t-2 border-t-[#c97a68] ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'}`}>
+                  <div className={`flex items-center justify-between text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     <span>Belum Bayar</span>
-                    <span className="text-[10px] text-[#df9686] font-medium tabular-nums">
+                    <span className={`text-[10px] font-medium tabular-nums ${isLight ? 'text-rose-700' : 'text-[#df9686]'}`}>
                       {formatIdPct(selectedPoint.belumBayarCount, selectedPoint.totalCount)}
                     </span>
                   </div>
-                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                  <div className={`text-base font-semibold mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                     {formatIdInt(selectedPoint.belumBayarCount)}
                   </div>
                 </div>
@@ -400,12 +480,18 @@ export default function StandalonePetaSebaranPage() {
 
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#e7decb]">Rincian Program Studi</span>
-                  <span className="text-[10px] text-slate-400 tabular-nums">
+                  <span className={`text-xs font-semibold ${isLight ? 'text-[#0f2137]' : 'text-[#e7decb]'}`}>
+                    Rincian Program Studi
+                  </span>
+                  <span className={`text-[10px] tabular-nums ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                     {selectedPoint.prodiBreakdown.length} program studi
                   </span>
                 </div>
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/15">
+                <div
+                  className={`space-y-2 max-h-64 overflow-y-auto pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full ${
+                    isLight ? '[&::-webkit-scrollbar-thumb]:bg-slate-300' : '[&::-webkit-scrollbar-thumb]:bg-white/15'
+                  }`}
+                >
                   {[...selectedPoint.prodiBreakdown]
                     .sort((a, b) => b.totalCount - a.totalCount)
                     .map((pb) => {
@@ -414,22 +500,28 @@ export default function StandalonePetaSebaranPage() {
                       return (
                         <div
                           key={`${pb.prodiCode}-${pb.fakultasCode || ''}`}
-                          className="p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 text-xs space-y-1.5 transition"
+                          className={`p-3 rounded-xl border text-xs space-y-1.5 transition ${
+                            isLight
+                              ? 'bg-slate-50 hover:bg-slate-100 border-slate-200'
+                              : 'bg-white/[0.04] hover:bg-white/[0.07] border-white/10'
+                          }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-[#f4efe4] truncate">{pb.prodiName}</span>
-                            <span className="font-semibold text-[#f5e6c4] tabular-nums shrink-0">
+                            <span className={`font-medium truncate ${isLight ? 'text-[#0f2137]' : 'text-[#f4efe4]'}`}>
+                              {pb.prodiName}
+                            </span>
+                            <span className={`font-semibold tabular-nums shrink-0 ${isLight ? 'text-[#8a6518]' : 'text-[#f5e6c4]'}`}>
                               {formatIdInt(pbTotal)}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-400 flex items-center gap-2">
+                          <div className={`text-[10px] flex items-center gap-2 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                             <span>Aktif {formatIdInt(pb.aktifCount)}</span>
                             <span>·</span>
                             <span>Non-Aktif {formatIdInt(pb.nonAktifCount)}</span>
                           </div>
-                          <div className="h-1 w-full rounded-full bg-white/10 overflow-hidden">
+                          <div className={`h-1 w-full rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
                             <div
-                              className="h-full rounded-full bg-[#d8be7d]/80"
+                              className={`h-full rounded-full ${isLight ? 'bg-[#3e6896]' : 'bg-[#d8be7d]/80'}`}
                               style={{ width: `${Math.min(100, pct * 2.2)}%` }}
                             />
                           </div>
@@ -439,12 +531,16 @@ export default function StandalonePetaSebaranPage() {
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-white/10">
+              <div className={`pt-2 border-t ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
                 <a
                   href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}&upbjj=${encodeURIComponent(selectedPoint.kodeUpbjj)}`}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#152b47] hover:bg-[#1c385c] border border-[#d8be7d]/35 text-xs font-medium text-[#f5e6c4] active:scale-[0.99] transition shadow-sm"
+                  className={`w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-medium active:scale-[0.99] transition shadow-sm ${
+                    isLight
+                      ? 'bg-[#1e3a5f] hover:bg-[#162d4a] border-[#1e3a5f] text-white'
+                      : 'bg-[#152b47] hover:bg-[#1c385c] border-[#d8be7d]/35 text-[#f5e6c4]'
+                  }`}
                 >
-                  <Download className="w-3.5 h-3.5 text-[#d8be7d]" />
+                  <Download className={`w-3.5 h-3.5 ${isLight ? 'text-[#f5d78e]' : 'text-[#d8be7d]'}`} />
                   <span>Unduh Rincian {formatUtUnitName(selectedPoint.namaUpbjj)} (Excel)</span>
                 </a>
               </div>
@@ -454,24 +550,33 @@ export default function StandalonePetaSebaranPage() {
             <div className="space-y-4">
               {/* Total Mahasiswa */}
               <div
-                className={`p-4 rounded-xl border border-[#d8be7d]/25 shadow-inner transition-all duration-500 ${
-                  cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-                }`}
+                className={`p-4 rounded-xl border shadow-inner transition-all duration-500 ${
+                  isLight ? 'border-slate-200/90' : 'border-[#d8be7d]/25'
+                } ${cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
                 style={{
                   transitionDelay: '60ms',
-                  background:
-                    'linear-gradient(135deg, rgba(24,49,80,0.75) 0%, rgba(12,26,45,0.92) 100%)',
+                  background: isLight
+                    ? 'linear-gradient(135deg, #eef4fb 0%, #e1ecf8 100%)'
+                    : 'linear-gradient(135deg, rgba(24,49,80,0.75) 0%, rgba(12,26,45,0.92) 100%)',
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-300">Total Mahasiswa</span>
+                  <span className={`text-xs font-medium ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                    Total Mahasiswa
+                  </span>
                   {!loading && summary.totalCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#6ea388]/20 text-[#9ad0b3] border border-[#6ea388]/35 tabular-nums">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-medium border tabular-nums ${
+                        isLight
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-[#6ea388]/20 text-[#9ad0b3] border-[#6ea388]/35'
+                      }`}
+                    >
                       Aktif {formatIdPct(summary.aktifCount, summary.totalCount)}
                     </span>
                   )}
                 </div>
-                <div className="text-3xl font-bold tracking-tight text-[#faf5ea] mt-1 tabular-nums">
+                <div className={`text-3xl font-bold tracking-tight mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                   {loading ? '...' : formatIdInt(animTotal)}
                 </div>
               </div>
@@ -483,59 +588,59 @@ export default function StandalonePetaSebaranPage() {
                 }`}
                 style={{ transitionDelay: '120ms' }}
               >
-                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#6ea388]">
-                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-300">
+                <div className={`p-3 rounded-xl border border-t-2 border-t-[#6ea388] ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'}`}>
+                  <div className={`flex items-center justify-between gap-1 text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[#6ea388]" />
                       <span>Aktif</span>
                     </span>
-                    <span className="text-[10px] text-[#89bfa1] font-medium tabular-nums">
+                    <span className={`text-[10px] font-medium tabular-nums ${isLight ? 'text-emerald-700' : 'text-[#89bfa1]'}`}>
                       {formatIdPct(summary.aktifCount, summary.totalCount)}
                     </span>
                   </div>
-                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                  <div className={`text-base font-semibold mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                     {formatIdInt(animAktif)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#d8be7d]">
-                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-300">
+                <div className={`p-3 rounded-xl border border-t-2 border-t-[#d8be7d] ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'}`}>
+                  <div className={`flex items-center justify-between gap-1 text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[#d8be7d]" />
                       <span>Non-Aktif</span>
                     </span>
-                    <span className="text-[10px] text-[#e2c987] font-medium tabular-nums">
+                    <span className={`text-[10px] font-medium tabular-nums ${isLight ? 'text-amber-700' : 'text-[#e2c987]'}`}>
                       {formatIdPct(summary.nonAktifCount, summary.totalCount)}
                     </span>
                   </div>
-                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                  <div className={`text-base font-semibold mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                     {formatIdInt(animNonAktif)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-slate-400">
-                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-300">
+                <div className={`p-3 rounded-xl border border-t-2 border-t-slate-400 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'}`}>
+                  <div className={`flex items-center justify-between gap-1 text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-slate-400" />
                       <span>Belum Registrasi</span>
                     </span>
-                    <span className="text-[10px] text-slate-300 font-medium tabular-nums">
+                    <span className={`text-[10px] font-medium tabular-nums ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                       {formatIdPct(summary.belumRegCount, summary.totalCount)}
                     </span>
                   </div>
-                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                  <div className={`text-base font-semibold mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                     {formatIdInt(animBelumReg)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 border-t-2 border-t-[#c97a68]">
-                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-300">
+                <div className={`p-3 rounded-xl border border-t-2 border-t-[#c97a68] ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.04] border-white/10'}`}>
+                  <div className={`flex items-center justify-between gap-1 text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-[#c97a68]" />
                       <span>Belum Bayar</span>
                     </span>
-                    <span className="text-[10px] text-[#df9686] font-medium tabular-nums">
+                    <span className={`text-[10px] font-medium tabular-nums ${isLight ? 'text-rose-700' : 'text-[#df9686]'}`}>
                       {formatIdPct(summary.belumBayarCount, summary.totalCount)}
                     </span>
                   </div>
-                  <div className="text-base font-semibold text-[#faf5ea] mt-1 tabular-nums">
+                  <div className={`text-base font-semibold mt-1 tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-[#faf5ea]'}`}>
                     {formatIdInt(animBelumBayar)}
                   </div>
                 </div>
@@ -548,7 +653,7 @@ export default function StandalonePetaSebaranPage() {
                 }`}
                 style={{ transitionDelay: '180ms' }}
               >
-                <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden flex">
+                <div className={`h-2 w-full rounded-full overflow-hidden flex ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
                   {summary.totalCount > 0 && (
                     <>
                       <div
@@ -571,12 +676,12 @@ export default function StandalonePetaSebaranPage() {
                   )}
                 </div>
                 {summary.otherCount > 0 && (
-                  <div className="p-2.5 rounded-lg bg-white/[0.03] border border-white/8 text-[11px] space-y-1">
-                    <div className="flex items-center justify-between text-slate-200 font-medium">
+                  <div className={`p-2.5 rounded-lg border text-[11px] space-y-1 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.03] border-white/10'}`}>
+                    <div className={`flex items-center justify-between font-medium ${isLight ? 'text-[#0f2137]' : 'text-slate-200'}`}>
                       <span>Status lainnya</span>
                       <span className="tabular-nums">{formatIdInt(animOther)}</span>
                     </div>
-                    <p className="text-[10px] text-slate-400 leading-relaxed">
+                    <p className={`text-[10px] leading-relaxed ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                       Total mencakup seluruh status mahasiswa, termasuk status di luar empat kategori yang ditampilkan.
                     </p>
                   </div>
@@ -586,16 +691,20 @@ export default function StandalonePetaSebaranPage() {
               {/* Sorotan Utama */}
               {highlights.length > 0 && (
                 <div
-                  className={`p-3.5 rounded-xl bg-[#d8be7d]/[0.06] border border-[#d8be7d]/20 space-y-2 transition-all duration-500 ${
-                    cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-                  }`}
+                  className={`p-3.5 rounded-xl border space-y-2 transition-all duration-500 ${
+                    isLight
+                      ? 'bg-amber-50/70 border-amber-200/80'
+                      : 'bg-[#d8be7d]/[0.06] border-[#d8be7d]/20'
+                  } ${cardOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
                   style={{ transitionDelay: '240ms' }}
                 >
-                  <div className="text-xs font-semibold text-[#ebd6a6]">Sorotan Utama</div>
-                  <ul className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
+                  <div className={`text-xs font-semibold ${isLight ? 'text-[#8a6518]' : 'text-[#ebd6a6]'}`}>
+                    Sorotan Utama
+                  </div>
+                  <ul className={`space-y-1.5 text-[11px] leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
                     {highlights.map((h, i) => (
                       <li key={i} className="flex items-start gap-2">
-                        <span className="mt-1.5 w-1 h-1 rounded-full bg-[#d8be7d] shrink-0" />
+                        <span className={`mt-1.5 w-1 h-1 rounded-full shrink-0 ${isLight ? 'bg-[#b48b3e]' : 'bg-[#d8be7d]'}`} />
                         <span>{h}</span>
                       </li>
                     ))}
@@ -610,10 +719,18 @@ export default function StandalonePetaSebaranPage() {
                 }`}
                 style={{ transitionDelay: '280ms' }}
               >
-                <div className="text-xs text-slate-300">Tampilkan menurut</div>
-                <div className="relative grid grid-cols-5 rounded-lg bg-white/[0.05] border border-white/10 p-0.5">
+                <div className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>Tampilkan menurut</div>
+                <div
+                  className={`relative grid grid-cols-5 rounded-lg border p-0.5 ${
+                    isLight ? 'bg-slate-100 border-slate-200' : 'bg-white/[0.05] border-white/10'
+                  }`}
+                >
                   <div
-                    className="absolute top-0.5 bottom-0.5 rounded-md bg-[#1f3754] border border-[#d8be7d]/35 transition-transform duration-300 ease-out"
+                    className={`absolute top-0.5 bottom-0.5 rounded-md border transition-transform duration-300 ease-out ${
+                      isLight
+                        ? 'bg-white border-slate-300 shadow-xs'
+                        : 'bg-[#1f3754] border-[#d8be7d]/35'
+                    }`}
                     style={{
                       width: 'calc(20% - 2px)',
                       transform: `translateX(${activeMetricIndex * 100}%)`,
@@ -625,7 +742,13 @@ export default function StandalonePetaSebaranPage() {
                       type="button"
                       onClick={() => setMetric(opt.key)}
                       className={`relative z-10 py-1.5 text-[10px] font-medium text-center transition-colors active:scale-95 ${
-                        metric === opt.key ? 'text-[#f7f2e7]' : 'text-slate-400 hover:text-slate-200'
+                        metric === opt.key
+                          ? isLight
+                            ? 'text-[#0f2137]'
+                            : 'text-[#f7f2e7]'
+                          : isLight
+                            ? 'text-slate-500 hover:text-slate-800'
+                            : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       {opt.label === 'Belum Registrasi' ? 'Blm Reg' : opt.label}
@@ -641,9 +764,17 @@ export default function StandalonePetaSebaranPage() {
                 }`}
                 style={{ transitionDelay: '320ms' }}
               >
-                <div className="relative grid grid-cols-2 rounded-lg bg-white/[0.05] border border-white/10 p-0.5">
+                <div
+                  className={`relative grid grid-cols-2 rounded-lg border p-0.5 ${
+                    isLight ? 'bg-slate-100 border-slate-200' : 'bg-white/[0.05] border-white/10'
+                  }`}
+                >
                   <div
-                    className="absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-md bg-[#1f3754] border border-[#d8be7d]/35 transition-transform duration-300 ease-out"
+                    className={`absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-md border transition-transform duration-300 ease-out ${
+                      isLight
+                        ? 'bg-white border-slate-300 shadow-xs'
+                        : 'bg-[#1f3754] border-[#d8be7d]/35'
+                    }`}
                     style={{
                       transform: groupMode === 'daerah' ? 'translateX(0%)' : 'translateX(100%)',
                     }}
@@ -652,7 +783,13 @@ export default function StandalonePetaSebaranPage() {
                     type="button"
                     onClick={() => setGroupMode('daerah')}
                     className={`relative z-10 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
-                      groupMode === 'daerah' ? 'text-[#f7f2e7]' : 'text-slate-400'
+                      groupMode === 'daerah'
+                        ? isLight
+                          ? 'text-[#0f2137]'
+                          : 'text-[#f7f2e7]'
+                        : isLight
+                          ? 'text-slate-500'
+                          : 'text-slate-400'
                     }`}
                   >
                     Per UT Daerah
@@ -661,7 +798,13 @@ export default function StandalonePetaSebaranPage() {
                     type="button"
                     onClick={() => setGroupMode('wilayah')}
                     className={`relative z-10 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
-                      groupMode === 'wilayah' ? 'text-[#f7f2e7]' : 'text-slate-400'
+                      groupMode === 'wilayah'
+                        ? isLight
+                          ? 'text-[#0f2137]'
+                          : 'text-[#f7f2e7]'
+                        : isLight
+                          ? 'text-slate-500'
+                          : 'text-slate-400'
                     }`}
                   >
                     Per Wilayah
@@ -675,7 +818,11 @@ export default function StandalonePetaSebaranPage() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Cari UT Daerah atau wilayah"
-                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-white/[0.05] border border-white/10 text-[#f4efe4] placeholder-slate-400 focus:outline-none focus:border-[#d8be7d]/50"
+                    className={`w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border focus:outline-none ${
+                      isLight
+                        ? 'bg-slate-50 border-slate-200 text-[#0f2137] placeholder-slate-400 focus:border-[#3e6896]'
+                        : 'bg-white/[0.05] border-white/10 text-[#f4efe4] placeholder-slate-400 focus:border-[#d8be7d]/50'
+                    }`}
                   />
                 </div>
 
@@ -690,15 +837,23 @@ export default function StandalonePetaSebaranPage() {
                             key={u.kodeUpbjj}
                             type="button"
                             onClick={() => handleSelectPoint(u)}
-                            className="w-full text-left space-y-1 p-2 rounded-lg hover:bg-white/[0.05] active:scale-[0.99] transition"
+                            className={`w-full text-left space-y-1 p-2 rounded-lg active:scale-[0.99] transition ${
+                              isLight ? 'hover:bg-slate-100' : 'hover:bg-white/[0.05]'
+                            }`}
                           >
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-[#f4efe4]">{formatUtUnitName(u.namaUpbjj)}</span>
-                              <span className="text-slate-300 tabular-nums">{formatIdInt(val)}</span>
+                              <span className={`font-medium ${isLight ? 'text-[#0f2137]' : 'text-[#f4efe4]'}`}>
+                                {formatUtUnitName(u.namaUpbjj)}
+                              </span>
+                              <span className={`tabular-nums ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                                {formatIdInt(val)}
+                              </span>
                             </div>
-                            <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                            <div className={`h-1.5 w-full rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
                               <div
-                                className="h-full rounded-full bg-[#d8be7d] transition-all duration-700"
+                                className={`h-full rounded-full transition-all duration-700 ${
+                                  isLight ? 'bg-[#3e6896]' : 'bg-[#d8be7d]'
+                                }`}
                                 style={{ width: `${w}%` }}
                               />
                             </div>
@@ -716,15 +871,24 @@ export default function StandalonePetaSebaranPage() {
                               if (wItem.region !== 'Luar Negeri') {
                                 const reg = wItem.region as Exclude<UtRegion, 'Luar Negeri'>
                                 setSelectedRegion(selectedRegion === reg ? null : reg)
+                              } else {
+                                const ln = upbjjList.find((u) => u.kodeUpbjj === '90' || u.region === 'Luar Negeri')
+                                if (ln) handleSelectPoint(ln)
                               }
                             }}
-                            className="w-full text-left space-y-1 p-2 rounded-lg hover:bg-white/[0.05] active:scale-[0.99] transition"
+                            className={`w-full text-left space-y-1 p-2 rounded-lg active:scale-[0.99] transition ${
+                              isLight ? 'hover:bg-slate-100' : 'hover:bg-white/[0.05]'
+                            }`}
                           >
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-medium text-[#f4efe4]">{wItem.region}</span>
-                              <span className="text-slate-300 tabular-nums">{formatIdInt(val)}</span>
+                              <span className={`font-medium ${isLight ? 'text-[#0f2137]' : 'text-[#f4efe4]'}`}>
+                                {wItem.region}
+                              </span>
+                              <span className={`tabular-nums ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                                {formatIdInt(val)}
+                              </span>
                             </div>
-                            <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                            <div className={`h-1.5 w-full rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
                               <div
                                 className="h-full rounded-full bg-[#6ea388] transition-all duration-700"
                                 style={{ width: `${w}%` }}
@@ -737,12 +901,16 @@ export default function StandalonePetaSebaranPage() {
               </div>
 
               {/* Unduh Data Lengkap Excel */}
-              <div className="pt-2 border-t border-white/10">
+              <div className={`pt-2 border-t ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
                 <a
                   href={`/api/sebaran-daerah/export?masa=${encodeURIComponent(masa)}`}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#152b47] hover:bg-[#1c385c] border border-[#d8be7d]/35 text-xs font-medium text-[#f5e6c4] active:scale-[0.99] transition shadow-sm"
+                  className={`w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-medium active:scale-[0.99] transition shadow-sm ${
+                    isLight
+                      ? 'bg-[#1e3a5f] hover:bg-[#162d4a] border-[#1e3a5f] text-white'
+                      : 'bg-[#152b47] hover:bg-[#1c385c] border-[#d8be7d]/35 text-[#f5e6c4]'
+                  }`}
                 >
-                  <Download className="w-3.5 h-3.5 text-[#d8be7d]" />
+                  <Download className={`w-3.5 h-3.5 ${isLight ? 'text-[#f5d78e]' : 'text-[#d8be7d]'}`} />
                   <span>Unduh Data Lengkap (Excel)</span>
                 </a>
               </div>

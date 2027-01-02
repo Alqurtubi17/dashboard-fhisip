@@ -70,8 +70,8 @@ export const UT_DAERAH_GEO: UtDaerahGeo[] = [
   { kodeUpbjj: '10', namaUpbjj: 'Sorong', lat: -0.88, lng: 131.26, region: 'Maluku & Papua' },
   { kodeUpbjj: '87', namaUpbjj: 'Jayapura', lat: -2.58, lng: 140.68, region: 'Maluku & Papua' },
 
-  // Luar Negeri
-  { kodeUpbjj: '90', namaUpbjj: 'Layanan Luar Negeri', lat: 1.3521, lng: 103.8198, region: 'Luar Negeri' },
+  // Luar Negeri (ditempatkan di perairan terbuka utara Batam agar terlihat jelas di peta)
+  { kodeUpbjj: '90', namaUpbjj: 'Layanan Luar Negeri', lat: 5.2, lng: 105.5, displayLat: 5.2, displayLng: 105.5, region: 'Luar Negeri' },
 ]
 
 export const UT_DAERAH_BY_CODE = new Map(UT_DAERAH_GEO.map((u) => [u.kodeUpbjj, u]))

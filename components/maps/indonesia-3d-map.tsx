@@ -46,6 +46,7 @@ interface Indonesia3DMapProps {
   selectedRegion: Exclude<UtRegion, 'Luar Negeri'> | null
   cardOpen?: boolean
   fullViewport?: boolean
+  theme?: 'dark' | 'light'
   onSelectPoint: (point: UpbjjMapPoint) => void
   onSelectRegion: (region: Exclude<UtRegion, 'Luar Negeri'> | null) => void
 }
@@ -97,9 +98,11 @@ export function Indonesia3DMap({
   selectedRegion,
   cardOpen = true,
   fullViewport = false,
+  theme = 'dark',
   onSelectPoint,
   onSelectRegion,
 }: Indonesia3DMapProps) {
+  const isLight = theme === 'light'
   const containerRef = useRef<HTMLDivElement>(null)
   const [hoveredInfo, setHoveredInfo] = useState<{
     point: UpbjjMapPoint
@@ -108,11 +111,18 @@ export function Indonesia3DMap({
   } | null>(null)
   const labelElsRef = useRef<Map<string, HTMLDivElement>>(new Map())
   const labelCandidates = useMemo(() => {
-    return points
-      .filter((pt) => pt.kodeUpbjj !== '90' && pt.region !== 'Luar Negeri')
+    const base = points
       .filter((pt) => (selectedRegion ? pt.region === selectedRegion : true))
       .sort((a, b) => (b.totalCount || 0) - (a.totalCount || 0))
-      .slice(0, selectedRegion ? 12 : 7)
+    const top = base.slice(0, selectedRegion ? 12 : 7)
+    // Pastikan Layanan Luar Negeri selalu ikut tampil di tampilan seluruh Indonesia
+    if (!selectedRegion) {
+      const ln = points.find((pt) => pt.kodeUpbjj === '90')
+      if (ln && !top.some((t) => t.kodeUpbjj === '90')) {
+        top.push(ln)
+      }
+    }
+    return top
   }, [points, selectedRegion])
 
   const onSelectPointRef = useRef(onSelectPoint)
@@ -144,6 +154,12 @@ export function Indonesia3DMap({
     >
   >(new Map())
   const contourLinesRef = useRef<Array<{ mat: THREE.LineBasicMaterial; baseOpacity: number }>>([])
+  const hemiLightRef = useRef<THREE.HemisphereLight | null>(null)
+  const keyLightRef = useRef<THREE.DirectionalLight | null>(null)
+  const shadowMatRef = useRef<THREE.ShadowMaterial | null>(null)
+  const darkGridRef = useRef<THREE.GridHelper | null>(null)
+  const lightGridRef = useRef<THREE.GridHelper | null>(null)
+  const dustMatRef = useRef<THREE.PointsMaterial | null>(null)
 
   const sphereEntriesRef = useRef<
     Array<{
@@ -254,17 +270,47 @@ export function Indonesia3DMap({
     }
   }, [selectedRegion, cardOpen])
 
-  // Update island lift & highlight state
+  // Update island lift, highlight state, & 3D scene theme
   useEffect(() => {
     islandGroupsRef.current.forEach((entry, region) => {
       const isSel = selectedRegion === region
       const dimmed = selectedRegion !== null && !isSel
       entry.targetY = isSel ? 0.34 : 0
-      entry.topMat.color.set(isSel ? '#496a90' : dimmed ? '#24364b' : '#3a5574')
-      entry.sideMat.color.set(isSel ? '#233852' : dimmed ? '#121e2c' : '#1a2b40')
-      entry.edgeMat.opacity = isSel ? 0.72 : dimmed ? 0.14 : 0.42
+      if (isLight) {
+        entry.topMat.color.set(isSel ? '#3e6896' : dimmed ? '#9db3c9' : '#5e84ad')
+        entry.sideMat.color.set(isSel ? '#244263' : dimmed ? '#60778f' : '#365475')
+        entry.edgeMat.color.set('#b48b3e')
+        entry.edgeMat.opacity = isSel ? 0.8 : dimmed ? 0.2 : 0.52
+      } else {
+        entry.topMat.color.set(isSel ? '#496a90' : dimmed ? '#24364b' : '#3a5574')
+        entry.sideMat.color.set(isSel ? '#233852' : dimmed ? '#121e2c' : '#1a2b40')
+        entry.edgeMat.color.set('#d4b26a')
+        entry.edgeMat.opacity = isSel ? 0.72 : dimmed ? 0.14 : 0.42
+      }
     })
-  }, [selectedRegion])
+
+    if (hemiLightRef.current) {
+      hemiLightRef.current.color.set(isLight ? '#ffffff' : '#c8dcf2')
+      hemiLightRef.current.groundColor.set(isLight ? '#b8cde2' : '#0b1624')
+      hemiLightRef.current.intensity = isLight ? 1.25 : 0.95
+    }
+    if (keyLightRef.current) {
+      keyLightRef.current.color.set(isLight ? '#fff8eb' : '#fff2da')
+      keyLightRef.current.intensity = isLight ? 1.35 : 1.45
+    }
+    if (shadowMatRef.current) {
+      shadowMatRef.current.opacity = isLight ? 0.18 : 0.34
+    }
+    if (darkGridRef.current) darkGridRef.current.visible = !isLight
+    if (lightGridRef.current) lightGridRef.current.visible = isLight
+    if (dustMatRef.current) {
+      dustMatRef.current.color.set(isLight ? '#7a95b5' : '#e6d8b8')
+      dustMatRef.current.opacity = isLight ? 0.22 : 0.28
+    }
+    for (const cl of contourLinesRef.current) {
+      cl.mat.color.set(isLight ? '#5d81a8' : '#7da3c8')
+    }
+  }, [selectedRegion, isLight])
 
   // Setup Three.js scene
   useEffect(() => {
@@ -297,9 +343,11 @@ export function Indonesia3DMap({
 
     // Warm calm multi-directional lighting
     const hemiLight = new THREE.HemisphereLight('#c8dcf2', '#0b1624', 0.95)
+    hemiLightRef.current = hemiLight
     scene.add(hemiLight)
 
     const keyLight = new THREE.DirectionalLight('#fff2da', 1.45)
+    keyLightRef.current = keyLight
     keyLight.position.set(16, 26, 18)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.set(1024, 1024)
@@ -317,21 +365,32 @@ export function Indonesia3DMap({
     scene.add(rimLight)
 
     // Soft shadow receiver plane beneath archipelago
+    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.34 })
+    shadowMatRef.current = shadowMat
     const shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(140, 80),
-      new THREE.ShadowMaterial({ opacity: 0.34 })
+      shadowMat
     )
     shadowPlane.rotation.x = -Math.PI / 2
     shadowPlane.position.y = -0.04
     shadowPlane.receiveShadow = true
     scene.add(shadowPlane)
 
-    // Subtle dark ocean grid
-    const oceanGrid = new THREE.GridHelper(120, 48, '#284566', '#16283f')
-    oceanGrid.position.y = -0.03
-    ;(oceanGrid.material as THREE.Material).transparent = true
-    ;(oceanGrid.material as THREE.Material).opacity = 0.22
-    scene.add(oceanGrid)
+    // Subtle ocean grids (dark & light)
+    const darkGrid = new THREE.GridHelper(120, 48, '#284566', '#16283f')
+    darkGrid.position.y = -0.03
+    ;(darkGrid.material as THREE.Material).transparent = true
+    ;(darkGrid.material as THREE.Material).opacity = 0.22
+    darkGridRef.current = darkGrid
+    scene.add(darkGrid)
+
+    const lightGrid = new THREE.GridHelper(120, 48, '#95aec9', '#b5c8dd')
+    lightGrid.position.y = -0.03
+    ;(lightGrid.material as THREE.Material).transparent = true
+    ;(lightGrid.material as THREE.Material).opacity = 0.38
+    lightGrid.visible = false
+    lightGridRef.current = lightGrid
+    scene.add(lightGrid)
 
     // Subtle floating light dust particles
     const dustCount = reducedMotion ? 60 : 160
@@ -350,6 +409,7 @@ export function Indonesia3DMap({
       opacity: 0.28,
       depthWrite: false,
     })
+    dustMatRef.current = dustMat
     const dustPoints = new THREE.Points(dustGeo, dustMat)
     scene.add(dustPoints)
 
@@ -727,10 +787,16 @@ export function Indonesia3DMap({
         const w = container.clientWidth
         const h = container.clientHeight
         const activeReg = selectedRegionRef.current
-        const candidates = sphereEntriesRef.current
+        const baseCandidates = sphereEntriesRef.current
           .filter((s) => (activeReg ? s.point.region === activeReg : true))
           .sort((a, b) => b.point.totalCount - a.point.totalCount)
-          .slice(0, activeReg ? 12 : 7)
+        const candidates = baseCandidates.slice(0, activeReg ? 12 : 7)
+        if (!activeReg) {
+          const ln = sphereEntriesRef.current.find((s) => s.kodeUpbjj === '90')
+          if (ln && !candidates.some((c) => c.kodeUpbjj === '90')) {
+            candidates.push(ln)
+          }
+        }
 
         const placed: Array<{ x: number; y: number }> = []
         for (const c of candidates) {
@@ -792,10 +858,8 @@ export function Indonesia3DMap({
     const arcsGroup = arcsGroupRef.current
     if (!group || !arcsGroup) return
 
-    // Filter out Layanan Luar Negeri ('90') from Indonesia map spheres
-    const mappablePoints = points.filter(
-      (pt) => pt.kodeUpbjj !== '90' && pt.region !== 'Luar Negeri'
-    )
+    // Tampilkan seluruh UT Daerah termasuk Layanan Luar Negeri ('90') di peta 3D
+    const mappablePoints = points
     const maxVal = Math.max(1, ...mappablePoints.map((p) => p[metric] || 0))
 
     // Rebuild if set of points changed, otherwise update targetScale & targetColor smoothly
@@ -991,8 +1055,9 @@ export function Indonesia3DMap({
           : 'h-[480px] sm:h-[580px] rounded-2xl border border-slate-700/40'
       }`}
       style={{
-        background:
-          'radial-gradient(ellipse at 45% 42%, #132842 0%, #0a1829 56%, #050c16 100%)',
+        background: isLight
+          ? 'radial-gradient(ellipse at 45% 42%, #f4f8fc 0%, #e1ebf5 58%, #cedced 100%)'
+          : 'radial-gradient(ellipse at 45% 42%, #132842 0%, #0a1829 56%, #050c16 100%)',
       }}
     >
       <div ref={containerRef} className="w-full h-full" />
@@ -1001,8 +1066,9 @@ export function Indonesia3DMap({
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          background:
-            'radial-gradient(circle at center, transparent 58%, rgba(4, 9, 18, 0.55) 100%)',
+          background: isLight
+            ? 'radial-gradient(circle at center, transparent 62%, rgba(148, 163, 184, 0.22) 100%)'
+            : 'radial-gradient(circle at center, transparent 58%, rgba(4, 9, 18, 0.55) 100%)',
         }}
       />
 
@@ -1020,52 +1086,77 @@ export function Indonesia3DMap({
               top: 0,
               opacity: 0,
               willChange: 'transform, opacity',
-              textShadow: '0 1px 6px rgba(4, 10, 20, 0.95)',
+              textShadow: isLight
+                ? '0 1px 4px rgba(255, 255, 255, 0.95)'
+                : '0 1px 6px rgba(4, 10, 20, 0.95)',
             }}
             className={`absolute text-center whitespace-nowrap transition-opacity duration-150 ${
-              selectedKode === lbl.kodeUpbjj ? 'text-[#f5e6c4]' : 'text-[#f1ece1]'
+              selectedKode === lbl.kodeUpbjj
+                ? isLight
+                  ? 'text-[#8a6518]'
+                  : 'text-[#f5e6c4]'
+                : isLight
+                  ? 'text-[#0f2137]'
+                  : 'text-[#f1ece1]'
             }`}
           >
-            <div className="text-[11px] font-semibold leading-tight">{lbl.namaUpbjj}</div>
-            <div className="text-[10px] text-slate-300 tabular-nums leading-tight">
+            <div className="text-[11px] font-semibold leading-tight">
+              {lbl.kodeUpbjj === '90' ? 'Luar Negeri' : lbl.namaUpbjj}
+            </div>
+            <div
+              className={`text-[10px] tabular-nums leading-tight ${
+                isLight ? 'text-slate-600' : 'text-slate-300'
+              }`}
+            >
               {lbl.totalCount.toLocaleString('id-ID')}
             </div>
           </div>
         ))}
       </div>
 
-      {/* Hover Quick Info — latar gelap solid agar teks di belakang tidak tembus */}
+      {/* Hover Quick Info — latar solid agar teks di belakang tidak tembus */}
       {hoveredInfo && (
         <div
-          className="pointer-events-none absolute z-30 px-3.5 py-3 rounded-xl border border-[#d8be7d]/45 text-[#f3efe4] shadow-[0_16px_40px_rgba(2,6,14,0.88)] text-xs min-w-[205px] backdrop-blur-md"
+          className={`pointer-events-none absolute z-30 px-3.5 py-3 rounded-xl border text-xs min-w-[205px] backdrop-blur-md ${
+            isLight
+              ? 'border-slate-300/90 text-[#0f2137] shadow-[0_16px_40px_rgba(15,33,55,0.18)]'
+              : 'border-[#d8be7d]/45 text-[#f3efe4] shadow-[0_16px_40px_rgba(2,6,14,0.88)]'
+          }`}
           style={{
-            backgroundColor: 'rgba(8, 19, 34, 0.97)',
+            backgroundColor: isLight ? 'rgba(255, 255, 255, 0.97)' : 'rgba(8, 19, 34, 0.97)',
             left: Math.min(hoveredInfo.x + 16, (containerRef.current?.clientWidth || 800) - 230),
             top: Math.max(20, hoveredInfo.y - 36),
           }}
         >
-          <div className="font-semibold text-[#ecd59f] border-b border-white/10 pb-1.5 mb-2 flex items-center justify-between gap-3">
+          <div
+            className={`font-semibold border-b pb-1.5 mb-2 flex items-center justify-between gap-3 ${
+              isLight ? 'text-[#8a6518] border-slate-200' : 'text-[#ecd59f] border-white/10'
+            }`}
+          >
             <span>
-              {hoveredInfo.point.namaUpbjj.toLowerCase().startsWith('ut ')
+              {hoveredInfo.point.kodeUpbjj === '90' ||
+              hoveredInfo.point.namaUpbjj.toLowerCase().includes('luar negeri')
                 ? hoveredInfo.point.namaUpbjj
-                : `UT ${hoveredInfo.point.namaUpbjj}`}
+                : hoveredInfo.point.namaUpbjj.toLowerCase().startsWith('ut ')
+                  ? hoveredInfo.point.namaUpbjj
+                  : `UT ${hoveredInfo.point.namaUpbjj}`}
             </span>
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
-            <span className="text-slate-300">Total</span>
-            <span className="text-right font-semibold text-white tabular-nums">
+            <span className={isLight ? 'text-slate-600' : 'text-slate-300'}>Total</span>
+            <span className={`text-right font-semibold tabular-nums ${isLight ? 'text-[#0f2137]' : 'text-white'}`}>
               {hoveredInfo.point.totalCount.toLocaleString('id-ID')}
             </span>
-            <span className="text-slate-300">Aktif</span>
-            <span className="text-right font-semibold text-[#89bfa1] tabular-nums">
+            <span className={isLight ? 'text-slate-600' : 'text-slate-300'}>Aktif</span>
+            <span className={`text-right font-semibold tabular-nums ${isLight ? 'text-[#15803d]' : 'text-[#89bfa1]'}`}>
               {hoveredInfo.point.aktifCount.toLocaleString('id-ID')}
             </span>
-            <span className="text-slate-300">Non-Aktif</span>
-            <span className="text-right font-semibold text-[#e2c987] tabular-nums">
+            <span className={isLight ? 'text-slate-600' : 'text-slate-300'}>Non-Aktif</span>
+            <span className={`text-right font-semibold tabular-nums ${isLight ? 'text-[#a16207]' : 'text-[#e2c987]'}`}>
               {hoveredInfo.point.nonAktifCount.toLocaleString('id-ID')}
             </span>
-            <span className="text-slate-300">Belum Bayar</span>
-            <span className="text-right font-semibold text-[#d98a79] tabular-nums">
+            <span className={isLight ? 'text-slate-600' : 'text-slate-300'}>Belum Bayar</span>
+            <span className={`text-right font-semibold tabular-nums ${isLight ? 'text-[#b91c1c]' : 'text-[#d98a79]'}`}>
               {hoveredInfo.point.belumBayarCount.toLocaleString('id-ID')}
             </span>
           </div>
@@ -1074,10 +1165,14 @@ export function Indonesia3DMap({
 
       {/* Calm Official Legend (Bottom-Left) */}
       <div
-        className="pointer-events-none absolute bottom-4 left-4 z-10 max-w-[270px] rounded-xl border border-white/15 px-3.5 py-2.5 text-[11px] text-[#e7e2d5] space-y-1.5 backdrop-blur-md shadow-lg"
-        style={{ backgroundColor: 'rgba(8, 19, 34, 0.88)' }}
+        className={`pointer-events-none absolute bottom-4 left-4 z-10 max-w-[270px] rounded-xl border px-3.5 py-2.5 text-[11px] space-y-1.5 backdrop-blur-md shadow-lg ${
+          isLight
+            ? 'border-slate-300/80 text-[#1e293b]'
+            : 'border-white/15 text-[#e7e2d5]'
+        }`}
+        style={{ backgroundColor: isLight ? 'rgba(255, 255, 255, 0.90)' : 'rgba(8, 19, 34, 0.88)' }}
       >
-        <div className="font-medium text-[#f5efe2]">
+        <div className={`font-medium ${isLight ? 'text-[#0f2137]' : 'text-[#f5efe2]'}`}>
           Warna menunjukkan persentase mahasiswa yang aktif
         </div>
         <div className="space-y-1">
@@ -1087,21 +1182,33 @@ export function Indonesia3DMap({
               background: 'linear-gradient(90deg, #b56553 0%, #d8be7d 50%, #6ea388 100%)',
             }}
           />
-          <div className="flex items-center justify-between text-[10px] text-slate-300 tabular-nums">
+          <div
+            className={`flex items-center justify-between text-[10px] tabular-nums ${
+              isLight ? 'text-slate-600' : 'text-slate-300'
+            }`}
+          >
             <span>0%</span>
             <span>3%</span>
             <span>6% atau lebih</span>
           </div>
         </div>
-        <div className="text-[10px] text-slate-300 pt-0.5 border-t border-white/10">
+        <div
+          className={`text-[10px] pt-0.5 border-t ${
+            isLight ? 'text-slate-600 border-slate-200' : 'text-slate-300 border-white/10'
+          }`}
+        >
           Besar bola menunjukkan jumlah mahasiswa
         </div>
       </div>
 
       {/* Interaction Hint (Bottom-Center) */}
       <div
-        className="pointer-events-none hidden sm:block absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-xl border border-white/15 text-[11px] text-[#ded8ca] whitespace-nowrap backdrop-blur-md shadow-lg"
-        style={{ backgroundColor: 'rgba(8, 19, 34, 0.85)' }}
+        className={`pointer-events-none hidden sm:block absolute bottom-4 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-xl border text-[11px] whitespace-nowrap backdrop-blur-md shadow-lg ${
+          isLight
+            ? 'border-slate-300/80 text-[#334155]'
+            : 'border-white/15 text-[#ded8ca]'
+        }`}
+        style={{ backgroundColor: isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(8, 19, 34, 0.85)' }}
       >
         Ketuk pulau untuk memperbesar · Ketuk pulau yang sama untuk kembali · Ketuk bola untuk melihat rincian
       </div>
